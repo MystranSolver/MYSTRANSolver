@@ -394,6 +394,11 @@
 !                                                              'MITC3+': Use Lee/Lee/Bathe's MITC3+ (2014) degenerated shell (default)
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: TRIA6TYP       =  'MITC6 ' ! CTRIA6 transverse shear interpolation
+!                                                              'MITC6 ': Quadratic field tied on the edges and at the centroid
+!                                                              'MITC6B': Experimental linear field tied on the edges
+
+! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  1*BYTE)      :: RELINK3        =    'N'    ! 'Y', 'N' indicator to redo LINK3,5 on a restart
 
 ! ----------------------------------------------------------------------------------------------------------------------------------

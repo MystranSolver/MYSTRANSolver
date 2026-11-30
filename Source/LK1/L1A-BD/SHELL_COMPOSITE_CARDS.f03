@@ -32,7 +32,7 @@
 
    EXTERNAL :: ELEPRO
 
-   PUBLIC :: BD_CQUAD, BD_CQUAD0, BD_CQUAD8, BD_CQUAD80, BD_CTRIA, BD_CTRIA0, BD_CSHEAR, BD_PSHEAR, BD_PSHEL, BD_PCOMP, BD_PCOMP0, BD_PCOMP1, BD_PCOMP10
+   PUBLIC :: BD_CQUAD, BD_CQUAD0, BD_CQUAD8, BD_CQUAD80, BD_CTRIA, BD_CTRIA0, BD_CTRIA6, BD_CTRIA60, BD_CSHEAR, BD_PSHEAR, BD_PSHEL, BD_PCOMP, BD_PCOMP0, BD_PCOMP1, BD_PCOMP10
 
    CONTAINS
 
@@ -532,12 +532,6 @@
           EDAT(NEDAT) = NPLATEOFF
           CALL R8FLD ( JCARD(9), JF(9), R8INP )
           IF (IERRFL(9) == 'N') THEN
-            IF(R8INP /= 0.0) THEN
-               FATAL_ERR = FATAL_ERR + 1
-               WRITE(ERR,*) ' *ERROR : ZOFFS NOT ALLOWED ON CQUAD8'
-               WRITE(F06,*) ' *ERROR : ZOFFS NOT ALLOWED ON CQUAD8'
-               CALL OUTA_HERE ( 'Y' )
-            ENDIF
             PLATEOFF(NPLATEOFF) = R8INP
           ENDIF
         ELSE
@@ -995,6 +989,275 @@
 ! **********************************************************************************************************************************
 
       END SUBROUTINE BD_CTRIA0
+
+
+      SUBROUTINE BD_CTRIA6 ( CARD, LARGE_FLD_INP, NUM_GRD )
+
+! Processes CTRIA6 Bulk Data Cards
+!  1) Sets ETYPE for this element type
+!  2) Calls subr ELEPRO to read element ID, property ID and connection data into array EDAT
+
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE IOUNT1, ONLY                :  ERR, F06
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, IERRFL, FATAL_ERR, JCARD_LEN, JF, LMATANGLE, LPLATEOFF,                     &
+                                         MEDAT_CTRIA6, NCTRIA6, NEDAT, NELE, NMATANGLE, NPLATEOFF
+      USE CONSTANTS_1, ONLY           :  ZERO
+      USE MODEL_STUF, ONLY            :  EDAT, ETYPE, MATANGLE, PLATEOFF
+
+      USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD, NEXTC, NEXTC2
+      USE BDF_SET_SYNTAX, ONLY        :  TOKCHK
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
+      USE BDF_FIELD_VALIDATION, ONLY  :  BD_IMBEDDED_BLANK, CRDERR, I4FLD, R8FLD
+      USE TEXT_FIELD_UTILS, ONLY      :  CARD_FLDS_NOT_BLANK
+
+      IMPLICIT NONE
+
+      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'BD_CTRIA6'
+      CHARACTER(LEN=*), INTENT(INOUT) :: CARD              ! A Bulk Data card
+      CHARACTER(LEN=*), INTENT(IN)    :: LARGE_FLD_INP     ! If 'Y', CARD is large field format
+      CHARACTER(LEN(CARD))            :: CHILD             ! "Child" card read in subr NEXTC, called herein
+      CHARACTER(LEN=JCARD_LEN)        :: JCARD(10)         ! The 10 fields of characters making up CARD
+      CHARACTER(LEN(JCARD))           :: JCARD_EDAT(10)    ! JCARD values sent to subr ELEPRO
+      CHARACTER( 8*BYTE)              :: TOKEN             ! The 1st 8 characters from a JCARD
+      CHARACTER( 8*BYTE)              :: TOKTYP            ! Indicator of the type of val found in a B.D. field (e.g. int, real,...)
+      CHARACTER(LEN=JCARD_LEN)        :: ID                ! Character value of element ID (field 2 of parent card)
+      CHARACTER(LEN=JCARD_LEN)        :: NAME              ! Field 1 of CARD
+
+      INTEGER(LONG), INTENT(OUT)      :: NUM_GRD           ! Number of GRID's + SPOINT's for the elem
+      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(LONG)                   :: I4INP             ! A value read from input file that should be an integer
+      INTEGER(LONG)                   :: INT41,INT42       ! Integers used in getting MATANGLE
+      INTEGER(LONG)                   :: ICONT     = 0     ! Indicator of whether a cont card exists. Output from subr NEXTC
+      INTEGER(LONG)                   :: IERR      = 0     ! Error indicator returned from subr NEXTC called herein
+
+      REAL(DOUBLE)                    :: R8INP     = ZERO  ! A value read from input file that should be a real value
+
+! **********************************************************************************************************************************
+! CTRIA6 element Bulk Data Card routine
+
+!   FIELD   ITEM           ARRAY ELEMENT
+!   -----   ------------   -------------
+!    1      Element type   ETYPE(nele)
+!    2      Element ID     EDAT(nedat+1)
+!    3      Property ID    EDAT(nedat+2)
+!   4-6     Grids 1-3      EDAT(nedat+3 to nedat+5)  corner grids
+!   7-9     Grids 4-6      EDAT(nedat+6 to nedat+8)  mid-side grids on sides 1-2, 2-3, 3-1
+! on optional second card:
+!    2      Matl angle     THETA or MCID: 2 keys go in EDAT(nedat+9), EDAT(nedat+10)
+!    3      Offset         NPLATEOFF (PLATEOFF key) goes in EDAT(nedat+11)
+!                          PSHELL/PCOMP flag goes in EDAT(nedat+12)
+!   4-7     T1, T2, T3, TFLAG   Grid point thicknesses are not supported (fatal error if given). EDAT(nedat+13) = 0
+
+! All 6 grids are required (MYSTRAN does not support CTRIA6 elements with deleted mid-side grids).
+
+      CALL MKJCARD ( SUBR_NAME, CARD, JCARD )
+
+      NAME = JCARD(1)
+      ID   = JCARD(2)
+
+      DO I=1,10
+         JCARD_EDAT(I) = JCARD(I)
+      ENDDO
+
+      IF (JCARD(3)(1:) == ' ') THEN                        ! Property ID defaults to the element ID
+         JCARD_EDAT(3) = JCARD(2)
+      ENDIF
+
+      DO I=7,9
+         IF (JCARD(I)(1:) == ' ') THEN
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE(ERR,1198) NAME, ID
+            WRITE(F06,1198) NAME, ID
+            EXIT
+         ENDIF
+      ENDDO
+                                                           ! Load 8 items into EDAT
+      CALL ELEPRO ( 'Y', JCARD_EDAT, 8, MEDAT_CTRIA6, 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y' )
+
+      NUM_GRD = 6
+      NCTRIA6 = NCTRIA6 + 1
+      ETYPE(NELE) = 'TRIA6   '
+
+      CALL BD_IMBEDDED_BLANK   ( JCARD,2,3,4,5,6,7,8,9 )   ! Make sure that there are no imbedded blanks in fields 2-9
+      CALL CRDERR ( CARD )                                 ! CRDERR prints errors found when reading fields
+
+! Optional 2nd card:
+
+      IF (LARGE_FLD_INP == 'N') THEN
+         CALL NEXTC  ( CARD, ICONT, IERR )
+      ELSE
+         CALL NEXTC2 ( CARD, ICONT, IERR, CHILD )
+         CARD = CHILD
+      ENDIF
+
+      IF (ICONT == 1) THEN
+         CALL MKJCARD ( SUBR_NAME, CARD, JCARD )
+      ELSE
+         JCARD(:) = ' '
+      ENDIF
+
+! Material property orientation angle in field 2 of the continuation (same 2 keys as for CTRIA3, see subr BD_CTRIA):
+
+      IF (JCARD(2)(1:) /= ' ') THEN
+
+         TOKEN = JCARD(2)(1:8)
+         CALL TOKCHK ( TOKEN, TOKTYP )
+         IF      ((TOKTYP /= 'INTEGER ') .AND. (TOKTYP /= 'FL PT   ')) THEN
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE (ERR,1196) NAME, ID, JCARD(2)
+            WRITE (F06,1196) NAME, ID, JCARD(2)
+            INT41 = 0
+            INT42 = 0
+
+         ELSE IF (TOKTYP == 'FL PT   ') THEN
+            NMATANGLE = NMATANGLE + 1
+            IF (NMATANGLE > LMATANGLE) THEN
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,1141) SUBR_NAME,LMATANGLE
+               WRITE(F06,1141) SUBR_NAME,LMATANGLE
+               CALL OUTA_HERE ( 'Y' )
+            ENDIF
+            INT41 = NMATANGLE
+            INT42 = 0
+            CALL R8FLD ( JCARD(2), JF(2), R8INP )
+            IF (IERRFL(2) == 'N') THEN
+               MATANGLE(NMATANGLE) = R8INP
+            ENDIF
+
+         ELSE
+            CALL I4FLD ( JCARD(2), JF(2), I4INP )
+            INT41 = -I4INP
+            IF      (I4INP > 0) THEN
+               INT42 = 2
+            ELSE IF (I4INP == 0) THEN
+               INT42 = 1
+            ELSE
+               INT42 = 0
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,1197) NAME, ID, JF(2), JCARD(2)
+               WRITE(F06,1197) NAME, ID, JF(2), JCARD(2)
+            ENDIF
+
+         ENDIF
+
+      ELSE
+
+         INT41 = 0
+         INT42 = 0
+
+      ENDIF
+
+      NEDAT = NEDAT + 1                                    ! 9, 10: material angle keys
+      EDAT(NEDAT) = INT41
+      NEDAT = NEDAT + 1
+      EDAT(NEDAT) = INT42
+
+! Plate offset in field 3 of the continuation
+
+      IF (JCARD(3)(1:) /= ' ') THEN
+         NPLATEOFF = NPLATEOFF + 1
+         IF (NPLATEOFF > LPLATEOFF) THEN
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE(ERR,1144) SUBR_NAME,' TOO MANY PLATE OFFSETS. LIMIT IS LPLATEOFF =  ',LPLATEOFF
+            WRITE(F06,1144) SUBR_NAME,' TOO MANY PLATE OFFSETS. LIMIT IS LPLATEOFF =  ',LPLATEOFF
+            CALL OUTA_HERE ( 'Y' )
+         ENDIF
+         NEDAT = NEDAT + 1                                 ! 11: offset key
+         EDAT(NEDAT) = NPLATEOFF
+         CALL R8FLD ( JCARD(3), JF(3), R8INP )
+         IF (IERRFL(3) == 'N') THEN
+            PLATEOFF(NPLATEOFF) = R8INP
+         ENDIF
+      ELSE
+         NEDAT = NEDAT + 1
+         EDAT(NEDAT) = 0
+      ENDIF
+
+      NEDAT = NEDAT + 1                                    ! 12: PSHELL/PCOMP flag (set in subr ELEM_PROP_MATL_IIDS)
+      EDAT(NEDAT) = 0
+
+      NEDAT = NEDAT + 1                                    ! 13: grid thickness key (grid thicknesses not supported)
+      EDAT(NEDAT) = 0
+
+      IF (ICONT == 1) THEN
+
+         IF ((JCARD(4)(1:) /= ' ') .OR. (JCARD(5)(1:) /= ' ') .OR. (JCARD(6)(1:) /= ' ') .OR. (JCARD(7)(1:) /= ' ')) THEN
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE(ERR,1199) NAME, ID
+            WRITE(F06,1199) NAME, ID
+         ENDIF
+
+         CALL BD_IMBEDDED_BLANK   ( JCARD,2,3,0,0,0,0,0,0 )
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,0,0,8,9 )
+         CALL CRDERR ( CARD )
+
+      ENDIF
+
+      RETURN
+
+! **********************************************************************************************************************************
+ 1141 FORMAT(' *ERROR  1141: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
+                    ,/,14X,' TOO MANY PLATE ELEMENT MATERIAL PROPERTY ANGLES. LIMIT IS NMATANGLE =  ',I8)
+
+ 1144 FORMAT(' *ERROR  1144: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
+                    ,/,14X,A,I8)
+
+ 1196 FORMAT(' *ERROR  1196: VALUE FOR MATERIAL ANGLE ON ',A,A,' MUST BE AN INTEGER OR REAL NUMBER BUT VALUE READ WAS ',A)
+
+ 1197 FORMAT(' *ERROR  1197: FOR ',A,A,' THE COORD SYS ID IN FIELD ',I2,' MUST BE >= 0. HOWEVER, THE VALUE INPUT WAS ',A)
+
+ 1198 FORMAT(' *ERROR  1198: ',A,A,' MUST HAVE ALL 3 MID-SIDE GRIDS G4, G5, G6. ELEMENTS WITH DELETED MID-SIDE GRIDS ARE NOT',  &
+             ' SUPPORTED')
+
+ 1199 FORMAT(' *ERROR  1199: GRID POINT THICKNESSES T1, T2, T3 AND TFLAG ARE NOT SUPPORTED ON ',A,A,'. USE THE PSHELL T')
+
+! **********************************************************************************************************************************
+
+      END SUBROUTINE BD_CTRIA6
+
+
+      SUBROUTINE BD_CTRIA60 ( CARD, LARGE_FLD_INP )
+
+! Processes CTRIA6 Bulk Data Cards to increment LMATANGLE and LPLATEOFF if the element has a material angle or an offset
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, JCARD_LEN, LMATANGLE, LPLATEOFF
+
+      USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD, NEXTC0, NEXTC20
+
+      IMPLICIT NONE
+
+      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'BD_CTRIA60'
+      CHARACTER(LEN=*), INTENT(INOUT) :: CARD              ! A Bulk Data card
+      CHARACTER(LEN=*), INTENT(IN)    :: LARGE_FLD_INP     ! If 'Y', CARD is large field format
+      CHARACTER(LEN(CARD))            :: CHILD             ! "Child" card read in subr NEXTC, called herein
+      CHARACTER(LEN=JCARD_LEN)        :: JCARD(10)         ! The 10 fields of characters making up CARD
+
+      INTEGER(LONG)                   :: ICONT     = 0     ! Indicator of whether a cont card exists. Output from subr NEXTC
+      INTEGER(LONG)                   :: IERR      = 0     ! Error indicator returned from subr NEXTC called herein
+
+! **********************************************************************************************************************************
+
+      IF (LARGE_FLD_INP == 'N') THEN
+         CALL NEXTC0  ( CARD, ICONT, IERR )
+      ELSE
+         CALL NEXTC20 ( CARD, ICONT, IERR, CHILD )
+         CARD = CHILD
+      ENDIF
+
+      IF (ICONT == 1) THEN
+         CALL MKJCARD ( SUBR_NAME, CARD, JCARD )
+         IF (JCARD(2)(1:) /= ' ') THEN
+            LMATANGLE = LMATANGLE + 1
+         ENDIF
+         IF (JCARD(3)(1:) /= ' ') THEN
+            LPLATEOFF = LPLATEOFF + 1
+         ENDIF
+      ENDIF
+
+      RETURN
+
+      END SUBROUTINE BD_CTRIA60
 
 
       SUBROUTINE BD_CSHEAR ( CARD, NUM_GRD )

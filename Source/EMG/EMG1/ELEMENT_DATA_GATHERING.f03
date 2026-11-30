@@ -55,7 +55,8 @@
                                          NCORD, NGRID, SOL_NAME
       USE SCONTR, ONLY                :  DEDAT_Q4_MATANG_KEY, DEDAT_Q4_THICK_KEY, DEDAT_Q4_POFFS_KEY,                              &
                                          DEDAT_T3_MATANG_KEY, DEDAT_T3_THICK_KEY, DEDAT_T3_POFFS_KEY,                              &
-                                                              DEDAT_Q8_THICK_KEY, DEDAT_Q8_POFFS_KEY
+                                                              DEDAT_Q8_THICK_KEY, DEDAT_Q8_POFFS_KEY,                      &
+                                         DEDAT_T6_THICK_KEY, DEDAT_T6_POFFS_KEY
       USE PARAMS, ONLY                :  EPSIL, TSTM_DEF
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPM4, ONE, TWO
@@ -158,7 +159,7 @@
 
       ! *** NOTE: CHECK CODE FOR 3D ELEMS IF THEY ARE TO HAVE OFFSET. GRID ORDER MAY GET CHANGED IN SUBR EDAT_FIXUP (SEE EMG)
       IF ((TYPE == 'BAR     ') .OR. (TYPE == 'BEAM    ') .OR. (TYPE == 'BUSH    ') .OR. (TYPE(1:5) == 'TRIA3'   ) .OR.             &
-          (TYPE(1:5) == 'QUAD4'   ) .OR. (TYPE(1:5) == 'QUAD8'   )) THEN
+          (TYPE(1:5) == 'QUAD4'   ) .OR. (TYPE(1:5) == 'QUAD8'   ) .OR. (TYPE == 'TRIA6   ')) THEN
          CAN_ELEM_TYPE_OFFSET = 'Y'
       ELSE
          CAN_ELEM_TYPE_OFFSET = 'N'
@@ -379,64 +380,10 @@
             EPROP(I) = RPSHEAR(INTL_PID,I)
          ENDDO
 
-      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE == 'TRIA6   ')) THEN
 
                                                            ! For elems that not composites do EPROP in subr SHELL_ABD_MATRICES)
          IF (PCOMP_PROPS == 'N') THEN                      ! Shell properties are in array PSHELL (except maybe membrane thickness)
-
-            IF(TYPE(1:5) == 'QUAD8') THEN                  ! Features that aren't currently supported by CQUAD8.
-
-               IF(SOL_NAME(1:7) /= 'STATICS') THEN
-                  WRITE(ERR,*) ' *ERROR: CQUAD8 IS NOT ALLOWED WITH SOL', SOL_NAME
-                  WRITE(F06,*) ' *ERROR: CQUAD8 IS NOT ALLOWED WITH SOL', SOL_NAME
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-
-                                                              ! MID2 /= MID3
-               IF(PSHEL(INTL_PID, 2) /= PSHEL(INTL_PID, 3)) THEN
-                  WRITE(ERR,*) ' *ERROR: PSHELL FIELDS MID1 AND MID2 MUST HAVE THE SAME VALUE FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: PSHELL FIELDS MID1 AND MID2 MUST HAVE THE SAME VALUE FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-
-               IF(PSHEL(INTL_PID, 5) /= 0) THEN               ! MID4
-                  WRITE(ERR,*) ' *ERROR: PSHELL FIELD MID4 MUST BE BLANK FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: PSHELL FIELD MID4 MUST BE BLANK FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-
-               IF(RPSHEL(INTL_PID, 2) /= ONE) THEN
-                  WRITE(ERR,*) ' *ERROR: PSHELL FIELD 12I/TM**3 MUST BE BLANK OR 1.0 FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: PSHELL FIELD 12I/TM**3 MUST BE BLANK OR 1.0 FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-
-               IF(RPSHEL(INTL_PID, 4) /= ZERO) THEN           ! NSM
-                  WRITE(ERR,*) ' *ERROR: PSHELL FIELD NSM MUST BE BLANK OR 0.0 FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: PSHELL FIELD NSM MUST BE BLANK OR 0.0 FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-                                                              ! Default Z1 set in BD_PSHEL
-               IF (RPSHEL(INTL_PID,5) /= -RPSHEL(INTL_PID,1)/TWO) THEN
-                  WRITE(ERR,*) ' *ERROR: PSHELL FIELD Z1 MUST BE BLANK FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: PSHELL FIELD Z1 MUST BE BLANK FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-                                                              ! Default Z2 set in BD_PSHEL
-               IF (RPSHEL(INTL_PID,6) /= RPSHEL(INTL_PID,1)/TWO) THEN
-                  WRITE(ERR,*) ' *ERROR: PSHELL FIELD Z2 MUST BE BLANK FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: PSHELL FIELD Z2 MUST BE BLANK FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-            ENDIF
-
 
             EPROP( 2) = RPSHEL(INTL_PID, 2)                ! 12*IB/(TM^3)
 
@@ -457,6 +404,8 @@
                DELTA = DEDAT_T3_THICK_KEY
             ELSE IF (TYPE(1:5) == 'QUAD8') THEN
                DELTA = DEDAT_Q8_THICK_KEY
+            ELSE IF (TYPE == 'TRIA6   ') THEN
+               DELTA = DEDAT_T6_THICK_KEY
             ENDIF
 
             IF (EDAT(EPNTK+DELTA) > 0) THEN                ! Membrane thickness was defined as grid thicknesses on connection entry
@@ -693,7 +642,7 @@
          ENDIF
          NUMMAT = 1
 
-      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE == 'TRIA6   ')) THEN
                                                            ! For elems that are not composites do EMAT in subr SHELL_ABD_MATRICES)
          IF (PCOMP_PROPS == 'N') THEN
             INTL_MID(1) = PSHEL(INTL_PID,2)
@@ -717,27 +666,6 @@
             ENDIF
 
             NUMMAT = 4
-
-            IF (TYPE(1:5) == 'QUAD8') THEN
-               DO I=1,NUMMAT                               ! Must be MAT1 for CQUAD8 elements
-                  IF (MTRL_TYPE(I) /= 0) THEN              ! as long as a material was defined
-                     IF (MTRL_TYPE(I) /= 1) THEN
-                        WRITE(ERR,1921) TYPE, EID
-                        WRITE(F06,1921) TYPE, EID
-                        NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                        FATAL_ERR = FATAL_ERR + 1
-                     ENDIF
-                  ENDIF
-               ENDDO
-                                                           ! Density is not allowed in case it's used for
-                                                           ! gravity which doesn't currently work.
-               IF(RMATL(INTL_MID(1),4) /= ZERO) THEN
-                  WRITE(ERR,*) ' *ERROR: MAT1 DENSITY MUST BE 0.0 OR BLANK FOR QUAD8'
-                  WRITE(F06,*) ' *ERROR: MAT1 DENSITY MUST BE 0.0 OR BLANK FOR QUAD8'
-                  NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                  FATAL_ERR          = FATAL_ERR + 1
-               ENDIF
-            ENDIF
 
             DO I=1,NUMMAT                                  ! Must be MAT1, MAT2 or MAT8 for plate elems
                IF (MTRL_TYPE(I) /= 0) THEN                 ! as long as a material was defined
@@ -790,7 +718,7 @@
 ! Set transverse shear alloawbles to same as in-plane shear allowables for non PCOMP shells. The transverse shear allowables go
 ! in rows 19 and 20 of EMAT
 
-      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
          if (PCOMP_PROPS == 'N') THEN
             DO I=1,NUMMAT
                IF      (INTL_MID(I) == 1) THEN
@@ -950,6 +878,27 @@
                ZOFFS = ZERO
             ENDIF
 
+         ELSE IF (TYPE == 'TRIA6   ') THEN
+
+            IROW = EDAT(EPNTK + DEDAT_T6_POFFS_KEY)
+            IF (IROW > 0) THEN                             ! Elem has offset. IROW > 0 is the row in PLATEOFF where ZOFFS is
+               EOFF(INT_ELEM_ID) = 'Y'
+               ZOFFS = PLATEOFF(IROW)
+               IF (PCOMP_PROPS == 'N') THEN                ! This elem has PSHELL props so OK to have offset
+                  OFFDIS(1:6,3) = ZOFFS
+               ELSE                                        ! This elem has PCOMP props so not OK to have offset
+                  IF (DABS(ZOFFS) > 0.D0) THEN
+                     WRITE(ERR,1945) TYPE, EID, ZOFFS, PCOMP(INTL_PID,1)
+                     WRITE(F06,1945) TYPE, EID, ZOFFS, PCOMP(INTL_PID,1)
+                     NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
+                     FATAL_ERR = FATAL_ERR + 1
+                  ENDIF
+               ENDIF
+            ELSE
+               EOFF(INT_ELEM_ID) = 'N'
+               ZOFFS = ZERO
+            ENDIF
+
          ELSE IF (TYPE(1:5) == 'QUAD4') THEN
 
             IROW = EDAT(EPNTK + DEDAT_Q4_POFFS_KEY)
@@ -978,14 +927,18 @@
 
             IROW = EDAT(EPNTK + DEDAT_Q8_POFFS_KEY)
             IF (IROW > 0) THEN                             ! Elem has offset. IROW > 0 is the row in PLATEOFF where ZOFFS is
-              EOFF(INT_ELEM_ID) = 'Y'
-              ZOFFS = PLATEOFF(IROW)
-              IF (DABS(ZOFFS) > 0.D0) THEN                 ! Offset not yet allowed on quad8
-                WRITE(ERR,*) ' *ERROR  : OFFSET CANNOT BE USED FOR CQUAD8'
-                WRITE(F06,*) ' *ERROR  : OFFSET CANNOT BE USED FOR CQUAD8'
-                NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
-                FATAL_ERR = FATAL_ERR + 1
-              ENDIF
+               EOFF(INT_ELEM_ID) = 'Y'
+               ZOFFS = PLATEOFF(IROW)
+               IF (PCOMP_PROPS == 'N') THEN                ! This elem has PSHELL props so OK to have offset
+                  OFFDIS(1:8,3) = ZOFFS                    ! Turned into the normal at each grid by subr MITC8_OFFSET_NORMALS
+               ELSE                                        ! This elem has PCOMP props so not OK to have offset
+                  IF (DABS(ZOFFS) > 0.D0) THEN
+                     WRITE(ERR,1945) TYPE, EID, ZOFFS, PCOMP(INTL_PID,1)
+                     WRITE(F06,1945) TYPE, EID, ZOFFS, PCOMP(INTL_PID,1)
+                     NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
+                     FATAL_ERR = FATAL_ERR + 1
+                  ENDIF
+               ENDIF
             ELSE
                EOFF(INT_ELEM_ID) = 'N'
                ZOFFS = ZERO
@@ -1295,7 +1248,7 @@
 
             PRESS = ZERO
 
-            IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+            IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
 
                DO I=1,NSUB                                 ! PTYPE is tested for each S/C since the entry type can differ by S/C
                   IPPN = PPNT(INT_ELEM_ID,I)

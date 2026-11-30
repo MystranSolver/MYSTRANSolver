@@ -164,17 +164,17 @@
                                          NCONM2, NEDAT, NELE, NGRID, NMATANGLE, NMATL, NPBAR, NPBEAM, NPDAT, NPELAS,NPROD, NPSHEL, &
                                          NPSOLID, NPUSER1, NSEQ, NSUB, NTCARD, NTDAT, NTSUB, NVVEC, MCONM2, MMATL, MPBAR, MPBEAM,  &
                                          MPELAS, MPLOAD4_3D_DATA, MPROD, MPSHEL, MPSOLID, MPUSER1, MRCONM2, MRMATLC, MRPBAR,       &
-                                         MRPBEAM, MRPELAS, MRPROD, MRPSHEL, MRPUSER1, NPLATEOFF, NPLOAD4_3D, NPUSERIN
+                                         MRPBEAM, MRPELAS, MRPROD, MRPSHEL, MRPUSER1, NBUSHOFF, NPLATEOFF, NPLOAD4_3D, NPUSERIN
 
       USE SCONTR, ONLY                :  NPLATETHICK, NPBUSH, MPBUSH, MRPBUSH, NPSHEAR, MPSHEAR, MRPSHEAR, NPCOMP, MPCOMP0,        &
-                                         MPCOMP_PLIES, MRPCOMP0, MRPCOMP_PLIES, MPUSERIN, MUSERIN_MAT_NAMES
+                                         MPCOMP_PLIES, MRPCOMP0, MRPCOMP_PLIES, MPUSERIN, MUSERIN_MAT_NAMES, NPCARD, MGRID_SNORM
 
       USE TIMDAT, ONLY                :  TSEC
       USE PARAMS, ONLY                :  CBMIN3, CBMIN4, IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T
       USE MODEL_STUF, ONLY            :  CORD, RCORD
       USE MODEL_STUF, ONLY            :  CONM2, RCONM2
-      USE MODEL_STUF, ONLY            :  BAROFF, EDAT, EOFF, EPNT, ESORT1, ESORT2, ETYPE, PLATEOFF, VVEC
-      USE MODEL_STUF, ONLY            :  GRID, RGRID, GRID_ID, GRID_SEQ, INV_GRID_SEQ
+      USE MODEL_STUF, ONLY            :  BAROFF, BUSHOFF, EDAT, EOFF, EPNT, ESORT1, ESORT2, ETYPE, PLATEOFF, VVEC
+      USE MODEL_STUF, ONLY            :  GRID, RGRID, GRID_ID, GRID_SEQ, INV_GRID_SEQ, GRID_SNORM
       USE MODEL_STUF, ONLY            :  MATL, RMATL, PBAR, RPBAR, PBEAM, RPBEAM, PELAS, RPELAS, PPNT, PDATA,                      &
                                          PLOAD4_3D_DATA, PTYPE, PROD, RPROD, PSHEL, PSOLID, RPSHEL, PUSER1, RPUSER1, MATANGLE
       USE MODEL_STUF, ONLY            :  GTEMP, TDATA, TPNT
@@ -410,6 +410,25 @@
             READ(UNT,IOSTAT=IOCHK) BAROFF(I,J)                                 ; REC_NO = REC_NO + 1
             CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
           ENDDO
+      ENDDO
+
+! Read BUSH offsets
+
+      NAME_ShouldBe = 'BUSH OFFSETS'
+      REC_NO = 0
+
+      READ(UNT,IOSTAT=IOCHK) NAME_Is                                           ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (NAME_Is /= NAME_ShouldBe) CALL DATA_SET_NAME_ERROR ( NAME_ShouldBe, LINK1G, NAME_Is )
+
+      READ(UNT,IOSTAT=IOCHK) INT2                                              ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (INT2 /= NBUSHOFF) CALL DATA_SET_SIZE_ERROR ( LINK1G, NAME_Is, 'NBUSHOFF', NBUSHOFF, INT2 )
+      DO I = 1,NBUSHOFF
+         DO J = 1,6
+            READ(UNT,IOSTAT=IOCHK) BUSHOFF(I,J)                                ; REC_NO = REC_NO + 1
+            CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+         ENDDO
       ENDDO
 
 ! Read plate offsets
@@ -870,6 +889,27 @@
          CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
       ENDDO
 
+! Read normalized grid surface normals
+
+      NAME_ShouldBe = 'GRID SURFACE NORMALS'
+      REC_NO = 0
+
+      READ(UNT,IOSTAT=IOCHK) NAME_Is                                           ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (NAME_Is /= NAME_ShouldBe) CALL DATA_SET_NAME_ERROR ( NAME_ShouldBe, LINK1G, NAME_Is )
+
+      READ(UNT,IOSTAT=IOCHK) INT2                                              ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (INT2 /= NGRID) CALL DATA_SET_SIZE_ERROR ( LINK1G, NAME_Is, 'NGRID', NGRID, INT2 )
+
+      READ(UNT,IOSTAT=IOCHK) INT2                                              ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (INT2 /= MGRID_SNORM) CALL DATA_SET_SIZE_ERROR ( LINK1G, NAME_Is, 'MGRID_SNORM', MGRID_SNORM, INT2 )
+      DO I = 1,NGRID
+         READ(UNT,IOSTAT=IOCHK) (GRID_SNORM(I,J),J=1,MGRID_SNORM)              ; REC_NO = REC_NO + 1
+         CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      ENDDO
+
       CALL FILE_CLOSE ( L1G, LINK1G, L1GSTAT )
 
 !-----------------------------------------------------------------------------------------------------------------------------------
@@ -960,7 +1000,7 @@
       UNT    = L1Q
       MESSAG = L1Q_MSG
 
-      IF (NTCARD > 0) THEN
+      IF (NPCARD > 0) THEN
 
          CALL FILE_OPEN ( UNT, FILNAM, OUNT, 'OLD', MESSAG, 'READ_STIME', 'UNFORMATTED', 'READ', 'REWIND', 'Y', 'N' )
 
@@ -1030,8 +1070,6 @@
             ENDDO
          ENDDO
 
-      ENDIF
-
 ! Read PLOAD4_3D_DATA
 
          NAME_ShouldBe = 'PLOAD4_3D_DATA'
@@ -1049,6 +1087,10 @@
             READ(UNT,IOSTAT=IOCHK) (PLOAD4_3D_DATA(I,J),J=1,MPLOAD4_3D_DATA)   ; REC_NO = REC_NO + 1
             CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
          ENDDO
+
+         CALL FILE_CLOSE ( L1Q, LINK1Q, 'KEEP' )
+
+      ENDIF
 
 !-----------------------------------------------------------------------------------------------------------------------------------
 ! Open L1Y and read data

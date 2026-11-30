@@ -806,6 +806,7 @@ main: DO
       USE TIMDAT, ONLY                :  TSEC
 
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE TEXT_FIELD_UTILS, ONLY      :  TO_UPPER
 
       IMPLICIT NONE
 
@@ -815,6 +816,7 @@ main: DO
       CHARACTER( 4*BYTE), PARAMETER   :: END_CARD  = 'CEND'
 
       INTEGER(LONG)                   :: CHAR_COL          ! Column number on CARD where character CHAR is found
+      INTEGER(LONG)                   :: COMMENT_COL
       INTEGER(LONG)                   :: IERR      = 0     ! Error indicator.
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when reading a Case Control card from unit IN1
 
@@ -840,12 +842,16 @@ main: DO
             CYCLE
          ENDIF
 
+         COMMENT_COL = INDEX(CARD, '$')
+         IF (COMMENT_COL > 0) CARD(COMMENT_COL:) = ' '
+         CALL REPLACE_TABS_W_BLANKS ( CARD )
          CALL CSHIFT ( CARD, ' ', CARD1, CHAR_COL, IERR )
 
-         IF (CARD1(1:7) == 'RESTART'   ) THEN              ! No errors, so look for RESTART
+         IF (TO_UPPER(CARD1(1:7)) == 'RESTART') THEN
             RESTART = 'Y'
+            CALL SET_RESTART_FILENAME ( CARD1 )
 
-         ELSE IF (CARD1(1:4) == 'CEND' ) THEN              ! Check for CEND card
+         ELSE IF (TO_UPPER(CARD1(1:4)) == 'CEND') THEN
             EXIT
 
          ENDIF
@@ -862,6 +868,34 @@ main: DO
 ! **********************************************************************************************************************************
 
       END SUBROUTINE IS_THIS_A_RESTART
+
+
+      SUBROUTINE SET_RESTART_FILENAME ( CARD )
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE IOUNT1, ONLY                :  INFILE, LEN_INPUT_FNAME, LEN_RESTART_FNAME, RESTART_FILNAM, SC1
+      USE SCONTR, ONLY                :  FATAL_ERR
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
+
+      IMPLICIT NONE
+
+      CHARACTER(LEN=*), INTENT(IN)    :: CARD
+      INTEGER(LONG)                   :: NAME_LEN
+
+      NAME_LEN = LEN_TRIM(ADJUSTL(CARD(8:)))
+      IF (NAME_LEN == 0) THEN
+         LEN_RESTART_FNAME = LEN_INPUT_FNAME
+         RESTART_FILNAM = INFILE(1:LEN_INPUT_FNAME)
+      ELSE IF (NAME_LEN + 1 <= LEN(RESTART_FILNAM)) THEN
+         LEN_RESTART_FNAME = NAME_LEN + 1
+         RESTART_FILNAM = TRIM(ADJUSTL(CARD(8:))) // '.'
+      ELSE
+         WRITE(SC1,'(A)') ' *ERROR: RESTART FILE NAME IS TOO LONG.'
+         FATAL_ERR = FATAL_ERR + 1
+         CALL OUTA_HERE ( 'Y' )
+      ENDIF
+
+      END SUBROUTINE SET_RESTART_FILENAME
 
    END MODULE INPUT_FILE_MECHANICS
 

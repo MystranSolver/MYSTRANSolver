@@ -72,7 +72,7 @@
                                          PRTSTIFD        , PRTSTIFF        , PRTUO0          ,                                     &
                                          PRTYS           , PRTQSYS         ,                                                       &
                                          Q4SURFIT        , QUADAXIS        , QUAD4TYP        , RCONDK          , RELINK3         , &
-                                         TRIA3TYP        ,                                                                         &
+                                         TRIA3TYP        , TRIA6TYP        ,                                                       &
                                          SEQPRT          , SEQQUIT         , SETLKTM         , SETLKTK         , SHRFXFAC        , &
                                          SKIPMGG         , SOLLIB          , SPARSE_FLAVOR   , SPARSTOR        ,                   &
                                          SPC1QUIT        , SORT_MAX        , SPC1SID         , STR_CID                           , &
@@ -2403,6 +2403,35 @@
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
 
+! TRIA6TYP tells which transverse shear field to use for the CTRIA6 (MITC6) element
+
+      ELSE IF (JCARD(2)(1:8) == 'TRIA6TYP') THEN
+         PARNAM = 'TRIA6TYP'
+         CALL CHAR_FLD ( JCARD(3), JF(3), CHRPARM )
+         IF (IERRFL(3) == 'N') THEN
+            CALL LEFT_ADJ_BDFLD ( CHRPARM )
+            IF      (CHRPARM == 'MITC6   ') THEN
+               TRIA6TYP = 'MITC6 '
+            ELSE IF (CHRPARM == 'MITC6B  ') THEN
+               TRIA6TYP = 'MITC6B'
+            ELSE
+               WARN_ERR = WARN_ERR + 1
+               WRITE(ERR,101) CARD
+               WRITE(ERR,1189) PARNAM,'MITC6 or MITC6B',CHRPARM,TRIA6TYP
+               IF (SUPWARN == 'N') THEN
+                  IF (ECHO == 'NONE  ') THEN
+                     WRITE(F06,101) CARD
+                  ENDIF
+                  WRITE(F06,1189) PARNAM,'MITC6 or MITC6B',CHRPARM,TRIA6TYP
+               ENDIF
+            ENDIF
+         ENDIF
+
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
+         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
+
+! **********************************************************************************************************************************
 ! TRIA3TYP tells which element to use for the MYSTRAN TRIA3 element
 
       ELSE IF (JCARD(2)(1:8) == 'TRIA3TYP') THEN

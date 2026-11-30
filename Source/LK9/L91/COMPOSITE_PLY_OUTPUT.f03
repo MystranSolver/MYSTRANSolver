@@ -217,6 +217,10 @@
           ELEMENT_TYPE = 95
       ELSE IF (ETYPE == "TRIA3   ") THEN
           ELEMENT_TYPE = 97
+      ELSE IF (ETYPE == "TRIA6   ") THEN
+          ELEMENT_TYPE = 98                          ! MSC/NX CTRIA6 composite ply stress/strain
+      ELSE IF (ETYPE == "QUAD8   ") THEN
+          ELEMENT_TYPE = 96                          ! MSC/NX CQUAD8 composite ply stress/strain
       ENDIF
 
       ! op2 output
@@ -568,6 +572,10 @@
           ELEMENT_TYPE = 95
       ELSE IF (ETYPE == "TRIA3   ") THEN
           ELEMENT_TYPE = 97
+      ELSE IF (ETYPE == "TRIA6   ") THEN
+          ELEMENT_TYPE = 98                          ! MSC/NX CTRIA6 composite ply stress/strain
+      ELSE IF (ETYPE == "QUAD8   ") THEN
+          ELEMENT_TYPE = 96                          ! MSC/NX CQUAD8 composite ply stress/strain
       ENDIF
 
       ! op2 output

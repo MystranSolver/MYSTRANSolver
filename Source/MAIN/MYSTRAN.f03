@@ -370,8 +370,8 @@ iters:      DO
             IF (SOL_NAME(1:7) == 'STATICS') THEN
                CALL RESTART_DATA_FOR_L3
                CALL LINK3
-               CALL LINK9 ( 1 )
                CALL LINK5
+               CALL LINK9 ( 1 )
             ENDIF
          ENDIF
 

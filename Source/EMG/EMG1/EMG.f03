@@ -34,6 +34,56 @@
 
    CONTAINS
 
+! ##################################################################################################################################
+
+      SUBROUTINE Q8_MCID_AXIS ( ACID )
+
+! For a CQUAD8 with MCID: x axis of coordinate system ACID (0 = basic) in element coordinates, into Q8_MCID_X for subr MITC8.
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
+      USE IOUNT1, ONLY                :  ERR, F06
+      USE SCONTR, ONLY                :  FATAL_ERR, NCORD
+      USE CONSTANTS_1, ONLY           :  ZERO, ONE
+      USE MODEL_STUF, ONLY            :  CORD, RCORD, TE, EID, TYPE, NUM_EMG_FATAL_ERRS
+      USE MITC_STUF, ONLY             :  Q8_MCID_USED, Q8_MCID_X, Q8_MCID_CID
+
+      IMPLICIT NONE
+
+
+      INTEGER(LONG), INTENT(IN)       :: ACID
+      INTEGER(LONG)                   :: II, ICID
+      REAL(DOUBLE)                    :: XM(3)
+
+      XM(1) = ONE  ;  XM(2) = ZERO  ;  XM(3) = ZERO
+      IF (ACID /= 0) THEN
+         ICID = 0
+         DO II=1,NCORD
+            IF (ACID == CORD(II,2)) THEN
+               ICID = II
+               EXIT
+            ENDIF
+         ENDDO
+         IF (ICID == 0) THEN
+            FATAL_ERR = FATAL_ERR + 1
+            NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
+            WRITE(ERR,1822) ACID, TYPE, EID
+            WRITE(F06,1822) ACID, TYPE, EID
+            RETURN
+         ENDIF
+         DO II=1,3
+            XM(II) = RCORD(ICID,3*II+1)
+         ENDDO
+      ENDIF
+
+      Q8_MCID_X(1:3) = MATMUL( TE(1:3,1:3), XM )
+      Q8_MCID_CID    = ACID
+      Q8_MCID_USED   = .TRUE.
+
+ 1822 FORMAT(' *ERROR  1822: COORD SYSTEM ',I8,' ON ',A,I8,' IS UNDEFINED')
+
+      END SUBROUTINE Q8_MCID_AXIS
+
+
       SUBROUTINE EMG ( INT_ELEM_ID, OPT, WRITE_WARN, CALLING_SUBR, WRT_BUG_THIS_TIME )
 
 ! Main driver routine for calculation of matrices for all elements. This routine initializes appropriate arrays and calls
@@ -58,7 +108,7 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, MBUG, MEDAT0_CUSERIN, MELDOF, MEMATC, MOFFSET, NSUB, NTSUB
       USE SCONTR, ONLY                :  DEDAT_Q4_MATANG_KEY, DEDAT_Q4_POFFS_KEY, DEDAT_Q4_SHELL_KEY, DEDAT_Q4_THICK_KEY,          &
                                          DEDAT_T3_MATANG_KEY, DEDAT_T3_POFFS_KEY, DEDAT_T3_SHELL_KEY, DEDAT_T3_THICK_KEY,          &
-                                         WARN_ERR
+                                         DEDAT_T6_MATANG_KEY, DEDAT_Q8_MATANG_KEY, WARN_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
       USE PARAMS, ONLY                :  SUPINFO, SUPWARN, QUAD4TYP, TRIA3TYP
@@ -81,11 +131,12 @@
       USE QUADRILATERAL_ELEMENT_DISPATCH, ONLY:  QDEL1
       USE SOLID_ELEMENTS, ONLY        :  HEXA, PENTA, TETRA
       USE USER_DEFINED_ELEMENTS, ONLY :  KUSER1, USERIN
-      USE MITC8_MOD, ONLY             :  MITC8
+      USE MITC8_MOD, ONLY             :  MITC8, MITC8_K6ROT, MITC8_OFFSET_NORMALS
+      USE MITC_STUF, ONLY             :  Q8_MCID_USED, Q8_MCID_X
       USE MITC4_MOD, ONLY:  MITC4
       USE MITC3_MOD, ONLY:  MITC3
+      USE MITC6_MOD, ONLY:  MITC6, MITC6_K6ROT, MITC6_OFFSET_NORMALS
       USE ELEMENT_GEOMETRY_PREPARATION, ONLY:  ELMGM1_BUSH
-      USE MITC8_MOD, ONLY             :  MITC8
       USE SHELL_ROTATION_SUPPORT, ONLY:  CALC_K6ROT
       USE MITC4_MOD, ONLY             :  MITC4
       IMPLICIT NONE
@@ -99,6 +150,7 @@
       CHARACTER( 1*BYTE)              :: FIX_EDAT      = 'N'! If 'Y', run code to change order of grids in EDAT for 3D elems
       CHARACTER( 1*BYTE)              :: RED_INT_SHEAR = 'N'! If 'Y', use Gaussian weighted average of B matrices for shear terms
       CHARACTER( 1*BYTE)              :: BUBBLE        = 'N'! If 'Y', HEXA8 bubble element (enhanced assumed strain)
+      CHARACTER( 1*BYTE)              :: OFFSET_OPT(6)
 
       INTEGER(LONG), INTENT(IN)       :: INT_ELEM_ID        ! Internal element ID for which
       INTEGER(LONG)                   :: CASE_NUM    = 0    ! Can be subcase number (e.g. for UEL, PEL outout)
@@ -132,7 +184,8 @@
           (TYPE == 'PENTA6  ') .OR. (TYPE == 'PENTA15 ') .OR.                                                                      &
           (TYPE == 'TETRA4  ') .OR. (TYPE == 'TETRA10 ') .OR.                                                                      &
           (TYPE == 'USER1   ') .OR. (TYPE == 'USERIN  ') .OR. (TYPE == 'PLOTEL  ') .OR.                                            &
-          (TYPE == 'SHEAR   ') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4'   ) .OR. (TYPE(1:5) == 'QUAD8'   )) THEN
+          (TYPE == 'SHEAR   ') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4'   ) .OR. (TYPE(1:5) == 'QUAD8'   ) .OR.    &
+          (TYPE == 'TRIA6   ')) THEN
          CALL ELMDAT1 ( INT_ELEM_ID, WRITE_WARN )
       ELSE
          WRITE(ERR,1916) SUBR_NAME,EID,TYPE
@@ -150,7 +203,7 @@
 
 !xx   IF      ((TYPE      == 'ROD     ') .OR. (TYPE == 'BAR     ') .OR. (TYPE == 'BEAM    ') .OR. (TYPE == 'BUSH    ') .OR.        &
       IF      ((TYPE      == 'ROD     ') .OR. (TYPE == 'BAR     ') .OR. (TYPE == 'BEAM    ') .OR.                                  &
-               (TYPE(1:5) == 'TRIA3'   ) .OR.                                                                                      &
+               (TYPE(1:5) == 'TRIA3'   ) .OR. (TYPE == 'TRIA6   ') .OR.                                                            &
                (TYPE      == 'PENTA6  ') .OR. (TYPE == 'PENTA15 ') .OR.                                                            &
                (TYPE      == 'TETRA4  ') .OR. (TYPE == 'TETRA10 ')) THEN
          CALL ELMGM1 ( INT_ELEM_ID, WRITE_WARN )
@@ -172,11 +225,18 @@
             CALL ELMGM1 ( INT_ELEM_ID, WRITE_WARN )
          ENDIF
 
+         IF (TYPE == 'TRIA6   ') THEN                      ! CTRIA6 offsets are along the surface normal at each grid
+            CALL MITC6_OFFSET_NORMALS
+         ENDIF
+
       ELSE IF (TYPE == 'BUSH    ') THEN
          CALL ELMGM1_BUSH ( INT_ELEM_ID, WRITE_WARN )
 
       ELSE IF ((TYPE == 'QUAD4   ') .OR. (TYPE == 'QUAD4K  ') .OR. (TYPE == 'QUAD8   ') .OR. (TYPE == 'SHEAR   ')) THEN
          CALL ELMGM2 ( WRITE_WARN )
+         IF (TYPE == 'QUAD8   ') THEN                      ! CQUAD8 offsets are along the surface normal at each grid
+            CALL MITC8_OFFSET_NORMALS
+         ENDIF
 
       ELSE IF ((TYPE == 'HEXA8   ') .OR. (TYPE == 'HEXA20  ')) THEN
          CALL ELMGM3 ( WRITE_WARN )
@@ -209,7 +269,10 @@
 ! Matrices of material props are not generated for 1-D elements
 ! --------
 
-      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE == 'SHEAR   ')) THEN
+      Q8_MCID_USED = .FALSE.
+
+      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE == 'SHEAR   ') .OR. (TYPE == 'TRIA6   ') .OR.              &
+          (TYPE == 'QUAD8   ')) THEN
          IF (PCOMP_PROPS == 'N') THEN                      ! SHEAR elem does not use PCOMP props
 
             THETAM = ZERO
@@ -233,9 +296,14 @@
                   ENDIF
                ENDIF
 
-            ELSE IF (TYPE(1:5) == 'TRIA3') THEN
+            ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE == 'TRIA6   ')) THEN
+               IF (TYPE == 'TRIA6   ') THEN
+                  INT41 = EDAT(EPNTK+DEDAT_T6_MATANG_KEY)
+                  INT42 = EDAT(EPNTK+DEDAT_T6_MATANG_KEY+1)
+               ELSE
                INT41 = EDAT(EPNTK+DEDAT_T3_MATANG_KEY)     ! Key to say whether matl angle is an actual angle or a coord ID
                INT42 = EDAT(EPNTK+DEDAT_T3_MATANG_KEY+1)   ! Key to say (if INT41 is neg) whether coord ID is basic or otherwise
+               ENDIF
                IF      (INT41 >  0) THEN                   ! Angle is defined in array MATANGLE at row INT41
                   LOC = '#1'
                   THETAM = CONV_DEG_RAD*MATANGLE( INT41 )
@@ -250,6 +318,18 @@
                      LOC = '#4'
                      THETAM = ZERO
                   ENDIF
+               ENDIF
+
+            ELSE IF (TYPE == 'QUAD8   ') THEN               ! THETA is applied to the material matrices (from the CQUAD8 reference
+               INT41 = EDAT(EPNTK+DEDAT_Q8_MATANG_KEY)     ! direction of subr MITC8_LOCAL_BASIS). For MCID the reference direction
+               INT42 = EDAT(EPNTK+DEDAT_Q8_MATANG_KEY+1)   ! itself is the projected MCID x axis, so THETAM = 0.
+               IF      (INT41 >  0) THEN
+                  LOC = '#1'
+                  THETAM = CONV_DEG_RAD*MATANGLE( INT41 )
+               ELSE IF ((INT41 < 0) .OR. ((INT41 == 0) .AND. (INT42 == 1))) THEN
+                  LOC = '#2'
+                  CALL Q8_MCID_AXIS ( -INT41 )
+                  THETAM = ZERO
                ENDIF
 
             ENDIF
@@ -278,7 +358,20 @@
                INT42 = EDAT(EPNTK+DEDAT_T3_MATANG_KEY+1)
             ENDIF
 
-            IF (WRITE_WARN == 'Y') THEN
+            IF (TYPE == 'TRIA6   ') THEN
+               INT41 = EDAT(EPNTK+DEDAT_T6_MATANG_KEY)
+               INT42 = EDAT(EPNTK+DEDAT_T6_MATANG_KEY+1)
+            ENDIF
+
+            IF (TYPE == 'QUAD8   ') THEN                   ! CQUAD8 PCOMP: THETA is added to the ply angles (subr ROT_COMP_ELEM_AXES),
+               INT41 = EDAT(EPNTK+DEDAT_Q8_MATANG_KEY)     ! MCID gives the reference direction of subr MITC8_LOCAL_BASIS
+               INT42 = EDAT(EPNTK+DEDAT_Q8_MATANG_KEY+1)
+               IF ((INT41 < 0) .OR. ((INT41 == 0) .AND. (INT42 == 1))) THEN
+                  CALL Q8_MCID_AXIS ( -INT41 )
+               ENDIF
+            ENDIF
+
+            IF ((WRITE_WARN == 'Y') .AND. (TYPE /= 'QUAD8   ')) THEN
                IF ((INT41 /= 0) .OR. (INT42 /= 0)) THEN
 
                   WARN_ERR = WARN_ERR + 1
@@ -290,13 +383,6 @@
             ENDIF
 
          ENDIF
-
-      ENDIF
-
-      IF (TYPE == 'QUAD8   ') THEN
-
-        CALL MATERIAL_PROPS_2D ( WRITE_WARN )
-        ! Don't transform the material properties here because the transformation is different at each point in the element.
 
       ENDIF
 
@@ -319,7 +405,7 @@
       ENDIF
 
       IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:6) == 'SHEAR') .OR.          &
-          (TYPE == 'USER1   ')) THEN
+          (TYPE == 'USER1   ') .OR. (TYPE == 'TRIA6   ')) THEN
          CALL SHELL_ABD_MATRICES ( INT_ELEM_ID, WRITE_WARN )
       ENDIF
 
@@ -344,6 +430,7 @@
 
       IF ((TYPE(1:4) == 'ELAS'    ) .OR. (TYPE      == 'ROD     ') .OR. (TYPE == 'BAR     ') .OR. (TYPE == 'BEAM    ') .OR.        &
           (TYPE(1:5) == 'TRIA3'   ) .OR. (TYPE(1:5) == 'QUAD4'   ) .OR. (TYPE == 'SHEAR   ') .OR. (TYPE == 'USER1   ') .OR.        &
+          (TYPE      == 'TRIA6   ') .OR. (TYPE      == 'QUAD8   ') .OR.                                                            &
           (TYPE      == 'HEXA8   ') .OR. (TYPE      == 'HEXA20  ') .OR.                                                            &
           (TYPE      == 'PENTA6  ') .OR. (TYPE      == 'PENTA15 ') .OR.                                                            &
           (TYPE      == 'TETRA4  ') .OR. (TYPE      == 'TETRA10 ')) THEN
@@ -369,6 +456,10 @@
 
       ELSE IF ((TYPE == 'TRIA3   ') .AND. (TRIA3TYP == 'MITC3+')) THEN
          CALL MITC3 ( OPT, INT_ELEM_ID )
+         IF (NUM_EMG_FATAL_ERRS > 0)   CALL EMG_QUIT
+
+      ELSE IF (TYPE == 'TRIA6   ') THEN
+         CALL MITC6 ( OPT, INT_ELEM_ID )
          IF (NUM_EMG_FATAL_ERRS > 0)   CALL EMG_QUIT
 
       ELSE IF (TYPE(1:5) == 'TRIA3') THEN
@@ -437,8 +528,7 @@
 
 
 ! **********************************************************************************************************************************
-! For plate elements, process offsets (since they are specified in local element coordinates)
-! Then add drilling stiffness at the the grid points.
+! For plate elements, process offsets (since they are specified in local element coordinates).
 
       IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
 
@@ -447,6 +537,24 @@
          IF (OPT(4) == 'Y') THEN
             CALL CALC_K6ROT()
          ENDIF
+
+      ELSE IF (TYPE == 'TRIA6   ') THEN
+
+         IF (OPT(4) == 'Y') THEN
+            CALL MITC6_K6ROT()
+         ENDIF
+         OFFSET_OPT = OPT
+         OFFSET_OPT(5) = 'N'                               ! Pressure is already expressed at the grids.
+         CALL ELMOFF ( OFFSET_OPT, WRITE_WARN )
+
+      ELSE IF (TYPE == 'QUAD8   ') THEN
+
+         IF (OPT(4) == 'Y') THEN
+            CALL MITC8_K6ROT()
+         ENDIF
+         OFFSET_OPT = OPT
+         OFFSET_OPT(5) = 'N'
+         CALL ELMOFF ( OFFSET_OPT, WRITE_WARN )
 
       ENDIF
 

@@ -268,6 +268,7 @@
       CALL DEALLOCATE_MODEL_STUF ( 'EOFF' )
       CALL DEALLOCATE_MODEL_STUF ( 'VVEC, OFFSETS, PLATE stuff' )
       CALL DEALLOCATE_MODEL_STUF ( 'ELEM PROPERTIES AND MATERIALS' )
+      CALL DEALLOCATE_MODEL_STUF ( 'GRID_SNORM' )
                                                            ! Deallocate data in file LINK1K
       CALL DEALLOCATE_MODEL_STUF ( 'TPNT, TDATA' )
       CALL DEALLOCATE_MODEL_STUF ( 'GTEMP' )
@@ -289,6 +290,7 @@
       CALL   ALLOCATE_MODEL_STUF ( 'EOFF', SUBR_NAME )
       CALL   ALLOCATE_MODEL_STUF ( 'VVEC, OFFSETS, PLATE stuff', SUBR_NAME )
       CALL   ALLOCATE_MODEL_STUF ( 'ELEM PROPERTIES AND MATERIALS', SUBR_NAME )
+      CALL   ALLOCATE_MODEL_STUF ( 'GRID_SNORM', SUBR_NAME )
                                                            ! Allocate data to be read in LINK9S from file LINK1K
       CALL   ALLOCATE_MODEL_STUF ( 'TPNT, TDATA', SUBR_NAME )
       CALL   ALLOCATE_MODEL_STUF ( 'GTEMP', SUBR_NAME )
@@ -1818,7 +1820,7 @@ j_do: DO JVEC=1,NUM_SOLNS
                                          MPUSERIN, MUSERIN_MAT_NAMES, MMATL, MPSOLID, NEDAT, NBAROFF, NBUSHOFF, NELE, NGRID,       &
                                          NMATANGLE, NMATL, NPBAR, NPBEAM, NPBUSH, NPCOMP, NPCARD, NPDAT, NPELAS, NPROD, NPSHEAR,   &
                                          NPSHEL, NPSOLID, NPLATEOFF, NPLATETHICK, NPLOAD4_3D, NPUSER1, NPUSERIN, NSEQ, NSUB,       &
-                                         NTCARD, NTDAT, NTSUB, NVVEC, SOL_NAME
+                                         NTCARD, NTDAT, NTSUB, NVVEC, SOL_NAME, MGRID_SNORM
 
       USE TIMDAT, ONLY                :  TSEC
       USE PARAMS, ONLY                :  CBMIN3, CBMIN4, IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T
@@ -1828,7 +1830,7 @@ j_do: DO JVEC=1,NUM_SOLNS
                                          RPELAS, PROD, RPROD, PSHEAR, RPSHEAR, PSHEL, PSOLID, RPSHEL, PUSER1, RPUSER1, PUSERIN,    &
                                          USERIN_MAT_NAMES
       USE MODEL_STUF, ONLY            :  ELDT, ELOUT, GROUT, OELDT, OELOUT, OGROUT, SCNUM, SUBLOD, TITLE, STITLE, LABEL
-      USE MODEL_STUF, ONLY            :  GTEMP, TDATA, TPNT
+      USE MODEL_STUF, ONLY            :  GTEMP, TDATA, TPNT, GRID_SNORM
       USE MODEL_STUF, ONLY            :  PDATA, PPNT, PLOAD4_3D_DATA, PTYPE
       USE MODEL_STUF, ONLY            :  ANY_ACCE_OUTPUT, ANY_DISP_OUTPUT, ANY_MPCF_OUTPUT, ANY_SPCF_OUTPUT, ANY_OLOA_OUTPUT,      &
                                          ANY_GPFO_OUTPUT, ANY_ELFE_OUTPUT, ANY_ELFN_OUTPUT, ANY_STRE_OUTPUT
@@ -2670,6 +2672,27 @@ j_do: DO JVEC=1,NUM_SOLNS
          CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
       ENDDO
 
+! Read normalized grid surface normals
+
+      NAME_ShouldBe = 'GRID SURFACE NORMALS'
+      REC_NO = 0
+
+      READ(UNT,IOSTAT=IOCHK) NAME_Is                                           ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (NAME_Is /= NAME_ShouldBe) CALL DATA_SET_NAME_ERROR ( NAME_ShouldBe, LINK1G, NAME_Is )
+
+      READ(UNT,IOSTAT=IOCHK) INT2                                              ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (INT2 /= NGRID) CALL DATA_SET_SIZE_ERROR ( LINK1G, NAME_Is, 'NGRID', NGRID, INT2 )
+
+      READ(UNT,IOSTAT=IOCHK) INT2                                              ; REC_NO = REC_NO + 1
+      CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      IF (INT2 /= MGRID_SNORM) CALL DATA_SET_SIZE_ERROR ( LINK1G, NAME_Is, 'MGRID_SNORM', MGRID_SNORM, INT2 )
+      DO I = 1,NGRID
+         READ(UNT,IOSTAT=IOCHK) (GRID_SNORM(I,J),J=1,MGRID_SNORM)              ; REC_NO = REC_NO + 1
+         CALL READ_CHK ( IOCHK, FILNAM, NAME_ShouldBe, REC_NO, OUNT )
+      ENDDO
+
       IF ((SOL_NAME(1:8) /= 'BUCKLING') .AND. (SOL_NAME(1:8) /= 'NLSTATIC')) THEN
          CALL FILE_CLOSE ( L1G, LINK1G, L1GSTAT )
       ELSE
@@ -3091,6 +3114,10 @@ j_do: DO JVEC=1,NUM_SOLNS
 !                                                            -----
          NUMBER_ROWS(K) = 1
 
+         IF ((TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
+            NUMBER_ROWS(K) = NUM_SEi(LETYPE)            !    CQUAD8, CTRIA6 force output is always at the centre and corners
+         ENDIF
+
          IF (TYPE(1:5) == 'QUAD4') THEN
             IF (FORC_LOC == 'CENTER  ') THEN            !    PSHELL requires 2 rows of output/elem for FORC_LOC = 'CENTER'
                NUMBER_ROWS(K) = 1
@@ -3120,11 +3147,11 @@ j_do: DO JVEC=1,NUM_SOLNS
                   NUMBER_ROWS(K) = 2*NUM_SEi(LETYPE)
                ENDIF
             ENDIF
-         ELSE IF (TYPE(1:5) == 'QUAD8' ) THEN
+         ELSE IF ((TYPE(1:5) == 'QUAD8' ) .OR. (TYPE(1:5) == 'TRIA6')) THEN
             IF (PCOMP_PROPS == 'Y') THEN
                NUMBER_ROWS(K) = NUM_PLIES                  !    PCOMP requires NUM_PLIES rows of output/elem
             ELSE
-               NUMBER_ROWS(K) = 2*NUM_SEi(LETYPE)          !    CQUAD8 stress output is CORNER even if CENTER is specified.
+               NUMBER_ROWS(K) = 2*NUM_SEi(LETYPE)          !    CQUAD8, CTRIA6 stress output is CORNER even if CENTER is specified.
             ENDIF
          ELSE IF ((TYPE(1:4) == 'HEXA' ) .OR. (TYPE(1:5) == 'PENTA') .OR. (TYPE(1:5) == 'TETRA')) THEN
             NUMBER_ROWS(K) = NUM_SEi(LETYPE)
@@ -3139,9 +3166,12 @@ j_do: DO JVEC=1,NUM_SOLNS
             CALL GET_ELEM_NUM_PLIES ( INT_ELEM_ID )
          ENDIF
 
-         IF ((TYPE(1:5) == 'TRIA3' ) .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'SHEAR')) THEN
+         IF ((TYPE(1:5) == 'TRIA3' ) .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'SHEAR') .OR. (TYPE(1:5) == 'TRIA6') .OR.   &
+             (TYPE(1:5) == 'QUAD8')) THEN
             IF (PCOMP_PROPS == 'Y') THEN
                NUMBER_ROWS(K) = NUM_PLIES                  !    PCOMP requires NUM_PLIES rows of output/elem
+            ELSE IF ((TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+               NUMBER_ROWS(K) = 2*NUM_SEi(LETYPE)          !    CTRIA6/CQUAD8 strain output is at the centre and corners
             ELSE
                IF (STRN_LOC == 'CENTER  ') THEN            !    PSHELL requires 2 rows of output/elem for STRN_LOC = 'CENTER'
                   NUMBER_ROWS(K) = 2

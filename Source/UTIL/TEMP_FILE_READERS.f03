@@ -87,7 +87,7 @@
 
       USE SCONTR
       USE PARAMS, ONLY                :  CBMIN3, CBMIN4, ELFORCEN, HEXAXIS, IORQ1B, IORQ1M, IORQ1S, IORQ2B, IORQ2T,&
-                                         MATSPARS, MIN4TRED, QUAD4TYP, QUADAXIS, SPARSTOR, TRIA3TYP
+                                         MATSPARS, MIN4TRED, QUAD4TYP, QUADAXIS, SPARSTOR, TRIA3TYP, TRIA6TYP
 
 
       USE TIMDAT, ONLY                :  STIME, TSEC
@@ -106,6 +106,7 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'READ_L1A'
       CHARACTER(LEN=*), INTENT(IN)    :: CLOSE_STAT        ! STATUS when closing file LINK1A
       CHARACTER(80*BYTE)              :: MESSAG            ! File description. Used for error messaging
+      CHARACTER(32*BYTE)              :: SHELL_FORMAT
 
       INTEGER(LONG), PARAMETER        :: NUMIO      = 304  ! Number of terms in IOCHKI array
       INTEGER(LONG)                   :: I                 ! DO loop index
@@ -630,6 +631,20 @@
             JERR = JERR + 1
          ENDIF
       ENDDO
+
+      SHELL_FORMAT = ''
+      READ(L1A,'(A)',IOSTAT=IOCHKI(16)) SHELL_FORMAT
+      IF ((IOCHKI(16) /= 0) .OR. (SHELL_FORMAT /= 'MYSTRAN_L1A_SHELL_V2')) THEN
+         WRITE(SC1,'(A)') ' *ERROR: INCOMPATIBLE LINK1A FORMAT. RUN THE ORIGINAL MODEL AGAIN BEFORE RESTARTING.'
+         CLOSE(L1A,STATUS='KEEP')
+         STOP 1                                             ! OUTA_HERE would delete the incompatible restart file.
+      ENDIF
+      READ(L1A,191,IOSTAT=IOCHKI(16)) TRIA6TYP
+      IF ((IOCHKI(16) /= 0) .OR. ((TRIA6TYP /= 'MITC6') .AND. (TRIA6TYP /= 'MITC6B'))) THEN
+         WRITE(SC1,'(A)') ' *ERROR: INVALID TRIA6TYP IN LINK1A. RUN THE ORIGINAL MODEL AGAIN BEFORE RESTARTING.'
+         CLOSE(L1A,STATUS='KEEP')
+         STOP 1
+      ENDIF
 
 ! Read COMM
 

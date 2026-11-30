@@ -269,14 +269,14 @@
 
 ! Now do coord transformation
 
-      IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3')) THEN
+      IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
 
          IF      (TYPE(1:5) == 'QUAD4') THEN
 
             MATL_AXES_ROTATE = THETAM - QUAD_DELTA         ! We need angle which would rotate local elem x axis to mat'l axis,
 !                                                            NOT the opposite (since we want a transform matrix that will take
 !                                                            a vector in elem coords and convert it into a vector in mat'l coords
-         ELSE IF (TYPE(1:5) == 'TRIA3') THEN
+         ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
 
             MATL_AXES_ROTATE = THETAM
 
@@ -409,7 +409,7 @@
       ENDDO
 
       WRITE(F06,98720)
-      IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3')) THEN
+      IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
 
          IF (DABS(MATL_AXES_ROTATE) > EPS1) THEN
 

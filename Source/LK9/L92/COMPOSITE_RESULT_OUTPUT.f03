@@ -127,7 +127,8 @@
          DO J=1,NELE
             CALL IS_ELEM_PCOMP_PROPS ( J )
             IF (PCOMP_PROPS == 'Y') THEN
-               IF ((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4')) THEN
+               IF ((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'TRIA6') .OR.                   &
+                   (ETYPE(J)(1:5) == 'QUAD8')) THEN
                   IF (ETYPE(J) == ELMTYP(I)) THEN
                      ELOUT_STRE = IAND(ELOUT(J,INT_SC_NUM),IBIT(ELOUT_STRE_BIT))
                      IF (ELOUT_STRE > 0) THEN
@@ -174,7 +175,7 @@ do_plies_4:          DO M=1,NUM_PLIES                         ! Cycle over numbe
                            CYCLE elems_4
                         ENDIF
                         CALL ELMDIS                           ! Get elem displs (at mid plane of the elem) in elem coords
-                        IF (NUM_PLIES > 1) THEN
+                        IF ((NUM_PLIES > 1) .AND. (TYPE /= 'TRIA6   ') .AND. (TYPE /= 'QUAD8   ')) THEN
                            CALL ELMDIS_PLY                    ! If there is more than 1 ply, get displs from elem mid plane displs
                         ENDIF
 
@@ -212,7 +213,8 @@ do_plies_4:          DO M=1,NUM_PLIES                         ! Cycle over numbe
                         NUM_LINES = NUM_LINES + 1
                         EID_OUT_ARRAY(NUM_LINES,1) = EID
                         EID_OUT_ARRAY(NUM_LINES,2) = M        ! Ply number for EID
-                        IF ((ETYPE(J)(1:5) =='TRIA3') .OR. (ETYPE(J)(1:5) == "QUAD4")) THEN
+                        IF ((ETYPE(J)(1:5) =='TRIA3') .OR. (ETYPE(J)(1:5) == "QUAD4") .OR. (ETYPE(J)(1:5) == 'TRIA6') .OR.        &
+                            (ETYPE(J)(1:5) == 'QUAD8')) THEN
                            IF (NUM_LINES == NELREQ(I)) THEN
                               CALL CHK_OGEL_ZEROS ( NUM_OGEL )
 
@@ -547,7 +549,8 @@ do_plies_4:          DO M=1,NUM_PLIES                         ! Cycle over numbe
          DO J=1,NELE
             CALL IS_ELEM_PCOMP_PROPS ( J )
             IF (PCOMP_PROPS == 'Y') THEN
-               IF ((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'SHEAR')) THEN
+               IF ((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'SHEAR') .OR.                   &
+                   (ETYPE(J)(1:5) == 'TRIA6') .OR. (ETYPE(J)(1:5) == 'QUAD8')) THEN
                   IF (ETYPE(J) == ELMTYP(I)) THEN
                      ELOUT_STRN = IAND(ELOUT(J,INT_SC_NUM),IBIT(ELOUT_STRN_BIT))
                      IF (ELOUT_STRN > 0) THEN
@@ -594,7 +597,7 @@ do_plies_6:          DO M=1,NUM_PLIES                         ! Cycle over numbe
                            CYCLE elems_6
                         ENDIF
                         CALL ELMDIS                           ! Get elem displs (at mid plane of the elem) in elem coords
-                        IF (NUM_PLIES > 1) THEN
+                        IF ((NUM_PLIES > 1) .AND. (TYPE /= 'TRIA6   ') .AND. (TYPE /= 'QUAD8   ')) THEN
                            CALL ELMDIS_PLY                    ! If there is more than 1 ply, get displs from elem mid plane displs
                         ENDIF
 
@@ -632,7 +635,8 @@ do_plies_6:          DO M=1,NUM_PLIES                         ! Cycle over numbe
                         NUM_LINES = NUM_LINES + 1
                         EID_OUT_ARRAY(NUM_LINES,1) = EID
                         EID_OUT_ARRAY(NUM_LINES,2) = M        ! Ply number for EID
-                        IF ((ETYPE(J)(1:5) =='TRIA3') .OR. (ETYPE(J)(1:5) == "QUAD4")) THEN
+                        IF ((ETYPE(J)(1:5) =='TRIA3') .OR. (ETYPE(J)(1:5) == "QUAD4") .OR. (ETYPE(J)(1:5) == 'TRIA6') .OR.        &
+                            (ETYPE(J)(1:5) == 'QUAD8')) THEN
                            IF (NUM_LINES == NELREQ(I)) THEN
                               CALL CHK_OGEL_ZEROS ( NUM_OGEL )
 
