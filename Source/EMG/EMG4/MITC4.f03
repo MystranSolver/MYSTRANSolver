@@ -830,11 +830,16 @@
 ! Reference [2]:
 !  MITC4 paper "A continuum mechanics based four-node shell element for general nonlinear analysis"
 !     by Dvorkin and Bathe
+!
+! Reference [3]:
+!  "A new 4-node MITC element for analysis of two-dimensional solids and its formulation in a shell element"
+!     by Ko, Lee, Bathe, Computers and Structures 192 (2017) 34-49. Used for the membrane strains (the
+!     improved MITC4+ shell element), which removes the in-plane bending locking of the 2016 membrane.
 
 
       USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
       USE MODEL_STUF, ONLY            :  ELGP, XEL
-      USE CONSTANTS_1, ONLY           :  ZERO, HALF, ONE, QUARTER, TWO, FOUR
+      USE CONSTANTS_1, ONLY           :  ZERO, HALF, ONE, QUARTER, TWO, THREE, FOUR
       USE MITC_STUF, ONLY             :  GP_RS
 
       USE VECTOR_GEOMETRY, ONLY       :  CROSS
@@ -868,6 +873,14 @@
       REAL(DOUBLE)                    :: c_r, c_s, d       ! Distortion variables used in ref [1]
                                                            ! Intermediate variables used in ref [1]
       REAL(DOUBLE)                    :: a_A, a_B, a_C, a_D, a_E
+      REAL(DOUBLE)                    :: BIL(6*ELGP)       ! MITC4+ bilinear membrane strain, ref [3] eqn (25)
+      REAL(DOUBLE)                    :: CON(3, 6*ELGP)    ! Constant parts e_rr|con, e_ss|con, e_rs|con
+      REAL(DOUBLE)                    :: LIN(2, 6*ELGP)    ! Linear parts e_rr|lin, e_ss|lin
+      REAL(DOUBLE)                    :: EH(3, 6*ELGP)     ! Assumed strains rr, ss, rs in the element-centre covariant base
+      REAL(DOUBLE)                    :: XN(3)             ! Unit normal of the element mid-surface at its centre
+      REAL(DOUBLE)                    :: KJAC              ! k(r,s) = |j(0,0)|/|j(r,s)|, ref [3] eqn (13)
+      REAL(DOUBLE)                    :: TP                ! 2D-MITC4 tying point coordinate, 1/sqrt(3)
+      REAL(DOUBLE)                    :: PRR, PRS, PSR, PSS! g_i(r,s).gbar^k for the transformation back to the local base
 
       LOGICAL      , INTENT(IN)       :: MEMBRANE          ! If true, generate membrane parts of B (rows 1,2,4)
       LOGICAL      , INTENT(IN)       :: BENDING           ! If true, generate bending parts of B (rows 1,2,4)
@@ -935,26 +948,48 @@
          a_D = c_s * (c_s + 1) / (TWO * d)
          a_E = 2 * c_r * c_s / d
 
-                                                           ! Eqn (27a) in ref [1]
-         BM(1,:) = HALF * (ONE - TWO * a_A + S + 2 * a_A * S*S ) * BM_A(1,:)                                                    &
-                 + HALF * (ONE - TWO * a_B - S + 2 * a_B * S*S ) * BM_B(1,:)                                                    &
-                 + a_C * (-ONE + S*S) * BM_C(2,:)                                                                               &
-                 + a_D * (-ONE + S*S) * BM_D(2,:)                                                                               &
-                 + a_E * (-ONE + S*S) * BM_E(4,:)
-                                                           ! Eqn (27b) in ref [1]
-         BM(2,:) = a_A * (-ONE + R*R) * BM_A(1,:)                                                                               &
-                 + a_B * (-ONE + R*R) * BM_B(1,:)                                                                               &
-                 + HALF * (ONE - TWO * a_C + R + 2 * a_C * R*R ) * BM_C(2,:)                                                    &
-                 + HALF * (ONE - TWO * a_D - R + 2 * a_D * R*R ) * BM_D(2,:)                                                    &
-                 + a_E * (-ONE + R*R) * BM_E(4,:)
-
+                                                           ! Improved MITC4+ membrane, ref [3] (Ko, Lee, Bathe 2017).
+                                                           !
+                                                           ! 1. Split the covariant membrane strains of the MITC4+ field (eqns 24-25
+                                                           !    of ref [3]; the same field as eqns (27a-c) of ref [1]) into constant,
+                                                           !    linear and bilinear parts. The bilinear part is the MITC4+ combination
+                                                           !    of the tying strains, which alleviates membrane locking in curved
+                                                           !    geometry and equals the true bilinear strain in flat geometry.
+         BIL      = a_A * BM_A(1,:) + a_B * BM_B(1,:) + a_C * BM_C(2,:) + a_D * BM_D(2,:) + a_E * BM_E(4,:)
+         CON(1,:) = HALF * (BM_A(1,:) + BM_B(1,:)) - BIL   ! e_rr|con
+         CON(2,:) = HALF * (BM_C(2,:) + BM_D(2,:)) - BIL   ! e_ss|con
+         CON(3,:) = BM_E(4,:)                              ! e_rs|con
+         LIN(1,:) = HALF * (BM_A(1,:) - BM_B(1,:))         ! e_rr|lin
+         LIN(2,:) = HALF * (BM_C(2,:) - BM_D(2,:))         ! e_ss|lin
+                                                           ! 2. Assumed (2D-MITC4) strains, eqns (12)-(13) of ref [3], with components
+                                                           !    referred to the element-centre covariant base gbar_r = x_r, gbar_s = x_s:
+                                                           !      eh_rr = e_rr(0,0) + (sqrt(3)/2) k(r,s) [ebar_rr(A') - ebar_rr(B')] s
+                                                           !      eh_ss = e_ss(0,0) + (sqrt(3)/2) k(r,s) [ebar_ss(C') - ebar_ss(D')] r
+                                                           !      eh_rs = e_rs(0,0)
+                                                           !    A',B' = (0,+-1/sqrt(3)), C',D' = (+-1/sqrt(3),0). ebar is the MITC4+ field
+                                                           !    at that point, transformed to the centre base (eqn 11 of ref [3]), and
+                                                           !    k = |j(0,0)|/|j(r,s)|, j = (g_r x g_s).n. At the centre the local and the
+                                                           !    centre bases coincide, so e(0,0) is the constant part. Dropping the
+                                                           !    linear terms of e_rs removes the parasitic shear that locked the element
+                                                           !    in in-plane bending.
+         XN = XRxXS / DSQRT(DOT_PRODUCT(XRxXS, XRxXS))
+         CALL CROSS(X_R + S * X_D, X_S + R * X_D, DUM1)
+         KJAC = DSQRT(DOT_PRODUCT(XRxXS, XRxXS)) / DOT_PRODUCT(DUM1, XN)
+         TP   = ONE / DSQRT(THREE)
+         EH(1,:) = CON(1,:) + HALF * DSQRT(THREE) * KJAC * S * (EBAR_AT(ZERO,  TP, 1) - EBAR_AT(ZERO, -TP, 1))
+         EH(2,:) = CON(2,:) + HALF * DSQRT(THREE) * KJAC * R * (EBAR_AT( TP, ZERO, 2) - EBAR_AT(-TP, ZERO, 2))
+         EH(3,:) = CON(3,:)
+                                                           ! 3. Back to covariant components in the local base at (r,s),
+                                                           !    g_r = x_r + s x_d, g_s = x_s + r x_d: e_ij = eh_kl (g_i.gbar^k)(g_j.gbar^l)
+                                                           !    (the T and S matrices of eqns 27-29 of ref [3]).
+         PRR = DOT_PRODUCT(X_R + S * X_D, MR)
+         PRS = DOT_PRODUCT(X_R + S * X_D, MS)
+         PSR = DOT_PRODUCT(X_S + R * X_D, MR)
+         PSS = DOT_PRODUCT(X_S + R * X_D, MS)
+         BM(1,:) = PRR*PRR * EH(1,:) + PRS*PRS * EH(2,:) + TWO * PRR*PRS * EH(3,:)
+         BM(2,:) = PSR*PSR * EH(1,:) + PSS*PSS * EH(2,:) + TWO * PSR*PSS * EH(3,:)
          BM(3,:) = ZERO
-                                                           ! Eqn (27c) in ref [1]
-         BM(4,:) = QUARTER * ( R + FOUR * a_A * R * S) * BM_A(1,:)                                                              &
-                 + QUARTER * (-R + FOUR * a_B * R * S) * BM_B(1,:)                                                              &
-                 + QUARTER * ( S + FOUR * a_C * R * S) * BM_C(2,:)                                                              &
-                 + QUARTER * (-S + FOUR * a_D * R * S) * BM_D(2,:)                                                              &
-                 + (1 + a_E * R * S) * BM_E(4,:)
+         BM(4,:) = PRR*PSR * EH(1,:) + PRS*PSS * EH(2,:) + (PRR*PSS + PRS*PSR) * EH(3,:)
 
          B(1:4,:) = B(1:4,:) + BM(1:4,:)
 
@@ -1013,6 +1048,53 @@
 
       RETURN
 
+
+! **********************************************************************************************************************************
+
+      CONTAINS
+
+! **********************************************************************************************************************************
+
+      FUNCTION EBAR_AT ( RP, SP, IC )
+
+! Component IC (1 = rr, 2 = ss) of the MITC4+ membrane strain field at the point (RP,SP), transformed from the local covariant
+! base at that point to the element-centre covariant base gbar_r = x_r, gbar_s = x_s (ref [3] eqn 11):
+!    ebar_ij = e_kl (gbar_i.g^k)(gbar_j.g^l)
+! The MITC4+ field is e_rr = con_rr + lin_rr s + bil s^2, e_ss = con_ss + lin_ss r + bil r^2,
+! e_rs = con_rs + lin_rr r/2 + lin_ss s/2 + bil r s (ref [3] eqns 9-10 with the MITC4+ bilinear part).
+
+      REAL(DOUBLE) , INTENT(IN)       :: RP, SP            ! Isoparametric coordinates of the point
+      INTEGER(LONG), INTENT(IN)       :: IC                ! 1 for ebar_rr, 2 for ebar_ss
+      REAL(DOUBLE)                    :: EBAR_AT(6*ELGP)
+
+      REAL(DOUBLE)                    :: GRP(3), GSP(3)    ! Local covariant base vectors at the point
+      REAL(DOUBLE)                    :: GUR(3), GUS(3)    ! Local contravariant base vectors at the point (with n as third vector)
+      REAL(DOUBLE)                    :: V(3)
+      REAL(DOUBLE)                    :: Q1, Q2            ! gbar_i.g^r and gbar_i.g^s for i = IC
+      REAL(DOUBLE)                    :: LRR(6*ELGP), LSS(6*ELGP), LRS(6*ELGP)
+
+      GRP = X_R + SP * X_D
+      GSP = X_S + RP * X_D
+      CALL CROSS(GSP, XN, V)
+      GUR = V / DOT_PRODUCT(GRP, V)
+      CALL CROSS(XN, GRP, V)
+      GUS = V / DOT_PRODUCT(GSP, V)
+
+      IF (IC == 1) THEN
+         Q1 = DOT_PRODUCT(X_R, GUR)
+         Q2 = DOT_PRODUCT(X_R, GUS)
+      ELSE
+         Q1 = DOT_PRODUCT(X_S, GUR)
+         Q2 = DOT_PRODUCT(X_S, GUS)
+      ENDIF
+
+      LRR = CON(1,:) + LIN(1,:) * SP + BIL * SP * SP
+      LSS = CON(2,:) + LIN(2,:) * RP + BIL * RP * RP
+      LRS = CON(3,:) + HALF * LIN(1,:) * RP + HALF * LIN(2,:) * SP + BIL * RP * SP
+
+      EBAR_AT = Q1*Q1 * LRR + Q2*Q2 * LSS + TWO * Q1*Q2 * LRS
+
+      END FUNCTION EBAR_AT
 
 ! **********************************************************************************************************************************
 
