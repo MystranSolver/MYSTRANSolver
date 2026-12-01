@@ -201,7 +201,7 @@
 
 ! EIG_LAP_MAT_TYPE was checked in BD_EIGRL for correctness, but make sure, here, that it is correct
 
-      IF(SOLLIB(1:6) == 'SPARSE') THEN
+      IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
          LDRFAC = 1 ! make it small because it's not used but parameter has to be allocated.
       ELSEIF      (EIG_LAP_MAT_TYPE(1:3) == 'DPB') THEN
          LDRFAC = KMSM_SDIA + 1
@@ -448,7 +448,7 @@
       NUM_EIGENS = IPARAM(5)
 
       ! Release the sparse factors between METHOD iterations.
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
          CALL FREE_SPARSE_FACTORS
       ENDIF
 
@@ -893,7 +893,7 @@
       ENDIF
 
 ! Determine LDRFAC based on matrix type
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
          LDRFAC = 1
       ELSE IF (EIG_LAP_MAT_TYPE(1:3) == 'DPB') THEN
          LDRFAC = KMSM_SDIA + 1
@@ -948,8 +948,8 @@
       CALL ALLOCATE_LAPACK_MAT ( 'RFAC', LDRFAC, NDOFL, SUBR_NAME )
       CALL ALLOCATE_LAPACK_MAT ( 'IWORK', NDOFL, 1, SUBR_NAME )
 
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
-         ! Factor using SuperLU - factorization stored in SLU_FACTORS
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
+         ! Factor the sparse matrix.
          SLU_INFO = 0
          CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'KMSM', 'L ',                                                                     &
                                       NDOFL, NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn, SLU_INFO )
@@ -1351,7 +1351,7 @@
 ! Cleanup
 
 ! Free the sparse factors.
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
          CALL FREE_SPARSE_FACTORS
       ENDIF
 

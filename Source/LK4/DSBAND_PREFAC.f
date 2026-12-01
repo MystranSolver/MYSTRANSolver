@@ -285,7 +285,7 @@ c
      &         KLLDn_DIAG,MLLn_DIAG,KMSMn_DIAG,WORKD1,WORKD2,RFAC,IMID)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
@@ -347,7 +347,7 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB_PREFAC(1,N,IDO,IPNTR,
      &         KLLDn_DIAG,MLLn_DIAG,KMSMn_DIAG,WORKD1,WORKD2,RFAC,IMID)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
@@ -412,7 +412,7 @@ c
      &         KLLDn_DIAG,MLLn_DIAG,KMSMn_DIAG,WORKD1,WORKD2,RFAC,IMID)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
@@ -454,7 +454,7 @@ c
 
             call dcopy(n, workd(ipntr(3)), 1, workd(ipntr(2)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,

@@ -1957,7 +1957,7 @@ j_do2:            DO J=2,LMPCADDC
       PARM_NAME(23) = 'RELINK3 '
       PARM_NAME(24) = 'SORT_MAX'
       PARM_NAME(25) = 'TINY    '
-      PARM_NAME(26) = 'SOLVER  '
+      PARM_NAME(26) = 'SOLLIB  '
       PARM_NAME(27) = 'LDLT_NT '
 
       DEB_NUM( 1) =   1

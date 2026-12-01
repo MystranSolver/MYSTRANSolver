@@ -146,7 +146,7 @@
          CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KMSM', 'L ', NDOFL, NTERM_KMSM, I_KMSM, J_KMSM, KMSM, 'Y', KLLRAT, 'N', 'N',     &
                                       DEB_PRT, EQUED, KMSM_SDIA, K_INORM, RCOND, NULL_SCALE_FACS, INFO )
 
-      ELSE IF (SOLLIB == 'SPARSE  ') THEN
+      ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -222,7 +222,7 @@ iters:DO
 
             CALL FBS_LAPACK ( 'N', NDOFL, KMSM_SDIA, NULL_SCALE_FACS, MVEC )
 
-         ELSE IF (SOLLIB == 'SPARSE  ') THEN
+         ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 

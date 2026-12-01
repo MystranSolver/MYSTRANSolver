@@ -74,7 +74,7 @@
                                          Q4SURFIT        , QUADAXIS        , QUAD4TYP        , RCONDK          , RELINK3         , &
                                          TRIA3TYP        , TRIA6TYP        ,                                                       &
                                          SEQPRT          , SEQQUIT         , SETLKTM         , SETLKTK         , SHRFXFAC        , &
-                                         SKIPMGG         , SOLLIB          , SOLVER_SYM      , LDLT_NT         , SPARSE_FLAVOR, SPARSTOR, &
+                                         SKIPMGG         , SOLLIB          , LDLT_NT         , SPARSE_FLAVOR, SPARSTOR, &
                                          SPC1QUIT        , SORT_MAX        , SPC1SID         , STR_CID                           , &
                                          SUPINFO         , SUPWARN         , NOCOUNTS                                            , &
                                          THRESHK         , THRESHK_LAP     , TINY            ,                                     &
@@ -2616,7 +2616,7 @@
          PARNAM = 'SKIPMGG '
          CALL YES_NO_CHECK(CARD, JCARD, CHRPARM, PARNAM, SKIPMGG)
 
-! SOLLIB sets the method for solving equations (BANDED, SPARSE)
+! SOLLIB sets the method for solving equations (BANDED, SPARSE, LDLT)
 
       ELSE IF (JCARD(2)(1:8) == 'SOLLIB  ') THEN
          PARNAM = 'SOLLIB'
@@ -2627,15 +2627,17 @@
                SOLLIB = 'BANDED  '
             ELSE IF (CHRPARM == 'SPARSE  ') THEN
                SOLLIB = 'SPARSE  '
+            ELSE IF (CHRPARM == 'LDLT    ') THEN
+               SOLLIB = 'LDLT    '
             ELSE
                WARN_ERR = WARN_ERR + 1
                WRITE(ERR,101) CARD
-               WRITE(ERR,1189) PARNAM,'BANDED or SPARSE',CHRPARM,SOLLIB
+               WRITE(ERR,1189) PARNAM,'BANDED, SPARSE or LDLT',CHRPARM,SOLLIB
                IF (SUPWARN == 'N') THEN
                   IF (ECHO == 'NONE  ') THEN
                      WRITE(F06,101) CARD
                   ENDIF
-                  WRITE(F06,1189) PARNAM,'BANDED or SPARSE',CHRPARM,SOLLIB
+                  WRITE(F06,1189) PARNAM,'BANDED, SPARSE or LDLT',CHRPARM,SOLLIB
                ENDIF
             ENDIF
          ENDIF
@@ -2666,27 +2668,6 @@
          CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
-
-      ELSE IF (JCARD(2)(1:8) == 'SOLVER  ') THEN
-         PARNAM = 'SOLVER'
-         CALL CHAR_FLD ( JCARD(3), JF(3), CHRPARM )
-         IF (IERRFL(3) == 'N') THEN
-            CALL LEFT_ADJ_BDFLD ( CHRPARM )
-            IF (CHRPARM == 'C       ' .OR. CHRPARM == 'S       ') THEN
-               SOLVER_SYM = CHRPARM(1:1)
-            ELSE
-               WARN_ERR = WARN_ERR + 1
-               WRITE(ERR,101) CARD
-               WRITE(ERR,1189) PARNAM,'C OR S',CHRPARM,SOLVER_SYM
-               IF (SUPWARN == 'N') THEN
-                  IF (ECHO == 'NONE  ') WRITE(F06,101) CARD
-                  WRITE(F06,1189) PARNAM,'C OR S',CHRPARM,SOLVER_SYM
-               ENDIF
-            ENDIF
-         ENDIF
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
-         CALL CRDERR ( CARD )
 
       ELSE IF (JCARD(2)(1:8) == 'LDLT_NT ') THEN
          PARNAM = 'LDLT_NT'

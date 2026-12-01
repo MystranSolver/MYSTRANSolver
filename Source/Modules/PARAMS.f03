@@ -438,13 +438,10 @@
       CHARACTER(  1*BYTE)      :: SKIPMGG        =    'A'    ! 'A': skip unused MGG; 'N': calculate; 'Y': reuse saved LINK1R
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  8*BYTE)      :: SOLLIB         = 'SPARSE  '! If 'BANDED  ', use LAPACK and ARPACK for eqn soln and eigens.
-!                                                              If 'SPARSE  ', use value determined by parameter SPARSE_FLAVOR
-!                                                              defined in field 4 of the PARAM, SOLLIB entry
+      CHARACTER(  8*BYTE)      :: SOLLIB         = 'SPARSE  '! BANDED, SPARSE (SuperLU), or LDLT
 
       CHARACTER(  8*BYTE)      :: SPARSE_FLAVOR  = 'SUPERLU '! This denotes which SPARSE SOLLIB to use. Currently SuperLU is the
 !                                                              only option
-      CHARACTER(  1*BYTE)      :: SOLVER_SYM     = 'S'       ! 'S': SuperLU; 'C': try LDLT for symmetric sparse matrices
       INTEGER(LONG)            :: LDLT_NT        = 0         ! LDLT BLAS thread limit; 0 selects available processors
 
 ! ----------------------------------------------------------------------------------------------------------------------------------

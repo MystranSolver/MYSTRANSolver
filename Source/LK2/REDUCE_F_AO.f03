@@ -167,7 +167,7 @@
 
             ENDIF
 
-FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the sparse factors.
+FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       ! Free the sparse factors.
 
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -835,7 +835,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the spar
             INFO = 0
             CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KOO', 'O ', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, 'Y', KOORAT, EQUIL_KOO,      &
                                          RCONDK, DEB_PRT, EQUED, KOO_SDIA, K_INORM, RCOND, KOO_SCALE_FACS, INFO )
-         ELSE IF (SOLLIB == 'SPARSE  ') THEN
+         ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -1842,7 +1842,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the spar
 
                CALL FBS_LAPACK ( 'N', NDOFO, KOO_SDIA, KOO_SCALE_FACS, INOUT_COL )
 
-            ELSE IF (SOLLIB == 'SPARSE  ') THEN
+            ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -2047,7 +2047,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the spar
 
                CALL FBS_LAPACK ( 'N', NDOFO, KOO_SDIA, NULL_SCALE_FACS, INOUT_COL )
 
-            ELSE IF (SOLLIB == 'SPARSE  ') THEN
+            ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 

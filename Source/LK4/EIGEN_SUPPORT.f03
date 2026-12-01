@@ -293,7 +293,7 @@
 
          IF      (SOLLIB == 'BANDED  ') THEN
             WRITE(F06,90001) EIG_METH, EIG_MODE, TRIM(EIG_LAP_MAT_TYPE), EIG_SIGMA, '(BANDED solution)'
-         ELSE IF (SOLLIB == 'SPARSE  ') THEN
+         ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
             WRITE(F06,90001) EIG_METH, EIG_MODE, TRIM(EIG_LAP_MAT_TYPE), EIG_SIGMA, '(SPARSE solution)'
          ENDIF
 
@@ -301,7 +301,7 @@
 
          IF      (SOLLIB == 'BANDED  ') THEN
             WRITE(F06,90003) EIG_METH, '(BANDED solution)'
-         ELSE IF (SOLLIB == 'SPARSE  ') THEN
+         ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
             WRITE(F06,90003) EIG_METH, '(SPARSE solution)'
          ENDIF
 

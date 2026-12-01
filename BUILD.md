@@ -171,14 +171,16 @@ cmake --build . -j8
 Set `MYSTRAN_ENABLE_LDLT=OFF` to omit the library. A deck selecting LDLT
 then receives a warning and uses SuperLU.
 
-Select the backend in Bulk Data, independently of `PARAM,SOLLIB,SPARSE`:
+Select the backend in Bulk Data:
 
 ```text
-PARAM,SOLVER,C
+PARAM,SOLLIB,LDLT
 PARAM,LDLT_NT,4
 ```
 
-`SOLVER=S` selects SuperLU (the default); `SOLVER=C` tries pivoted LDLT.
+`SOLLIB=SPARSE` selects SuperLU (the default); `SOLLIB=LDLT` tries pivoted LDLT.
+The former `PARAM,SOLVER` is no longer recognized.
+Restart runs that refactorize prompt for `SOLLIB`; enter `LDLT` to select it.
 `LDLT_NT` is a nonnegative OpenBLAS thread count. Its default, zero, uses
 the available OpenBLAS processor count. Small factorizations remain
 single-threaded, and the previous OpenBLAS setting is restored afterward.

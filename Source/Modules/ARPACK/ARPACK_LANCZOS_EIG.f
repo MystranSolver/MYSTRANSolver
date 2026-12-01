@@ -661,7 +661,7 @@ c        | and Call LAPACK routine dpbtrf to factor rfac|
 c        %----------------------------------------------%
 c
 
-         IF(SOLLIB(1:6) == 'SPARSE') THEN
+         IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             !todo not sure about MATIN_SET = 'L '
             SLU_INFO = 0
@@ -707,7 +707,7 @@ c        | Construct and factor (A - sigma*M). |
 c        %-------------------------------------%
 c
 
-         IF(SOLLIB(1:6) == 'SPARSE') THEN
+         IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             !todo not sure about MATIN_SET = 'L '
             SLU_INFO = 0
@@ -843,7 +843,7 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
@@ -903,7 +903,7 @@ c
             enddo
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
@@ -966,7 +966,7 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
@@ -1007,7 +1007,7 @@ c
 
             call dcopy(n, workd(ipntr(3)), 1, workd(ipntr(2)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
                call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,

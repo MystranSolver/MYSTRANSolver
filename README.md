@@ -62,8 +62,8 @@ This includes a Quick Setup Guide, User Manual, and Theory Manual.
 
 ## Performance options
 
-- SuperLU remains the default. See [BUILD.md](BUILD.md#optional-ldlt-solver)
-  for the opt-in LDLT backend and thread controls.
+- SuperLU remains the default. Use `PARAM,SOLLIB,LDLT` to try LDLT; see
+  [BUILD.md](BUILD.md#optional-ldlt-solver) for build and thread options.
 - `PARAM,SKIPMGG,A` is the default. It skips unused G-set mass-matrix
   assembly for statics without GRAV/RFORCE loads, OUTPUT4 requests, mass
   matrix or element-mass output, or `CHKPNT`. Grid-point weight generation

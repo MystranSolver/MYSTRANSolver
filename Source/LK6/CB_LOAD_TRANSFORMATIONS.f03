@@ -503,7 +503,7 @@
             CALL OUTA_HERE ( 'Y' )
          ENDIF
 
-      ELSE IF (SOLLIB == 'SPARSE  ') THEN
+      ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -578,7 +578,7 @@
 
                CALL FBS_LAPACK ( 'N', NDOFL, KLL_SDIA, EQUIL_SCALE_FACS, INOUT_COL )
 
-            ELSE IF (SOLLIB == 'SPARSE  ') THEN
+            ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 

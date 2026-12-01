@@ -183,8 +183,8 @@
 sol_do:  DO
             WRITE(SC1,*) ' Input the value of SOLLIB (8 characters) to use in this restart:'
             READ (*,*) SOLLIB
-            IF ((SOLLIB /= 'BANDED  ') .AND. (SOLLIB /= 'SPARSE  ')) THEN
-               WRITE(SC1,*) '  Incorrect SOLLIB. Value must be BANDED or SPARSE'
+            IF ((SOLLIB /= 'BANDED  ') .AND. (SOLLIB /= 'SPARSE  ') .AND. (SOLLIB /= 'LDLT    ')) THEN
+               WRITE(SC1,*) '  Incorrect SOLLIB. Value must be BANDED, SPARSE or LDLT'
                WRITE(SC1,*)
                CYCLE sol_do
             ELSE
@@ -199,7 +199,7 @@ Factr:IF (SOLLIB == 'BANDED  ') THEN                       ! Use LAPACK
          CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, 'Y', KLLRAT, 'Y', RCONDK,      &
                                       DEB_PRT, EQUED, KLL_SDIA, K_INORM, RCOND, EQUIL_SCALE_FACS, INFO )
 
-      ELSE IF (SOLLIB == 'SPARSE  ') THEN
+      ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -270,7 +270,7 @@ Solve:DO ISUB = 1,NSUB
 
             CALL FBS_LAPACK ( EQUED, NDOFL, KLL_SDIA, EQUIL_SCALE_FACS, DUM_COL )
 
-         ELSE IF (SOLLIB == 'SPARSE  ') THEN
+         ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
@@ -344,7 +344,7 @@ Solve:DO ISUB = 1,NSUB
 
       ENDDO Solve
 
-FreeS:IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the sparse factors.
+FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       ! Free the sparse factors.
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
