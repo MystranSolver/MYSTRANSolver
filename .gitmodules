@@ -32,3 +32,10 @@
 	ignore = all
 	update = checkout
 	branch = master
+
+[submodule "submodules/vibestran"]
+	path = submodules/vibestran
+	url = https://github.com/Copper280z/vibestran.git
+	ignore = all
+	update = checkout
+	branch = main

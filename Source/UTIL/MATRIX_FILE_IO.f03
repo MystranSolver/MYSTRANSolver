@@ -26,6 +26,7 @@
 
    MODULE MATRIX_FILE_IO
 
+   USE PENTIUM_II_KIND, ONLY :  DOUBLE, LONG
    USE FILE_LIFECYCLE, ONLY :  FILE_CLOSE, FILE_OPEN, READERR
    USE PROGRESS_COUNTERS, ONLY :  COUNTER_INIT, COUNTER_PROGRESS
    USE DOF_ARRAY_INDEXING, ONLY :  ARRAY_SIZE_ERROR_1
@@ -36,22 +37,207 @@
    PRIVATE
 
    PUBLIC :: READ_MATRIX_1, READ_MATRIX_2, WRITE_MATRIX_1, WRITE_SPARSE_CRS
+   PUBLIC :: MATRIX_TERM_STREAM
+   PUBLIC :: MATRIX_TERMS_BEGIN, MATRIX_TERMS_PUT, MATRIX_TERMS_END, MATRIX_TERMS_GET
+
+   INTEGER(LONG), PARAMETER :: MAT_BLOCK = 65536, MAT_VERSION = 1
+
+   TYPE MATRIX_TERM_STREAM
+      PRIVATE
+      INTEGER(LONG) :: UNT = 0, EXPECTED = 0, TOTAL = 0, COUNT = 0, POS = 0, BLOCK = 0
+      INTEGER(LONG), ALLOCATABLE :: I(:), J(:)
+      REAL(DOUBLE), ALLOCATABLE :: V(:)
+   END TYPE MATRIX_TERM_STREAM
 
    CONTAINS
+
+! ##################################################################################################################################
+
+      SUBROUTINE MATRIX_TERMS_BEGIN ( STREAM, UNT, NTERM )
+
+      IMPLICIT NONE
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(OUT) :: STREAM
+      INTEGER(LONG), INTENT(IN) :: UNT, NTERM
+      INTEGER(LONG) :: IOCHK
+
+      STREAM%UNT = UNT
+      STREAM%EXPECTED = NTERM
+      STREAM%BLOCK = MAT_BLOCK
+      IF (NTERM < 0) CALL MATRIX_TERMS_FAIL ( STREAM, 'NEGATIVE TERM COUNT' )
+      IF (NTERM == 0) RETURN
+      ALLOCATE ( STREAM%I(MAT_BLOCK), STREAM%J(MAT_BLOCK), STREAM%V(MAT_BLOCK), STAT=IOCHK )
+      CALL MATRIX_TERMS_CHECK ( STREAM, 'ALLOCATING WRITE BUFFER', IOCHK )
+      WRITE(UNT,IOSTAT=IOCHK) 0_LONG, MAT_VERSION, MAT_BLOCK, NTERM
+      CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING HEADER', IOCHK )
+
+      END SUBROUTINE MATRIX_TERMS_BEGIN
+
+! ##################################################################################################################################
+
+      SUBROUTINE MATRIX_TERMS_PUT ( STREAM, IROW, JCOL, RVAL )
+
+      IMPLICIT NONE
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(INOUT) :: STREAM
+      INTEGER(LONG), INTENT(IN) :: IROW, JCOL
+      REAL(DOUBLE), INTENT(IN) :: RVAL
+
+      IF (STREAM%TOTAL >= STREAM%EXPECTED) CALL MATRIX_TERMS_FAIL ( STREAM, 'TOO MANY TERMS WRITTEN' )
+      IF (IROW < 1 .OR. JCOL < 1) CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID ROW OR COLUMN' )
+      IF (STREAM%COUNT == STREAM%BLOCK) CALL MATRIX_TERMS_FLUSH ( STREAM )
+      STREAM%COUNT = STREAM%COUNT + 1
+      STREAM%TOTAL = STREAM%TOTAL + 1
+      STREAM%I(STREAM%COUNT) = IROW
+      STREAM%J(STREAM%COUNT) = JCOL
+      STREAM%V(STREAM%COUNT) = RVAL
+
+      END SUBROUTINE MATRIX_TERMS_PUT
+
+! ##################################################################################################################################
+
+      SUBROUTINE MATRIX_TERMS_END ( STREAM )
+
+      IMPLICIT NONE
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(INOUT) :: STREAM
+      INTEGER(LONG) :: IOCHK
+
+      IF (STREAM%TOTAL /= STREAM%EXPECTED) CALL MATRIX_TERMS_FAIL ( STREAM, 'TOO FEW TERMS WRITTEN' )
+      IF (STREAM%EXPECTED == 0) RETURN
+      CALL MATRIX_TERMS_FLUSH ( STREAM )
+      WRITE(STREAM%UNT,IOSTAT=IOCHK) 0_LONG, STREAM%TOTAL
+      CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING TRAILER', IOCHK )
+      DEALLOCATE ( STREAM%I, STREAM%J, STREAM%V )
+
+      END SUBROUTINE MATRIX_TERMS_END
+
+! ##################################################################################################################################
+
+      SUBROUTINE MATRIX_TERMS_FLUSH ( STREAM )
+
+      IMPLICIT NONE
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(INOUT) :: STREAM
+      INTEGER(LONG) :: IOCHK, N
+
+      N = STREAM%COUNT
+      IF (N == 0) RETURN
+      WRITE(STREAM%UNT,IOSTAT=IOCHK) N
+      CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING BLOCK LENGTH', IOCHK )
+      WRITE(STREAM%UNT,IOSTAT=IOCHK) STREAM%I(1:N), STREAM%J(1:N), STREAM%V(1:N)
+      CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING BLOCK', IOCHK )
+      STREAM%COUNT = 0
+
+      END SUBROUTINE MATRIX_TERMS_FLUSH
+
+! ##################################################################################################################################
+
+      SUBROUTINE MATRIX_TERMS_GET ( STREAM, UNT, K, NTERM, IROW, JCOL, RVAL, IOCHK )
+
+      IMPLICIT NONE
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(INOUT) :: STREAM
+      INTEGER(LONG), INTENT(IN) :: UNT, K, NTERM
+      INTEGER(LONG), INTENT(OUT) :: IROW, JCOL, IOCHK
+      REAL(DOUBLE), INTENT(OUT) :: RVAL
+      INTEGER(LONG) :: MARKER, VERSION, TOTAL, N
+
+      IF (K == 1) THEN
+         STREAM = MATRIX_TERM_STREAM()
+         STREAM%UNT = UNT
+         STREAM%EXPECTED = NTERM
+         READ(UNT,IOSTAT=IOCHK) MARKER
+         IF (IOCHK /= 0) RETURN
+         BACKSPACE(UNT,IOSTAT=IOCHK)
+         IF (IOCHK /= 0) RETURN
+         IF (MARKER == 0) THEN
+            READ(UNT,IOSTAT=IOCHK) MARKER, VERSION, STREAM%BLOCK, TOTAL
+            IF (IOCHK /= 0) RETURN
+            IF (VERSION /= MAT_VERSION) CALL MATRIX_TERMS_FAIL ( STREAM, 'UNSUPPORTED BLOCK FORMAT' )
+            IF (TOTAL /= NTERM) CALL MATRIX_TERMS_FAIL ( STREAM, 'HEADER TERM COUNT MISMATCH' )
+            IF (STREAM%BLOCK < 1 .OR. STREAM%BLOCK > MAT_BLOCK) CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID BLOCK SIZE' )
+            N = STREAM%BLOCK
+            ALLOCATE ( STREAM%I(N), STREAM%J(N), STREAM%V(N), STAT=IOCHK )
+            CALL MATRIX_TERMS_CHECK ( STREAM, 'ALLOCATING READ BUFFER', IOCHK )
+         ENDIF
+      ENDIF
+
+      IF (UNT /= STREAM%UNT .OR. K /= STREAM%TOTAL+1 .OR. NTERM /= STREAM%EXPECTED .OR. K > NTERM) THEN
+         CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID READ SEQUENCE' )
+      ENDIF
+
+      IF (STREAM%BLOCK == 0) THEN
+         READ(UNT,IOSTAT=IOCHK) IROW, JCOL, RVAL
+         IF (IOCHK /= 0) RETURN
+      ELSE
+         IF (STREAM%POS == STREAM%COUNT) THEN
+            READ(UNT,IOSTAT=IOCHK) N
+            IF (IOCHK /= 0) RETURN
+            IF (N < 1 .OR. N > STREAM%BLOCK .OR. N > NTERM-STREAM%TOTAL) THEN
+               CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID BLOCK LENGTH' )
+            ENDIF
+            READ(UNT,IOSTAT=IOCHK) STREAM%I(1:N), STREAM%J(1:N), STREAM%V(1:N)
+            IF (IOCHK /= 0) RETURN
+            STREAM%COUNT = N
+            STREAM%POS = 0
+         ENDIF
+         STREAM%POS = STREAM%POS + 1
+         IROW = STREAM%I(STREAM%POS)
+         JCOL = STREAM%J(STREAM%POS)
+         RVAL = STREAM%V(STREAM%POS)
+      ENDIF
+      IF (IROW < 1 .OR. JCOL < 1) CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID ROW OR COLUMN' )
+      STREAM%TOTAL = K
+      IF (K == NTERM .AND. STREAM%BLOCK > 0) THEN
+         READ(UNT,IOSTAT=IOCHK) MARKER, TOTAL
+         IF (IOCHK /= 0) RETURN
+         IF (MARKER /= 0 .OR. TOTAL /= NTERM) CALL MATRIX_TERMS_FAIL ( STREAM, 'TRAILER TERM COUNT MISMATCH' )
+         DEALLOCATE ( STREAM%I, STREAM%J, STREAM%V )
+      ENDIF
+      IOCHK = 0
+
+      END SUBROUTINE MATRIX_TERMS_GET
+
+      SUBROUTINE MATRIX_TERMS_CHECK ( STREAM, WHAT, IOCHK )
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(IN) :: STREAM
+      CHARACTER(LEN=*), INTENT(IN) :: WHAT
+      INTEGER(LONG), INTENT(IN) :: IOCHK
+
+      IF (IOCHK /= 0) CALL MATRIX_TERMS_FAIL ( STREAM, WHAT, IOCHK )
+
+      END SUBROUTINE MATRIX_TERMS_CHECK
+
+      SUBROUTINE MATRIX_TERMS_FAIL ( STREAM, WHAT, IOCHK )
+
+      USE IOUNT1, ONLY : ERR, F06
+      USE SCONTR, ONLY : FATAL_ERR
+      USE FILE_LIFECYCLE, ONLY : OUTA_HERE
+
+      TYPE(MATRIX_TERM_STREAM), INTENT(IN) :: STREAM
+      CHARACTER(LEN=*), INTENT(IN) :: WHAT
+      INTEGER(LONG), OPTIONAL, INTENT(IN) :: IOCHK
+      INTEGER(LONG) :: STATUS
+
+      STATUS = 0
+      IF (PRESENT(IOCHK)) STATUS = IOCHK
+      WRITE(ERR,924) STREAM%UNT, WHAT, STREAM%TOTAL, STREAM%EXPECTED, STATUS
+      WRITE(F06,924) STREAM%UNT, WHAT, STREAM%TOTAL, STREAM%EXPECTED, STATUS
+      FATAL_ERR = FATAL_ERR + 1
+      CALL OUTA_HERE ( 'Y' )
+
+  924 FORMAT(' *ERROR   924: MATRIX TERM I/O ON UNIT ',I8,': ',A,/,14X,'TERMS PROCESSED / EXPECTED: ',I12,' / ',I12,            &
+             '; IOSTAT = ',I8)
+
+      END SUBROUTINE MATRIX_TERMS_FAIL
+
+! ##################################################################################################################################
 
       SUBROUTINE READ_MATRIX_1 ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, READ_NTERM, NROWS  &
                                , I_MATOUT, J_MATOUT, MATOUT )
 
-! Reads matrix data from an unformatted file into a sparse format described below. The format of the data in the file must be:
-
-! If READ_NTERM = 'Y':
-
-!    Record 1  : NTERM       = No. nonzero terms in matrix (also noumber of records following this one)
-!    Record 1+i: i, j, value = row no., col no., nonzero value for matrix MATOUT
-
-! If READ_NTERM = 'N':
-
-!    Record i:   i, j, value = row no., col no., nonzero value for matrix MATOUT
+! Reads matrix terms in block or individual-record form. READ_NTERM = 'Y' adds a leading term-count record.
 
 ! The matrix must be read in one row at a time and the rows MUST be in numerical order
 
@@ -104,6 +290,7 @@
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading FILNAM
 
+      TYPE(MATRIX_TERM_STREAM)       :: STREAM
 
       REAL(DOUBLE) , INTENT(OUT)      :: MATOUT(NTERM)     ! Real values for matrix MATOUT
       REAL(DOUBLE)                    :: RVAL              ! Real values read from FILNAM
@@ -157,14 +344,16 @@
 ! If we got here, there was no problem with NTERM, so read matrix
 
       KTERM       = 0
+      IROW        = 0
       IROW_OLD    = 0
+      READ_ERR    = 0
       I_MATOUT(1) = 1
 
 !xx   WRITE(SC1, * )
       WRITE(COUNTER_TEMPLATE, 12345) NAME
       !CALL COUNTER_INIT(COUNTER_TEMPLATE, NROWS)
 k_do1:DO K = 1,NTERM
-         READ(UNT,IOSTAT=IOCHK) IROW,JCOL,RVAL
+         CALL MATRIX_TERMS_GET ( STREAM, UNT, K, NTERM, IROW, JCOL, RVAL, IOCHK )
          IF (IOCHK /= 0) THEN
             IF (READ_NTERM == 'Y') THEN
                REC_NO = K + 1
@@ -172,9 +361,9 @@ k_do1:DO K = 1,NTERM
                REC_NO = K
             ENDIF
             CALL READERR ( IOCHK, FILNAM, MESSAG, REC_NO, OUNT )
-            READ_ERR = READ_ERR + 1                        ! Error reading IROW, JCOL, RVAL record from unit UNT
-            CYCLE k_do1
+            CALL OUTA_HERE ( 'Y' )
          ELSE
+            IF (IROW > NROWS) CALL MATRIX_TERMS_FAIL ( STREAM, 'ROW EXCEEDS MATRIX SIZE' )
             IF (IROW > IROW_OLD) THEN
                !CALL COUNTER_PROGRESS(IROW)
                DO I=IROW_OLD+1,IROW
@@ -342,16 +531,7 @@ k_do1:DO K = 1,NTERM
       SUBROUTINE READ_MATRIX_2 ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NROWS, NTERMS, READ_NTERM  &
                                , I2_MATOUT, J_MATOUT, MATOUT )
 
-! Reads matrix data from an unformatted file into a sparse format described below The format of the data in the file must be:
-
-! If READ_NTERM = 'Y':
-
-!    Record 1  : NTERMS = number nonzero terms in matrix (also number records following this one)
-!    Record 1+i: row number, col number, nonzero value for matrix MATOUT
-
-! If READ_NTERM = 'N':
-
-!    Record i:   row number, col number, nonzero value for matrix MATOUT
+! Reads matrix terms in block or individual-record form. READ_NTERM = 'Y' adds a leading term-count record.
 
 ! The matrix must be read in one row at a time and the rows MUST be in numerical order
 
@@ -398,6 +578,7 @@ k_do1:DO K = 1,NTERM
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading FILNAM
 
+      TYPE(MATRIX_TERM_STREAM)       :: STREAM
 
       REAL(DOUBLE) , INTENT(OUT)      :: MATOUT(NTERMS)    ! Real values for matrix MATOUT
 
@@ -450,7 +631,7 @@ k_do1:DO K = 1,NTERM
       !WRITE(COUNTER_TEMPLATE, 12345) NAME
       !CALL COUNTER_INIT(COUNTER_TEMPLATE, NROWS)
       DO K = 1,NTERMS
-         READ(UNT,IOSTAT=IOCHK) I2_MATOUT(K), J_MATOUT(K), MATOUT(K)
+         CALL MATRIX_TERMS_GET ( STREAM, UNT, K, NTERMS, I2_MATOUT(K), J_MATOUT(K), MATOUT(K), IOCHK )
          IF (IOCHK /= 0) THEN
             IF (READ_NTERM == 'Y') THEN
                REC_NO = K + 1
@@ -458,8 +639,9 @@ k_do1:DO K = 1,NTERM
                REC_NO = K
             ENDIF
             CALL READERR ( IOCHK, FILNAM, MESSAG, REC_NO, OUNT )
-            IERROR = IERROR + 1
+            CALL OUTA_HERE ( 'Y' )
          ENDIF
+         IF (I2_MATOUT(K) > NROWS) CALL MATRIX_TERMS_FAIL ( STREAM, 'ROW EXCEEDS MATRIX SIZE' )
          IF (I2_MATOUT(K) > OLD_ROW_NUM) THEN
             !CALL COUNTER_PROGRESS(I2_MATOUT(K))
          ENDIF
@@ -496,10 +678,7 @@ k_do1:DO K = 1,NTERM
 
       SUBROUTINE WRITE_MATRIX_1 ( FILNAM, UNT, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, NROWS, I_MATIN, J_MATIN, MATIN )
 
-! Writes sparse (compressed row storage format) matrix data to an unformatted file in the format:
-
-!    Record 1  : NTERM       = No. nonzero terms in matrix (also no. records following this one)
-!    Record 1+i: i, j, value = row no., col no., nonzero value for matrix MATOUT
+! Writes a term-count record followed by matrix terms in block form.
 
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
@@ -532,6 +711,7 @@ k_do1:DO K = 1,NTERM
       INTEGER(LONG)                   :: NTERM_ROW_I       ! Number of terms in row I of MATIN
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
 
+      TYPE(MATRIX_TERM_STREAM)       :: STREAM
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERM)      ! Real values for matrix MATIN
 
@@ -554,15 +734,17 @@ k_do1:DO K = 1,NTERM
 !xx   WRITE(SC1, * )
       WRITE(COUNTER_TEMPLATE, 12345) NAME
       CALL COUNTER_INIT(COUNTER_TEMPLATE, NROWS)
+      CALL MATRIX_TERMS_BEGIN ( STREAM, UNT, NTERM )
       DO I=1,NROWS
          NTERM_ROW_I = I_MATIN(I+1) - I_MATIN(I)
          DO J=1,NTERM_ROW_I
             K = K + 1
             IF (K > NTERM) CALL ARRAY_SIZE_ERROR_1( SUBR_NAME, NTERM, NAME)
-            WRITE(UNT) I,J_MATIN(K),MATIN(K)
+            CALL MATRIX_TERMS_PUT ( STREAM, I, J_MATIN(K), MATIN(K) )
          ENDDO
          CALL COUNTER_PROGRESS(I)
       ENDDO
+      CALL MATRIX_TERMS_END ( STREAM )
 
       IF (CLOSE_IT == 'Y') THEN
          CALL FILE_CLOSE ( UNT, FILNAM, CLOSE_STAT )

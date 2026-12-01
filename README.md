@@ -60,6 +60,22 @@ straightforward.
 The end user documentation is located the [MYSTRAN_Documentation](https://github.com/MYSTRANsolver/MYSTRAN_Documentation) repository.
 This includes a Quick Setup Guide, User Manual, and Theory Manual.
 
+## Performance options
+
+- SuperLU remains the default. See [BUILD.md](BUILD.md#optional-ldlt-solver)
+  for the opt-in LDLT backend and thread controls.
+- `PARAM,SKIPMGG,A` is the default. It skips unused G-set mass-matrix
+  assembly for statics without GRAV/RFORCE loads, OUTPUT4 requests, mass
+  matrix or element-mass output, or `CHKPNT`. Grid-point weight generation
+  remains available. `SKIPMGG=N` forces assembly; explicit `SKIPMGG=Y`
+  retains its saved-matrix behavior.
+- The `WINAMEM` allocation guard has been removed. Available memory and
+  allocation success now limit matrix storage; decks specifying WINAMEM
+  receive the ordinary unrecognized-PARAM warning.
+- Internal matrix scratch data uses checked block records. Regenerate
+  checkpoint/restart files with this executable rather than reusing files
+  produced before the scratch-format changes.
+
 # Five Repositories
 
 The MYSTRAN project consists of five repositories.

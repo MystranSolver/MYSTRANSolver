@@ -571,7 +571,7 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO, LTERM_KGG, LTERM_KGGD, NDOFG, SOL_NAME,      &
                                          TOT_MB_MEM_ALLOC
       USE TIMDAT, ONLY                :  YEAR, MONTH, DAY, HOUR, MINUTE, SEC, SFRAC, STIME, TSEC
-      USE PARAMS, ONLY                :  MEMAFAC, MXALLOCA, SUPINFO, WINAMEM
+      USE PARAMS, ONLY                :  MEMAFAC, MXALLOCA, SUPINFO
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE STF_ARRAYS, ONLY            :  STF, STFCOL, STFKEY, STFPNT, STF3
 
@@ -602,7 +602,6 @@
       REAL(DOUBLE)                    :: MB_ALLOCATED      ! Megabytes of memory allocated for each array to put into array
 !                                                            ALLOCATED_ARRAY_MEM when subr ALLOCATED_MEMORY is called
       REAL(DOUBLE)                    :: MB_ALLOC_THIS_TIME! Megabytes of memory allocated for all arrays in this call
-      REAL(DOUBLE)                    :: MB_NEEDED         ! Megabytes of memory needed for allocation
       REAL(DOUBLE)                    :: RDOUBLE           ! Real value of DOUBLE
       REAL(DOUBLE)                    :: RLONG             ! Real value of LONG
 
@@ -741,10 +740,6 @@
       ELSE IF (NAME == 'STF3  ') THEN
 
          NTERMS = LTERM
-         MB_NEEDED = RDOUBLE*REAL(NTERMS)/ONEPP6 + TWO*RLONG*REAL(NTERMS)/ONEPP6
-         IF (MB_NEEDED >= WINAMEM) THEN                 ! Reduce request for memory to
-            NTERMS = MEMAFAC*(WINAMEM/MB_NEEDED)*NTERMS
-         ENDIF
          ALLOC_ATTEMPT_NUM = 1
          ALLOC_SUCCESS     = 'N'
          IF (ALLOCATED(STF3)) THEN
@@ -790,6 +785,13 @@ i_do:          DO
          ENDIF
 
          IF (ALLOC_SUCCESS == 'Y') THEN
+            IF (NTERMS < LTERM) THEN                       ! Fewer terms allocated than estimated: make the limit that subr ESP
+               IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN   ! checks match what was actually allocated
+                  LTERM_KGGD = NTERMS
+               ELSE
+                  LTERM_KGG  = NTERMS
+               ENDIF
+            ENDIF
             DO I=1,NTERMS
                STF3(I)%Col_1 = 0
                STF3(I)%Col_2 = 0

@@ -360,7 +360,7 @@ bdf:  DO
 
          ! Write out BULK DATA card.
          IF (ECHO(1:4) /= 'NONE') THEN
-            WRITE(F06,101) CARD1
+            WRITE(F06,101) TRIM(CARD1)
          ENDIF
 
          ! Determine if the card is large or small format
@@ -1321,7 +1321,6 @@ j_do2:            DO J=2,LMPCADDC
       IMPLICIT NONE
 
       CHARACTER(256), INTENT (INOUT)  :: LINE
-      CHARACTER(256)                  :: TRIM_LINE
       INTEGER, INTENT (IN)            :: IN1
       INTEGER, INTENT (INOUT)         :: IOCHK
       INTEGER                         :: I, FATAL_ERR
@@ -1337,26 +1336,22 @@ j_do2:            DO J=2,LMPCADDC
 
       READ(IN1,101,IOSTAT=IOCHK) LINE
 
-      TRIM_LINE = TRIM(LINE)
-      DO WHILE(TRIM_LINE(1:1) == '$')
+      DO WHILE(LINE(1:1) == '$')
          IF (IOCHK /= 0) THEN
            REC_NO = -99
            CALL READERR (IOCHK, INFILE, MESSAG, REC_NO, OUNT )
            FATAL_ERR = FATAL_ERR + 1
          ENDIF
          READ(IN1,101,IOSTAT=IOCHK) LINE
-         TRIM_LINE = TRIM(LINE)
       ENDDO
 
-      DO I = 1,256
-          ! remove $
-          IF (LINE(I:I) == '$') THEN
-              LINE(I:) = ' '
-              EXIT
-          ENDIF
-      ENDDO
+      ! remove $ comment at the end of the line
+      I = INDEX(LINE,'$')
+      IF (I > 0) LINE(I:) = ' '
 
-      LINE = TO_UPPER(LINE)
+      ! upper case (only the non-blank part of the line needs it)
+      I = LEN_TRIM(LINE)
+      IF (I > 0) LINE(1:I) = TO_UPPER(LINE(1:I))
 
 
   101 FORMAT(A)
@@ -1905,7 +1900,7 @@ j_do2:            DO J=2,LMPCADDC
 
       IMPLICIT NONE
 
-      INTEGER(LONG), PARAMETER        :: NUM_PARMS = 25      ! Number of PARAM entries allowed in RESTART
+      INTEGER(LONG), PARAMETER        :: NUM_PARMS = 27      ! Number of PARAM entries allowed in RESTART
       INTEGER(LONG), PARAMETER        :: NUM_DEB   = 28      ! Number of DEBUG entries allowed in RESTART
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME   = 'LOADB_RESTART'
@@ -1962,6 +1957,8 @@ j_do2:            DO J=2,LMPCADDC
       PARM_NAME(23) = 'RELINK3 '
       PARM_NAME(24) = 'SORT_MAX'
       PARM_NAME(25) = 'TINY    '
+      PARM_NAME(26) = 'SOLVER  '
+      PARM_NAME(27) = 'LDLT_NT '
 
       DEB_NUM( 1) =   1
       DEB_NUM( 2) =   2

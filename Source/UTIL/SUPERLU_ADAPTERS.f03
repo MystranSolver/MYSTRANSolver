@@ -32,9 +32,26 @@
 
    PRIVATE
 
-   PUBLIC :: FBS_SUPRLU, SYM_MAT_DECOMP_SUPRLU
+   PUBLIC :: FBS_SUPRLU, SYM_MAT_DECOMP_SUPRLU, FREE_SUPRLU
 
    CONTAINS
+
+      SUBROUTINE FREE_SUPRLU
+
+      USE PENTIUM_II_KIND, ONLY : LONG, DOUBLE
+      USE SuperLU_STUF, ONLY : SLU_FACTORS, SLU_INFO
+
+      INTEGER(LONG) :: I_DUMMY(1)
+      REAL(DOUBLE) :: D_DUMMY(1)
+
+      SLU_INFO = 0
+      IF (SLU_FACTORS == 0) RETURN
+      I_DUMMY = 0
+      D_DUMMY = 0
+      CALL C_FORTRAN_DGSSV ( 3, 0, 0, 1, D_DUMMY, I_DUMMY, I_DUMMY, D_DUMMY, 0, SLU_FACTORS, SLU_INFO )
+      SLU_FACTORS = 0
+
+      END SUBROUTINE FREE_SUPRLU
 
       SUBROUTINE FBS_SUPRLU ( CALLING_SUBR, MATIN_NAME, NROWS, NTERMS, I_MATIN, J_MATIN, MATIN, ICOL, RHS_COL, INFO )
 
@@ -52,10 +69,7 @@
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE PARAMS, ONLY                :  CRS_CCS
-      USE SCRATCH_MATRICES, ONLY      :  I_CCS1, J_CCS1, CCS1
       USE SuperLU_STUF, ONLY          :  SLU_FACTORS
-      USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  SPARSE_CRS_SPARSE_CCS
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
 
       IMPLICIT NONE
@@ -76,21 +90,15 @@
 
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERMS)     ! A small number to compare real zero
-      REAL(DOUBLE) , INTENT(IN)       :: RHS_COL(NROWS)    ! RHS column for which the FBS is solving
+      REAL(DOUBLE) , INTENT(INOUT)    :: RHS_COL(NROWS)    ! RHS column for which the FBS is solving
 
 
 
 ! **********************************************************************************************************************************
 
-      IF      (CRS_CCS == 'CRS') THEN                      ! Use KLL stored in Compressed Row Storage (CRS) format
+      IF (CRS_CCS == 'CRS' .OR. CRS_CCS == 'CCS') THEN
 
           CALL C_FORTRAN_DGSSV( 2, NROWS, NTERMS, 1, MATIN, J_MATIN, I_MATIN, RHS_COL, NROWS, SLU_FACTORS, INFO )
-
-      ELSE IF (CRS_CCS == 'CCS') THEN                      ! Use KLL stored in Compressed Col Storage (CCS) format
-
-         CALL ALLOCATE_SCR_CCS_MAT ( 'CCS1', NROWS, NTERMS, SUBR_NAME )
-         CALL SPARSE_CRS_SPARSE_CCS ( NROWS, NROWS, NTERMS, MATIN_NAME, I_MATIN, J_MATIN, MATIN, 'CCS1', J_CCS1, I_CCS1, CCS1, 'Y' )
-         CALL C_FORTRAN_DGSSV( 2, NROWS, NTERMS, 1, CCS1, I_CCS1, J_CCS1, RHS_COL, NROWS, SLU_FACTORS, INFO )
 
       ELSE
 
@@ -145,7 +153,7 @@
       USE SCRATCH_MATRICES, ONLY      :  I_CCS1, J_CCS1, CCS1
       USE SuperLU_STUF, ONLY          :  SLU_FACTORS
 
-      USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT
+      USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, DEALLOCATE_SCR_MAT
       USE SPARSE_FORMAT_CONVERSION, ONLY:  SPARSE_CRS_SPARSE_CCS
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_GRID_AND_COMP
@@ -201,6 +209,7 @@
             CALL SPARSE_CRS_SPARSE_CCS ( NROWS, NROWS, NTERMS, MATIN_NAME, I_MATIN, J_MATIN, MATIN, 'CCS1', J_CCS1, I_CCS1, CCS1,  &
                                         'Y' )
             CALL C_FORTRAN_DGSSV( 1, NROWS, NTERMS, 1, CCS1, I_CCS1, J_CCS1, DUM_COL, NROWS, SLU_FACTORS, INFO )
+            CALL DEALLOCATE_SCR_MAT ( 'CCS1' )
 
          ELSE
 

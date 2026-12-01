@@ -608,8 +608,15 @@
       IMPLICIT NONE
 
       INTEGER(LONG)                   :: II,JJ,KK
+      LOGICAL, SAVE                   :: ME_CLEAN = .FALSE., KED_CLEAN = .FALSE.
+      LOGICAL                         :: ZERO_ME, ZERO_KED
 
 ! **********************************************************************************************************************************
+      ZERO_ME  = .NOT.(ME_CLEAN  .AND. OPT(1) == 'N')
+      ZERO_KED = .NOT.(KED_CLEAN .AND. OPT(6) == 'N')
+      ME_CLEAN  = OPT(1) == 'N'
+      KED_CLEAN = OPT(6) == 'N'
+
                                                            !  1
       IF (ALLOCATED(AGRID)) THEN
          AGRID=0
@@ -643,11 +650,11 @@
          KE = ZERO
       ENDIF
                                                            !  9
-      IF (ALLOCATED(KED)) THEN
+      IF (ALLOCATED(KED) .AND. ZERO_KED) THEN
                KED = ZERO
       ENDIF
                                                            ! 10
-      IF (ALLOCATED(ME)) THEN
+      IF (ALLOCATED(ME) .AND. ZERO_ME) THEN
                ME = ZERO
       ENDIF
                                                            ! 11

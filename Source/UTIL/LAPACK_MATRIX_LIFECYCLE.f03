@@ -44,7 +44,6 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, TOT_MB_MEM_ALLOC
       USE TIMDAT, ONLY                :  TSEC
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
-      USE PARAMS, ONLY                :  WINAMEM
       USE ARPACK_MATRICES_1 , ONLY    :  IWORK, RFAC, RESID, SELECT, VBAS, WORKD, WORKL
       USE LAPACK_DPB_MATRICES, ONLY   :  ABAND, BBAND, LAPACK_S, RES
 
@@ -98,11 +97,6 @@
          ELSE
             MB_ALLOCATED = REAL(DOUBLE)*RNROWS*RNCOLS/ONEPP6
             WRITE(SC1,9199) NAME, MB_ALLOCATED
-            IF (MB_ALLOCATED > WINAMEM) THEN
-               WRITE(ERR,940) MB_ALLOCATED, NAME, WINAMEM
-               WRITE(F06,940) MB_ALLOCATED, NAME, WINAMEM
-               CALL OUTA_HERE ( 'Y' )
-            ENDIF
             ALLOCATE (ABAND(NROWS,NCOLS),STAT=IERR)
             IF (IERR == 0) THEN
          !xx   WRITE(SC1, * )                              ! Advance 1 line for screen messages
@@ -391,9 +385,6 @@
 ! **********************************************************************************************************************************
   915 FORMAT(' *ERROR   915: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' NAME OF ARRAY TO BE ',A,' IS INCORRECT. INPUT NAME WAS ',A)
-
-  940 FORMAT(' *ERROR   940: ATTEMPT TO ALLOCATE ',F10.3,' MB OF MEMORY TO ARRAY ',A,' EXCEEDING WINDOWS MAX MEMORY ALLOWED OF ',  &
-                             F10.3,' MB')
 
   990 FORMAT(' *ERROR   990: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' CANNOT ALLOCATE MEMORY TO ARRAY ',A,'. IT IS ALREADY ALLOCATED')

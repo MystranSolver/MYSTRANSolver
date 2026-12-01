@@ -56,7 +56,8 @@
       USE MACHINE_PARAMS, ONLY        :  MACH_EPS, MACH_SFMIN
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
       USE SCRATCH_MATRICES, ONLY      :  I_CCS1, J_CCS1, CCS1
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
+      USE SPARSE_SOLVER_ADAPTERS, ONLY : FREE_SPARSE_FACTORS
 
 ! Interface module not needed for subr's DPBTRF and DPBTRS. These are "CONTAIN'ed" in module LAPACK_LIN_EQN_DPB,
 ! which is "USE'd" above
@@ -65,7 +66,7 @@
 
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_COL
       USE LAPACK_ADAPTERS, ONLY       :  FBS_LAPACK, SYM_MAT_DECOMP_LAPACK
-      USE SUPERLU_ADAPTERS, ONLY      :  FBS_SUPRLU, SYM_MAT_DECOMP_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE, SYM_MAT_DECOMP_SPARSE
       USE DATE_TIME_UTILS, ONLY       :  OURDAT, OURTIM, TIME_INIT
       USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE LAPACK_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_LAPACK_MAT, DEALLOCATE_LAPACK_MAT
@@ -203,7 +204,7 @@ Factr:IF (SOLLIB == 'BANDED  ') THEN                       ! Use LAPACK
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
             SLU_INFO = 0
-            CALL SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, SLU_INFO )
+            CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, SLU_INFO )
 
          ELSE
 
@@ -274,7 +275,7 @@ Solve:DO ISUB = 1,NSUB
             IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                SLU_INFO = 0
-               CALL FBS_SUPRLU ( SUBR_NAME, 'KLL', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, ISUB, DUM_COL, SLU_INFO )
+               CALL FBS_SPARSE ( SUBR_NAME, 'KLL', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, ISUB, DUM_COL, SLU_INFO )
 
             ELSE
 
@@ -343,20 +344,16 @@ Solve:DO ISUB = 1,NSUB
 
       ENDDO Solve
 
-FreeS:IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free the storage allocated inside SuperLU
+FreeS:IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the sparse factors.
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
-            DO J=1,NDOFL                                         ! Need a null col of loads when SuperLU is called to factor KLL
-               DUM_COL(J) = ZERO                                  ! (only because it appears in the calling list)
-            ENDDO
-
-            CALL C_FORTRAN_DGSSV( 3, NDOFL, NTERM_KLL, 1, KLL , I_KLL , J_KLL , DUM_COL, NDOFL, SLU_FACTORS, SLU_INFO )
+            CALL FREE_SPARSE_FACTORS
 
             IF (SLU_INFO .EQ. 0) THEN
-               WRITE (*,*) 'SUPERLU STORAGE FREED'
+               WRITE (*,*) 'SPARSE SOLVER STORAGE FREED'
             ELSE
-               WRITE(*,*) 'SUPERLU STORAGE NOT FREED. INFO FROM SUPERLU FREE STORAGE ROUTINE = ', SLU_INFO
+               WRITE(*,*) 'SPARSE SOLVER STORAGE NOT FREED. INFO = ', SLU_INFO
             ENDIF
 
          ENDIF

@@ -74,11 +74,11 @@
                                          Q4SURFIT        , QUADAXIS        , QUAD4TYP        , RCONDK          , RELINK3         , &
                                          TRIA3TYP        , TRIA6TYP        ,                                                       &
                                          SEQPRT          , SEQQUIT         , SETLKTM         , SETLKTK         , SHRFXFAC        , &
-                                         SKIPMGG         , SOLLIB          , SPARSE_FLAVOR   , SPARSTOR        ,                   &
+                                         SKIPMGG         , SOLLIB          , SOLVER_SYM      , LDLT_NT         , SPARSE_FLAVOR, SPARSTOR, &
                                          SPC1QUIT        , SORT_MAX        , SPC1SID         , STR_CID                           , &
                                          SUPINFO         , SUPWARN         , NOCOUNTS                                            , &
                                          THRESHK         , THRESHK_LAP     , TINY            ,                                     &
-                                         TSTM_DEF        , USR_JCT         , USR_LTERM_KGG   , USR_LTERM_MGG   , WINAMEM         , &
+                                         TSTM_DEF        , USR_JCT         , USR_LTERM_KGG   , USR_LTERM_MGG   ,                   &
                                          WTMASS          , K6ROT,                                                                  &
                                          PRTNEU          , SPIENV6         , SPIENV7         , SPIENV8         , SLU_NTHR
 
@@ -2667,6 +2667,47 @@
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
+      ELSE IF (JCARD(2)(1:8) == 'SOLVER  ') THEN
+         PARNAM = 'SOLVER'
+         CALL CHAR_FLD ( JCARD(3), JF(3), CHRPARM )
+         IF (IERRFL(3) == 'N') THEN
+            CALL LEFT_ADJ_BDFLD ( CHRPARM )
+            IF (CHRPARM == 'C       ' .OR. CHRPARM == 'S       ') THEN
+               SOLVER_SYM = CHRPARM(1:1)
+            ELSE
+               WARN_ERR = WARN_ERR + 1
+               WRITE(ERR,101) CARD
+               WRITE(ERR,1189) PARNAM,'C OR S',CHRPARM,SOLVER_SYM
+               IF (SUPWARN == 'N') THEN
+                  IF (ECHO == 'NONE  ') WRITE(F06,101) CARD
+                  WRITE(F06,1189) PARNAM,'C OR S',CHRPARM,SOLVER_SYM
+               ENDIF
+            ENDIF
+         ENDIF
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
+         CALL CRDERR ( CARD )
+
+      ELSE IF (JCARD(2)(1:8) == 'LDLT_NT ') THEN
+         PARNAM = 'LDLT_NT'
+         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
+         IF (IERRFL(3) == 'N') THEN
+            IF (I4PARM >= 0) THEN
+               LDLT_NT = I4PARM
+            ELSE
+               WARN_ERR = WARN_ERR + 1
+               WRITE(ERR,101) CARD
+               WRITE(ERR,1172) PARNAM,'>= 0',I4PARM,LDLT_NT
+               IF (SUPWARN == 'N') THEN
+                  IF (ECHO == 'NONE  ') WRITE(F06,101) CARD
+                  WRITE(F06,1172) PARNAM,'>= 0',I4PARM,LDLT_NT
+               ENDIF
+            ENDIF
+         ENDIF
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
+         CALL CRDERR ( CARD )
+
 ! SORT_MAX sets the max number of times SORT algorithms are executed
 
       ELSE IF (JCARD(2)(1:8) == 'SORT_MAX') THEN
@@ -2860,26 +2901,6 @@ do_i:    DO I=1,JCARD_LEN
                   ENDIF
                   WRITE(F06,1172) PARNAM,'> 0',I4PARM,USR_JCT
                ENDIF
-            ENDIF
-         ENDIF
-
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
-         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
-
-! WINAMEM is the max MB of memory Windows allows. If an attempt is made to exceed it, the code can abort with an
-! abnormal termination
-
-      ELSE IF (JCARD(2)(1:8) == 'WINAMEM ') THEN
-         PARNAM = 'WINAMEM  '
-         CALL R8FLD ( JCARD(3), JF(3), R8PARM )
-         IF (IERRFL(2) == 'N') THEN
-            IF (DABS(R8PARM - WINAMEM) > EPS1) THEN
-               WRITE(ERR,1147) PARNAM,WINAMEM,R8PARM
-               IF (SUPINFO == 'N') THEN
-                  WRITE(F06,1147) PARNAM,WINAMEM,R8PARM
-               ENDIF
-               WINAMEM = R8PARM
             ENDIF
          ENDIF
 

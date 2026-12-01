@@ -1016,11 +1016,9 @@
       CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       IF (INT2 /= MTDOF  ) CALL DATA_SET_SIZE_ERROR ( LINK1C, NAME_Is, 'MTDOF', MTDOF, INT2 )
 
-      DO I=1,NDOFG
-         DO J=1,MTDOF
-            READ(L1C,IOSTAT=IOCHK) TDOFI(I,J)                                  ; REC_NO = REC_NO + 1
-            CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
-         ENDDO
+      DO I=1,NDOFG                                         ! One record per row of the table
+         READ(L1C,IOSTAT=IOCHK) TDOFI(I,1:MTDOF)                         ; REC_NO = REC_NO + 1
+         CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       ENDDO
 
 ! Read TDOF array
@@ -1040,11 +1038,9 @@
       CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       IF (INT2 /= MTDOF  ) CALL DATA_SET_SIZE_ERROR ( LINK1C, NAME_Is, 'MTDOF', MTDOF, INT2 )
 
-      DO I=1,NDOFG
-         DO J=1,MTDOF
-            READ(L1C,IOSTAT=IOCHK) TDOF(I,J)                                   ; REC_NO = REC_NO + 1
-            CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
-         ENDDO
+      DO I=1,NDOFG                                         ! One record per row of the table
+         READ(L1C,IOSTAT=IOCHK) TDOF(I,1:MTDOF)                          ; REC_NO = REC_NO + 1
+         CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       ENDDO
 
       CALL FILE_CLOSE ( L1C, LINK1C, 'KEEP' )

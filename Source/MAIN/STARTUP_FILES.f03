@@ -1101,6 +1101,7 @@
       INTEGER(LONG)                   :: CHAR_COL          ! Column number on CARD where character CHAR is found
       INTEGER(LONG)                   :: IERR      = 0     ! Error indicator.
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when reading a Case Control card from unit IN1
+      LOGICAL                         :: NEED_COPY         ! True if the input file has to be copied to IN0
 
 
 
@@ -1109,6 +1110,25 @@
 ! Initialize
 
       NUM_INCL_FILES = 0
+
+! First look through the input file for an INCLUDE entry (or a read error) without copying it. If there is none, return with
+! NUM_INCL_FILES = 0: the calling program then keeps using the original input file, so the copy to IN0 is not needed.
+
+      NEED_COPY = .FALSE.
+scan: DO
+         READ(IN1,101,IOSTAT=IOCHK) CARD
+         IF (IOCHK < 0) EXIT scan
+         IF (IOCHK > 0) THEN
+            NEED_COPY = .TRUE.
+            EXIT scan
+         ENDIF
+         IF (INDEX(CARD,'INCLUDE') > 0) THEN
+            NEED_COPY = .TRUE.
+            EXIT scan
+         ENDIF
+      ENDDO scan
+      IF (.NOT.NEED_COPY) RETURN
+      REWIND (IN1)
 
 main: DO
 

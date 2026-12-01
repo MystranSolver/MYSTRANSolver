@@ -1066,19 +1066,15 @@ do_1: DO K=1,NELE
       WRITE(L1C) DATA_SET_NAME
       WRITE(L1C) NDOFG
       WRITE(L1C) MTDOF
-      DO I = 1,NDOFG
-         DO J = 1,MTDOF
-            WRITE(L1C) TDOFI(I,J)
-         ENDDO
+      DO I = 1,NDOFG                                       ! One record per row of the table
+         WRITE(L1C) TDOFI(I,1:MTDOF)
       ENDDO
       DATA_SET_NAME = 'TDOF'
       WRITE(L1C) DATA_SET_NAME
       WRITE(L1C) NDOFG
       WRITE(L1C) MTDOF
-      DO I = 1,NDOFG
-         DO J = 1,MTDOF
-            WRITE(L1C) TDOF(I,J)
-         ENDDO
+      DO I = 1,NDOFG                                       ! One record per row of the table
+         WRITE(L1C) TDOF(I,1:MTDOF)
       ENDDO
 
 

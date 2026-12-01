@@ -57,7 +57,8 @@
                                          I_PF  , J_PF  , PF  , I_PA  , J_PA  , PA  , I_PO  , J_PO  , PO
       USE SPARSE_MATRICES, ONLY       :  SYM_KAA
       USE SCRATCH_MATRICES
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
+      USE SPARSE_SOLVER_ADAPTERS, ONLY : FREE_SPARSE_FACTORS
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
       USE MATRIX_PARTITIONING, ONLY   :  PARTITION_VEC
@@ -85,7 +86,6 @@
       INTEGER(LONG)                   :: PART_VEC_SUB(NSUB)  ! Partitioning vector (1's for all subcases)
 
 
-      REAL(DOUBLE)                    :: DUM_COL(NDOFO)      ! Temp variable used in SuperLU
       REAL(DOUBLE)                    :: KAA_DIAG(NDOFA)     ! Diagonal terms from KAA
       REAL(DOUBLE)                    :: KAA_MAX_DIAG        ! Max diag term  from KAA
       REAL(DOUBLE)                    :: KAAD_DIAG(NDOFA)    ! Diagonal terms from KAAD
@@ -167,20 +167,16 @@
 
             ENDIF
 
-FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free the storage allocated inside SuperLU
+FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Free the sparse factors.
 
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
-                  DO J=1,NDOFO
-                     DUM_COL(J) = ZERO
-                  ENDDO
-
-                  CALL C_FORTRAN_DGSSV( 3, NDOFO, NTERM_KOO, 1, KOO , I_KOO , J_KOO , DUM_COL, NDOFO, SLU_FACTORS, SLU_INFO )
+                  CALL FREE_SPARSE_FACTORS
 
                   IF (SLU_INFO .EQ. 0) THEN
-                     WRITE (*,*) 'SUPERLU STORAGE FREED'
+                     WRITE (*,*) 'SPARSE SOLVER STORAGE FREED'
                   ELSE
-                     WRITE(*,*) 'SUPERLU STORAGE NOT FREED. INFO FROM SUPERLU FREE STORAGE ROUTINE = ', SLU_INFO
+                     WRITE(*,*) 'SPARSE SOLVER STORAGE NOT FREED. INFO = ', SLU_INFO
                   ENDIF
 
                ENDIF
@@ -717,7 +713,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free th
       USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE LAPACK_ADAPTERS, ONLY       :  SYM_MAT_DECOMP_LAPACK
-      USE SUPERLU_ADAPTERS, ONLY      :  SYM_MAT_DECOMP_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  SYM_MAT_DECOMP_SPARSE
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
       USE MATRIX_FILE_IO, ONLY        :  WRITE_MATRIX_1
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
@@ -844,7 +840,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free th
             IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                INFO = 0
-               CALL SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME, 'KOO', 'O ', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, INFO )
+               CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'KOO', 'O ', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, INFO )
 
             ELSE
 
@@ -1751,7 +1747,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free th
       USE FILE_LIFECYCLE, ONLY        :  FILE_CLOSE
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_ROW
       USE LAPACK_ADAPTERS, ONLY       :  FBS_LAPACK
-      USE SUPERLU_ADAPTERS, ONLY      :  FBS_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE MATRIX_FILE_IO, ONLY        :  READ_MATRIX_1, READ_MATRIX_2, WRITE_SPARSE_CRS
       USE SORTING, ONLY               :  SORT_INT2_REAL1
@@ -1851,7 +1847,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free th
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                   INFO = 0
-                  CALL FBS_SUPRLU ( SUBR_NAME, 'KOO', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, J, INOUT_COL, INFO )
+                  CALL FBS_SPARSE ( SUBR_NAME, 'KOO', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, J, INOUT_COL, INFO )
 
                ELSE
 
@@ -1983,7 +1979,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free th
       USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_COL
       USE LAPACK_ADAPTERS, ONLY       :  FBS_LAPACK
-      USE SUPERLU_ADAPTERS, ONLY      :  FBS_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE
       USE MATRIX_TEXT_OUTPUT, ONLY    :  WRITE_VECTOR
 
       IMPLICIT NONE
@@ -2056,7 +2052,7 @@ FreeS:      IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free th
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                   INFO = 0
-                  CALL FBS_SUPRLU ( SUBR_NAME, 'KOO', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, J, INOUT_COL, INFO )
+                  CALL FBS_SPARSE ( SUBR_NAME, 'KOO', NDOFO, NTERM_KOO, I_KOO, J_KOO, KOO, J, INOUT_COL, INFO )
 
                ELSE
 

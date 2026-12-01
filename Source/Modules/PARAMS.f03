@@ -435,9 +435,7 @@
 !                                                              stiffness will be reset from infinite (zero flexibility) to
 !                                                              SHRFXFAC times the average of the bending stiffnesses in the 2 planes
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  1*BYTE)      :: SKIPMGG        =    'N'    ! 'Y', 'N' indicator to say whether to skip calculation of MGG
-!                                                               in which case MGG will be read from previously generated,
-!                                                               and saved, files (LINK1R for MGG)
+      CHARACTER(  1*BYTE)      :: SKIPMGG        =    'A'    ! 'A': skip unused MGG; 'N': calculate; 'Y': reuse saved LINK1R
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  8*BYTE)      :: SOLLIB         = 'SPARSE  '! If 'BANDED  ', use LAPACK and ARPACK for eqn soln and eigens.
@@ -446,6 +444,8 @@
 
       CHARACTER(  8*BYTE)      :: SPARSE_FLAVOR  = 'SUPERLU '! This denotes which SPARSE SOLLIB to use. Currently SuperLU is the
 !                                                              only option
+      CHARACTER(  1*BYTE)      :: SOLVER_SYM     = 'S'       ! 'S': SuperLU; 'C': try LDLT for symmetric sparse matrices
+      INTEGER(LONG)            :: LDLT_NT        = 0         ! LDLT BLAS thread limit; 0 selects available processors
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: SORT_MAX       =     5     ! Max number of times to run sort algorithm before stopping with error.
@@ -483,9 +483,6 @@
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: USR_JCT        =     0     ! User supplied (PARAM B.D. card) value for JCT - used in sort subr's
-
-! ----------------------------------------------------------------------------------------------------------------------------------
-      REAL(DOUBLE)             :: WINAMEM        =2147.483647! Max MB of memory that Windows XP allows for arrays
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       REAL(DOUBLE)             :: WTMASS         =   ONE     ! Value from PARAM WTMASS Bulk Data card

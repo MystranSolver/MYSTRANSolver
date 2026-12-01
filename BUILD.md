@@ -145,6 +145,60 @@ Avoid adding competing `-march`/`-mtune` flags through `CMAKE_*_FLAGS`.
 
 ---
 
+### Optional LDLT solver
+
+SuperLU remains the default sparse solver. The optional symmetric LDLT
+backend is built by default (`MYSTRAN_ENABLE_LDLT=ON`). It uses only the
+MIT-licensed `src/solver/ldlt/` directory of the pinned
+[Vibestran submodule](submodules/vibestran). MYSTRAN's Fortran dispatcher and
+C adapter live in `Source/UTIL/`; the BLAS-threading correction is maintained
+in `submodules/vibestran_patches/`. No other Vibestran solver code is built.
+
+For performance measurements, use a Release build with system OpenBLAS:
+
+```sh
+cmake -G Ninja . -DCMAKE_BUILD_TYPE=Release -DMYSTRAN_BLAS_LAPACK=SYSTEM
+cmake --build . -j8
+```
+
+`MYSTRAN_LDLT_CBLAS` selects the LDLT numerical kernels:
+
+- `AUTO` (default): use CBLAS when system OpenBLAS and its headers are
+  available; otherwise use the library's reference kernels.
+- `ON`: require CBLAS headers and symbols from the selected system BLAS.
+- `OFF`: use reference kernels, independently of MYSTRAN's BLAS provider.
+
+Set `MYSTRAN_ENABLE_LDLT=OFF` to omit the library. A deck selecting LDLT
+then receives a warning and uses SuperLU.
+
+Select the backend in Bulk Data, independently of `PARAM,SOLLIB,SPARSE`:
+
+```text
+PARAM,SOLVER,C
+PARAM,LDLT_NT,4
+```
+
+`SOLVER=S` selects SuperLU (the default); `SOLVER=C` tries pivoted LDLT.
+`LDLT_NT` is a nonnegative OpenBLAS thread count. Its default, zero, uses
+the available OpenBLAS processor count. Small factorizations remain
+single-threaded, and the previous OpenBLAS setting is restored afterward.
+Reference kernels are serial; other CBLAS providers use their own thread
+controls. No LDLT-specific environment variables are needed.
+
+LDLT requires a symmetric matrix in full sparse storage. It checks held
+and zero pivots, finite factors, `MAXRATIO` (including 2-by-2 blocks), and
+solve residuals. Negative pivots alone are allowed. Rejected factorizations
+or solves issue diagnostics and retry with SuperLU, retaining the original
+matrix and right-hand side. SuperLU's existing `BAILOUT` policy still
+applies to that retry. These checks do not guarantee small forward error
+for an ill-conditioned model.
+
+Use identical build settings and fixed BLAS thread counts when comparing
+backends. Results can differ at floating-point roundoff and at the last
+printed digit.
+
+---
+
 ## Troubleshooting
 
 While this process is meant to be straightforward, here is a list of some of
@@ -239,8 +293,15 @@ MYSTRAN regardless of which provider is selected.
 
 ### "I want to build offline, but the CMake script attempts to download stuff!"
 
-Download the `superlu` submodule and `libf2c.zip` beforehand, and you should be
-fine.
+Initialize the submodules before going offline:
+
+```sh
+git submodule update --init --recursive
+cmake -G Ninja . -DGIT_SUBMODULE=OFF
+```
+
+This includes `vibestran` when LDLT is enabled. The configure step applies
+the repository's submodule overlays locally.
 
 ---
 
