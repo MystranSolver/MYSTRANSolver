@@ -81,6 +81,7 @@
       INTEGER(LONG)            :: DEMO_GRID_LIMIT     =  10      ! Max number of grids allowed in demo ver of the program
       INTEGER(LONG)            :: FATAL_ERR           =   0      ! Fatal err count from input (Exec & Case Control, Bulk Data)
       INTEGER(LONG)            :: WARN_ERR            =   0      ! Warn err count from input (Exec & Case Control, Bulk Data)
+      INTEGER(LONG)            :: SMP                 =   0      ! Command-line threading request (not yet applied)
 
       INTEGER(LONG)            :: INT_SC_NUM          =   0      ! Internal subcase number
       INTEGER(LONG)            :: INT_EIG_NUM         =   0      ! Per-subcase local eigenvector index (resets to 1 at each subcase)

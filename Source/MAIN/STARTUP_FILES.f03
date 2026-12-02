@@ -30,7 +30,7 @@
 
    PRIVATE
 
-   PUBLIC :: MYSTRAN_FILES, PROCESS_INCLUDE_FILES, READ_CL, READ_INPUT_FILE_NAME
+   PUBLIC :: MYSTRAN_FILES, PROCESS_INCLUDE_FILES, READ_INPUT_FILE_NAME
 
    CONTAINS
 
@@ -1179,45 +1179,9 @@ main: DO
 
 ! ##################################################################################################################################
 
-      SUBROUTINE READ_CL ( FILNAM, NC_FILNAM )
+      SUBROUTINE READ_INPUT_FILE_NAME ( INI_EXIST, DECK_NAME )
 
-! Gets command line string, which is the name of a file (FILNAM), and counts the number (NC_FILNAM) of characters
-! (leading blanks ignored) in the name.
-
-      USE PENTIUM_II_KIND, ONLY       :  LONG
-      USE IOUNT1, ONLY                :  FILE_NAM_MAXLEN
-
-      IMPLICIT NONE
-
-      CHARACTER(LEN=*), INTENT(OUT)   :: FILNAM            ! File name on command line
-
-      INTEGER(LONG), INTENT(OUT)      :: NC_FILNAM         ! Length, in chars, of FILNAM (with leading blanks removed)
-      INTEGER(LONG)                   :: STATUS            ! Status from GETARG. If /= -1, it is the length of the argument
-
-      INTRINSIC                       :: GET_COMMAND_ARGUMENT
-
-! **********************************************************************************************************************************
-! Initialize outputs
-
-      NC_FILNAM = 0
-      FILNAM(1:FILE_NAM_MAXLEN) = ' '
-
-! Get command line string which should contain the file name of the input data deck.
-
-      CALL GET_COMMAND_ARGUMENT ( 1, FILNAM, NC_FILNAM, STATUS )
-! if retrieval was successful, set STATUS to equal length, as per comments
-      IF ( STATUS /= -1 ) THEN
-        STATUS = NC_FILNAM
-      END IF
-
-      RETURN
-
-      END SUBROUTINE READ_CL
-
-
-      SUBROUTINE READ_INPUT_FILE_NAME ( INI_EXIST )
-
-! Gets the command line when MYSTRAN is invoked. This should contain the filname of the input file to be run. The default for the
+! Resolves the parsed input deck name, or prompts for one if no command-line arguments were supplied. The default for the
 ! extension of rhe input file is DAT. If the default extension is being used, it does not have to be specified on the command line.
 ! If any extension other than the default is used it must be supplied with the filename on the command line. Examples of the command
 ! line are:
@@ -1241,6 +1205,7 @@ main: DO
       LOGICAL                         :: LEXIST
 
       CHARACTER( 1*BYTE), INTENT(IN)  :: INI_EXIST         ! 'Y' if file MYSTRAN.INI exists or 'N' otherwise
+      CHARACTER(LEN=*), INTENT(IN)    :: DECK_NAME
       CHARACTER( 1*BYTE)              :: CEXT              ! = 'Y' if there is an extension following a decimal point in FILNAM
       CHARACTER(LEN=LEN(INFILE))      :: FILNAM            ! File name
       CHARACTER(LEN=LEN(INFILE))      :: DUMFIL            ! File name
@@ -1250,13 +1215,13 @@ main: DO
       INTEGER(LONG)                   :: NC_TOT            ! Total length (chars) of input file name including directory
       INTEGER(LONG)                   :: NC_DIR            ! Total length (chars) of input file name's directory
       INTEGER(LONG)                   :: I                 ! DO loop index
-      INTEGER(LONG)                   :: NC_FILNAM         ! Number of chars in FILNAM read on command line by subr READ_CL
+      INTEGER(LONG)                   :: NC_FILNAM         ! Number of chars in the input deck name
 
       INTRINSIC                       :: INDEX
 
 ! **********************************************************************************************************************************
 ! If directory for files was input in MYSTRAN.INI, load it into the front end of INFILE. NC_TOT is a count on the
-! total number of characters in INFILE (including the dir from MYSTRAN.INI as well as FILNAM from subr READ_CL).
+! total number of characters in INFILE (including the dir from MYSTRAN.INI as well as the parsed deck name).
 
       NC_TOT     = 0
       NC_DIR     = 0
@@ -1283,9 +1248,8 @@ main: DO
 
       ENDIF
 
-      NC_FILNAM = 0
-      FILNAM(1:) = ' '
-      CALL READ_CL ( FILNAM, NC_FILNAM )
+      NC_FILNAM = LEN_TRIM(DECK_NAME)
+      FILNAM = DECK_NAME
       IF (NC_FILNAM == 0) THEN
          WRITE(SC1,1006)
          WRITE(SC1,*)

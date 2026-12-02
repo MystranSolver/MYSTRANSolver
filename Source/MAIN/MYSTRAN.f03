@@ -80,7 +80,7 @@
       USE IOUNT1, ONLY                :  LEN_INPUT_FNAME, LEN_RESTART_FNAME,LINK1A, BUGOUT, RESTART_FILNAM
 
       USE SCONTR, ONLY                :  COMM, FATAL_ERR, LINKNO_START, LSETLN, LSETS, LSUB, NDOFL, NSETS, NSUB, NTSUB,            &
-                                         PROG_NAME, RESTART, SETLEN, SOL_NAME, WARN_ERR
+                                         PROG_NAME, RESTART, SETLEN, SMP, SOL_NAME, WARN_ERR
 
       USE TIMDAT, ONLY                :  HOUR, MINUTE, SEC, SFRAC, YEAR, MONTH, DAY, STIME,                                        &
                                          START_HOUR, START_MINUTE, START_SEC, START_SFRAC, START_YEAR, START_MONTH, START_DAY
@@ -98,7 +98,8 @@
 
       USE DATE_TIME_UTILS, ONLY       :  OURDAT, OURTIM, TIME_INIT
       USE INI_FILE, ONLY              :  READ_INI
-      USE STARTUP_FILES, ONLY         :  MYSTRAN_FILES, PROCESS_INCLUDE_FILES, READ_CL, READ_INPUT_FILE_NAME
+      USE STARTUP_FILES, ONLY         :  MYSTRAN_FILES, PROCESS_INCLUDE_FILES, READ_INPUT_FILE_NAME
+      USE COMMAND_LINE_PARSER, ONLY   :  PARSE_COMMAND_LINE, PRINT_COMMAND_LINE_HELP, CLI_HELP, CLI_VERSION, CLI_LICENSES
       USE FILE_LIFECYCLE, ONLY        :  CLOSE_LIJFILES, CLOSE_OUTFILES, FILE_CLOSE, FILE_INQUIRE, FILE_OPEN, WRITE_FILNAM
       USE INPUT_FILE_MECHANICS, ONLY  :  IS_THIS_A_RESTART
       USE INPUT_STAGE_DISPATCH, ONLY  :  LOADE0
@@ -137,8 +138,9 @@
       REAL(DOUBLE)                    :: TIME_END           ! Time job is ended
       REAL(DOUBLE)                    :: TIME_START         ! Time job is started
       REAL(DOUBLE) , ALLOCATABLE      :: UG_NORM(:,:)       ! Norm of UG_COL vector
-      CHARACTER(LEN=LEN(INFILE))      :: ARG1               ! First argument. Used to check for --notice
-      INTEGER(LONG)                   :: NC_ARG1            ! Number of characters in ARG1.
+      CHARACTER(LEN=LEN(INFILE))      :: DECK_NAME
+      CHARACTER(LEN=:), ALLOCATABLE   :: CLI_ERROR
+      INTEGER(LONG)                   :: CLI_ACTION
 
 ! **********************************************************************************************************************************
       EPS1 = EPSIL(1)
@@ -169,17 +171,25 @@
 
       WRITE(SC1,117) PROG_NAME, MYSTRAN_VER_NUM, MYSTRAN_VER_MONTH, MYSTRAN_VER_DAY, MYSTRAN_VER_YEAR, MYSTRAN_AUTHOR
 
-! Check for --notice and --licenses
+! Parse command-line arguments before reading initialization or deck files.
 
-      CALL READ_CL (ARG1, NC_ARG1)
-      IF (NC_ARG1 == 9 .AND. ARG1(1:9) == "--version") THEN
+      CALL PARSE_COMMAND_LINE ( DECK_NAME, SMP, CLI_ACTION, CLI_ERROR )
+      IF (LEN(CLI_ERROR) /= 0) THEN
+         WRITE(SC1,'(A)') ' *ERROR: ' // CLI_ERROR
+         WRITE(SC1,'(A)') ' Use mystran --help for command-line usage.'
+         STOP 1
+      ENDIF
+      SELECT CASE (CLI_ACTION)
+      CASE (CLI_HELP)
+         CALL PRINT_COMMAND_LINE_HELP ( SC1 )
+         STOP
+      CASE (CLI_VERSION)
          CALL PRINT_BUILD_INFO (.FALSE.)
          STOP
-      END IF
-      IF (NC_ARG1 == 10 .AND. ARG1(1:10) == "--licenses") THEN
+      CASE (CLI_LICENSES)
          CALL PRINT_BUILD_INFO (.TRUE.)
          STOP
-      END IF
+      END SELECT
 
 ! Read data in initialization file, MYSTRAN.INI, if it exists.
 
@@ -200,7 +210,7 @@
 
 ! Read input data filename (from command line) and calc LEN_INPUT_FNAME.
 
-      CALL READ_INPUT_FILE_NAME ( INI_EXIST )
+      CALL READ_INPUT_FILE_NAME ( INI_EXIST, DECK_NAME )
 
 
 

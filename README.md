@@ -60,6 +60,27 @@ straightforward.
 The end user documentation is located the [MYSTRAN_Documentation](https://github.com/MYSTRANsolver/MYSTRAN_Documentation) repository.
 This includes a Quick Setup Guide, User Manual, and Theory Manual.
 
+## Command-line usage
+
+```text
+mystran deck.bdf
+mystran deck.bdf smp=8
+mystran --version
+mystran --licenses
+mystran --help
+mystran -h
+```
+
+Keyword=value pairs must follow the deck name. Keywords are case-sensitive;
+unknown, malformed, or repeated options are errors. `smp` accepts a non-negative
+integer within the supported integer range and defaults to `0` when omitted.
+It is stored for future threading control and does not yet change threading.
+Help, version, and license options must be used alone. Running without arguments
+preserves the interactive prompt for a deck name.
+
+After building, run the focused parser checks with
+`bash tests/command_line.sh Binaries/mystran` (requires GNU Fortran).
+
 ## Performance options
 
 - SuperLU remains the default. Use `PARAM,SOLLIB,LDLT` to try LDLT; see
