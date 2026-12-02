@@ -124,6 +124,7 @@
       USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE OUTPUT4_FILE_IO, ONLY       :  OUTPUT4_MATRIX_MSGS
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
+      USE SMP_UTILS, ONLY             :  FLUSH_SMP_WARNINGS
 
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  WRITE_OP2_HEADER
       IMPLICIT NONE
@@ -290,6 +291,7 @@ res12:IF (RESTART == 'Y') THEN
          CALL LINK1_RESTART_DATA
 
          CALL LOADB_RESTART                                ! Read new Bulk Data entries allowed
+         CALL FLUSH_SMP_WARNINGS ( .TRUE. )
 
          CALL SET_SPARSE_MAT_SYM                           ! Uses SPARSTOR which was read from L1A
 
@@ -379,6 +381,7 @@ res13:IF (RESTART == 'N') THEN
 
          CALL LINK_MESSAGE('READ BULK DATA DECK                         ')
          CALL LOADB
+         CALL FLUSH_SMP_WARNINGS ( .TRUE. )
 
          CALL DEALLOCATE_MODEL_STUF ( 'SPC_SIDS, SPC1_SIDS' )
          CALL DEALLOCATE_MODEL_STUF ( 'MPC_SIDS' )

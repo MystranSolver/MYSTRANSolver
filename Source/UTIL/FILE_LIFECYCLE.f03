@@ -1649,7 +1649,7 @@
       END SUBROUTINE OPNERR
 
 
-      SUBROUTINE OUTA_HERE ( WRITE_TO_L1A )
+      SUBROUTINE OUTA_HERE ( WRITE_TO_L1A, STARTUP )
 
 ! Routine called when MYSTRAN has to stop due to some error. Writes the termination message and stops.
 
@@ -1670,6 +1670,7 @@
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'OUTA_HERE'
       CHARACTER( 1*BYTE), INTENT(IN)  :: WRITE_TO_L1A      ! Y/N indicator of whether to call subr WRITE_L1A
+      LOGICAL, OPTIONAL, INTENT(IN)   :: STARTUP
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT status while deleting LINK1A
       LOGICAL                         :: L1A_OPEN          ! Whether LINK1A is currently open
       LOGICAL                         :: L1A_EXIST         ! Whether LINK1A exists on disk
@@ -1678,6 +1679,12 @@
 
 ! **********************************************************************************************************************************
 
+      IF (PRESENT(STARTUP)) THEN
+         IF (STARTUP) THEN
+            WRITE(SC1,'(A)') ' PROCESSING TERMINATED DUE TO FATAL ERRORS.'
+            STOP 1
+         ENDIF
+      ENDIF
 
 ! Write termination messages and close output files
 

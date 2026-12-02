@@ -117,7 +117,7 @@
       USE NONLINEAR_PARAMETER_LIFECYCLE, ONLY:  DEALLOCATE_NL_PARAMS
       USE VECTOR_METRICS, ONLY        :  VECTOR_NORM
       USE STARTUP_SPECIALS, ONLY      :  PRINT_BUILD_INFO, PRINT_HELP
-      USE SMP_UTILS, ONLY             :  SET_BLAS_THREADS
+      USE SMP_UTILS, ONLY             :  SET_BLAS_THREADS, FLUSH_SMP_WARNINGS
       USE SPARSE_SOLVER_ADAPTERS, ONLY :  CLEAR_SPARSE_SOLVER
 
       IMPLICIT NONE
@@ -142,6 +142,7 @@
       CHARACTER(LEN=LEN(INFILE))      :: DECK_NAME
       CHARACTER(LEN=:), ALLOCATABLE   :: CLI_ERROR
       INTEGER(LONG)                   :: CLI_ACTION
+      INTEGER(LONG)                   :: CLI_ERROR_CODE
 
 ! **********************************************************************************************************************************
       EPS1 = EPSIL(1)
@@ -174,11 +175,12 @@
 
 ! Parse command-line arguments before reading initialization or deck files.
 
-      CALL PARSE_COMMAND_LINE ( DECK_NAME, SMP, CLI_ACTION, CLI_ERROR )
+      CALL PARSE_COMMAND_LINE ( DECK_NAME, SMP, CLI_ACTION, CLI_ERROR_CODE, CLI_ERROR )
       IF (LEN(CLI_ERROR) /= 0) THEN
-         WRITE(SC1,'(A)') ' *ERROR: ' // CLI_ERROR
+         WRITE(SC1,40) CLI_ERROR_CODE, CLI_ERROR
          WRITE(SC1,'(A)') ' Use mystran --help for command-line usage.'
-         STOP 1
+         FATAL_ERR = FATAL_ERR + 1
+         CALL OUTA_HERE ( 'N', .TRUE. )
       ENDIF
       SELECT CASE (CLI_ACTION)
       CASE (CLI_HELP)
@@ -233,6 +235,7 @@
          CALL IS_THIS_A_RESTART                            ! Only check if RESTART entry is in E.C. (need for subr MYSTRAN_FILES)
          REWIND (IN1)
          CALL MYSTRAN_FILES ( START_MONTH, START_DAY, START_YEAR, START_HOUR, START_MINUTE, START_SEC, START_SFRAC )
+         CALL FLUSH_SMP_WARNINGS ( .FALSE. )
                                                            ! Process INCLUDE entries in whole DAT file here to create the IN0 file
          CALL PROCESS_INCLUDE_FILES ( NUM_INCL_FILES )
          IF (NUM_INCL_FILES > 0) THEN
@@ -272,6 +275,8 @@
          CALL LINK0                                        ! Call LINK's to process input and solve problem.
 
       ENDIF
+
+      CALL FLUSH_SMP_WARNINGS ( .TRUE. )
 
       IF ((SOL_NAME(1:8) == 'DIFFEREN') .OR. (SOL_NAME(1:8) == 'NLSTATIC')) THEN
          ALLOCATE(UG_NORM(NL_NUM_LOAD_STEPS,NL_MAXITER))
@@ -489,6 +494,8 @@ iters:      DO
    30 FORMAT(' *ERROR    30: MAXIMUM ITERATIONS = ',I8,' HAVE BEEN TAKEN WITHOUT CONVERGING ON THE NONLINEAR DISPL.'               &
                     ,/,14X,' BULK DATA PARAM ITER_MAX CAN BE USED TO INCREASE THE NUMBER OF ITERATIONS OR PARAM EPSIL 3 = ',1ES14.6&
                     ,/,14X,' (THE ITERATION % CHANGE CRITERIA) CAN BE CHANGED')
+
+   40 FORMAT(' *ERROR ',I5,': ',A)
 
    99 FORMAT(/,' PROCESSING TERMINATED DUE TO ',I8,' INPUT ERRORS. CHECK OUTPUT FILE FOR ERROR MESSAGES')
 

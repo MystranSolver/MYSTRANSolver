@@ -688,7 +688,7 @@ if(_SYS_BLAS_TAG MATCHES "^(OPENBLAS|MKL|BLIS)$")
     PATH_SUFFIXES include openblas blis include/openblas include/blis)
   if(NOT MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR)
     message(FATAL_ERROR
-      "${_SYS_BLAS_LIBNAME} runtime thread control requires ${_BLAS_THREAD_HEADER}. "
+      "*ERROR 97012: ${_SYS_BLAS_LIBNAME} runtime thread control requires ${_BLAS_THREAD_HEADER}. "
       "Set MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR to the selected provider's headers.")
   endif()
   include(CheckCSourceCompiles)
@@ -704,7 +704,7 @@ if(_SYS_BLAS_TAG MATCHES "^(OPENBLAS|MKL|BLIS)$")
   cmake_pop_check_state()
   if(NOT _MYSTRAN_BLAS_THREAD_CONTROL)
     message(FATAL_ERROR
-      "${_SYS_BLAS_LIBNAME} headers and linked libraries do not provide ${_BLAS_THREAD_SETTER}.")
+      "*ERROR 97013: ${_SYS_BLAS_LIBNAME} headers and linked libraries do not provide ${_BLAS_THREAD_SETTER}.")
   endif()
   target_include_directories(mystran PRIVATE "${MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR}")
 elseif(_SYS_BLAS_TAG STREQUAL "ATLAS")
