@@ -507,6 +507,7 @@ add_executable(
   mystran
   ${ALL_FORTRAN_FILES}
   ${SLU_DRIVER}
+  "${CMAKE_SOURCE_DIR}/UTIL/smp_utils.c"
 )
 
 # determine which superlu variant to link against
@@ -659,13 +660,6 @@ else()
     list(APPEND _MYSTRAN_STATIC_DEFS "_STATIC_${_SYS_BLAS_TAG}")
     list(APPEND _MYSTRAN_STATIC_NAMES "${_SYS_BLAS_LIBNAME}")
 
-    # Provider-specific runtime hooks (e.g. thread-count limiter in
-    # Source/MAIN/SET_BLAS_THREADS.F03). Defined here so it's only
-    # active when the corresponding BLAS is actually linked.
-    if(_SYS_BLAS_TAG STREQUAL "OPENBLAS")
-      target_compile_definitions(mystran PRIVATE MYSTRAN_USE_OPENBLAS)
-    endif()
-
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/${_SYS_BLAS_LICENSE_PATH}")
       message(WARNING
         "System BLAS/LAPACK detected as ${_SYS_BLAS_LIBNAME}, but the "
@@ -675,6 +669,48 @@ else()
         "${_SYS_BLAS_LIBNAME}, which may make it legally undistributable.")
     endif()
   endif()
+endif()
+
+# Use the same provider selection for licensing and runtime thread control.
+if(_SYS_BLAS_TAG MATCHES "^(OPENBLAS|MKL|BLIS)$")
+  if(_SYS_BLAS_TAG STREQUAL "OPENBLAS")
+    set(_BLAS_THREAD_HEADER cblas.h)
+    set(_BLAS_THREAD_SETTER openblas_set_num_threads)
+  elseif(_SYS_BLAS_TAG STREQUAL "MKL")
+    set(_BLAS_THREAD_HEADER mkl.h)
+    set(_BLAS_THREAD_SETTER mkl_set_num_threads)
+  else()
+    set(_BLAS_THREAD_HEADER blis.h)
+    set(_BLAS_THREAD_SETTER bli_thread_set_num_threads)
+  endif()
+  find_path(MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR ${_BLAS_THREAD_HEADER}
+    HINTS ${BLAS_INCLUDE_DIRS} ENV MKLROOT
+    PATH_SUFFIXES include openblas blis include/openblas include/blis)
+  if(NOT MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR)
+    message(FATAL_ERROR
+      "${_SYS_BLAS_LIBNAME} runtime thread control requires ${_BLAS_THREAD_HEADER}. "
+      "Set MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR to the selected provider's headers.")
+  endif()
+  include(CheckCSourceCompiles)
+  include(CMakePushCheckState)
+  cmake_push_check_state(RESET)
+  set(CMAKE_REQUIRED_INCLUDES "${MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR}")
+  set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+  unset(_MYSTRAN_BLAS_THREAD_CONTROL CACHE)
+  check_c_source_compiles(
+    "#include <${_BLAS_THREAD_HEADER}>
+     int main(void) { ${_BLAS_THREAD_SETTER}(1); return 0; }"
+    _MYSTRAN_BLAS_THREAD_CONTROL)
+  cmake_pop_check_state()
+  if(NOT _MYSTRAN_BLAS_THREAD_CONTROL)
+    message(FATAL_ERROR
+      "${_SYS_BLAS_LIBNAME} headers and linked libraries do not provide ${_BLAS_THREAD_SETTER}.")
+  endif()
+  target_include_directories(mystran PRIVATE "${MYSTRAN_${_SYS_BLAS_TAG}_INCLUDE_DIR}")
+elseif(_SYS_BLAS_TAG STREQUAL "ATLAS")
+  message(WARNING "ATLAS does not support runtime thread-count control; BLAS thread requests cannot be applied.")
+elseif(_MYSTRAN_BLAS_LAPACK_MODE STREQUAL "SYSTEM" AND _SYS_BLAS_TAG STREQUAL "")
+  message(WARNING "Unidentified BLAS provider: runtime BLAS thread-count control is unavailable.")
 endif()
 
 # On Windows the -static linker flag pulls in Fortran and C runtimes too

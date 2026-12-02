@@ -30,7 +30,7 @@
 
    PRIVATE
 
-   PUBLIC :: PRINT_BUILD_INFO, SET_BLAS_THREADS
+   PUBLIC :: PRINT_BUILD_INFO, PRINT_HELP
 
    CONTAINS
 
@@ -62,56 +62,37 @@ SUBROUTINE PRINT_BUILD_INFO (PRINT_LICENSES)
 
 END SUBROUTINE PRINT_BUILD_INFO
 
-#include <STATIC_LICENSES_GENERATED.F03.inc>
-#include <BUILD_INFO_GENERATED.F03.inc>
-
-
-! ##################################################################################################################################
-! Cap the number of threads used by the linked BLAS/LAPACK provider.
-!
-! MYSTRAN is single-threaded at the Fortran level and calls BLAS/LAPACK
-! routines from inside its own loops. When linked against a threaded
-! BLAS such as OpenBLAS, the BLAS runtime will, by default, spin up one
-! worker thread per logical core for every BLAS call. For the typical
-! MYSTRAN workload (lots of small/medium GEMM/GEMV/SYMM calls) this
-! produces severe thread-launch overhead and actually slows the solver
-! down compared to a single-threaded BLAS.
-!
-! This routine is the one place where we tell the BLAS provider how
-! many threads to use. The implementation is selected at compile time
-! via preprocessor macros set by CMakeLists.txt:
-!
-!   MYSTRAN_USE_OPENBLAS - call openblas_set_num_threads(int)
-!
-! If no recognized provider macro is defined (e.g. embedded
-! Reference-LAPACK, system Reference-BLAS, MKL, BLIS, ...) the routine
-! is a no-op.
-! ##################################################################################################################################
-      SUBROUTINE SET_BLAS_THREADS ( NTHREADS )
+      SUBROUTINE PRINT_HELP ( UNT )
 
       USE PENTIUM_II_KIND, ONLY       :  LONG
-      USE ISO_C_BINDING, ONLY         :  C_INT
 
       IMPLICIT NONE
 
-      INTEGER(LONG), INTENT(IN)       :: NTHREADS          ! Desired number of BLAS worker threads
+      INTEGER(LONG), INTENT(IN) :: UNT
 
-#ifdef MYSTRAN_USE_OPENBLAS
-      INTERFACE
-         SUBROUTINE OPENBLAS_SET_NUM_THREADS_C ( N ) BIND(C, NAME="openblas_set_num_threads")
-            IMPORT :: C_INT
-            INTEGER(C_INT), VALUE     :: N
-         END SUBROUTINE OPENBLAS_SET_NUM_THREADS_C
-      END INTERFACE
+! **********************************************************************************************************************************
+      WRITE(UNT,'(A)') ' Usage: mystran [deck [keyword=value ...]]'
+      WRITE(UNT,'(A)') '        mystran --version'
+      WRITE(UNT,'(A)') '        mystran --licenses'
+      WRITE(UNT,'(A)') '        mystran --help | -h'
+      WRITE(UNT,'(A)') ' '
+      WRITE(UNT,'(A)') ' Run a deck:        mystran deck.bdf'
+      WRITE(UNT,'(A)') ' '
+      WRITE(UNT,'(A)') ' Run with options:  mystran deck.bdf smp=8'
+      WRITE(UNT,'(A)') ' Keyword=value pairs must follow the deck name; keywords are case-sensitive.'
+      WRITE(UNT,'(A)') ' '
+      WRITE(UNT,'(A)') ' smp=N: non-negative integer (default 0), maximum number of threads to use.'
+      WRITE(UNT,'(A)') '        A value of 0 falls back to the number of physical cores in your system.'
+      WRITE(UNT,'(A)') ' '
+      WRITE(UNT,'(A)') ' --version    Show version and build information.'
+      WRITE(UNT,'(A)') ' --licenses   Show licenses for MYSTRAN and bundled libraries.'
+      WRITE(UNT,'(A)') ' --help, -h   Show this help.'
+      WRITE(UNT,'(A)') ' These options must be used alone. With no arguments, the deck name will be read from standard input.'
 
-      CALL OPENBLAS_SET_NUM_THREADS_C ( INT(NTHREADS, C_INT) )
-#else
-      INTEGER(LONG)                   :: IGNORED
-      IGNORED = NTHREADS
-#endif
+      END SUBROUTINE PRINT_HELP
 
-      RETURN
+#include <STATIC_LICENSES_GENERATED.F03.inc>
+#include <BUILD_INFO_GENERATED.F03.inc>
 
-      END SUBROUTINE SET_BLAS_THREADS
 
    END MODULE STARTUP_SPECIALS

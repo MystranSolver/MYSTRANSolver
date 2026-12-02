@@ -34,7 +34,7 @@
 
    INTEGER(LONG), PARAMETER, PUBLIC :: CLI_RUN = 0, CLI_HELP = 1, CLI_VERSION = 2, CLI_LICENSES = 3
 
-   PUBLIC :: PARSE_COMMAND_LINE, PRINT_COMMAND_LINE_HELP
+   PUBLIC :: PARSE_COMMAND_LINE
 
    CONTAINS
 
@@ -42,11 +42,11 @@
 
       CHARACTER(LEN=*), INTENT(OUT)              :: FILNAM
       INTEGER(LONG), INTENT(OUT)                 :: SMP_VALUE, ACTION
-      CHARACTER(LEN=:), ALLOCATABLE, INTENT(OUT)  :: ERROR_MESSAGE
+      CHARACTER(LEN=:), ALLOCATABLE, INTENT(OUT) :: ERROR_MESSAGE
 
       CHARACTER(LEN=:), ALLOCATABLE              :: ARG
-      INTEGER(LONG)                             :: I, NARG
-      LOGICAL                                   :: SMP_SEEN
+      INTEGER(LONG)                              :: I, NARG
+      LOGICAL                                    :: SMP_SEEN
 
 ! **********************************************************************************************************************************
       FILNAM = ' '
@@ -159,29 +159,4 @@
       END SELECT
 
       END SUBROUTINE PARSE_KEYWORD_ARGUMENT
-
-
-      SUBROUTINE PRINT_COMMAND_LINE_HELP ( UNT )
-
-      INTEGER(LONG), INTENT(IN) :: UNT
-
-! **********************************************************************************************************************************
-      WRITE(UNT,'(A)') ' Usage: mystran [deck [keyword=value ...]]'
-      WRITE(UNT,'(A)') '        mystran --version'
-      WRITE(UNT,'(A)') '        mystran --licenses'
-      WRITE(UNT,'(A)') '        mystran --help | -h'
-      WRITE(UNT,'(A)') ' '
-      WRITE(UNT,'(A)') ' Run a deck:        mystran deck.bdf'
-      WRITE(UNT,'(A)') ' Run with options:  mystran deck.bdf smp=8'
-      WRITE(UNT,'(A)') ' Keyword=value pairs must follow the deck name; keywords are case-sensitive.'
-      WRITE(UNT,'(A)') ' smp=N: non-negative integer (default 0); stored for future threading control.'
-      WRITE(UNT,'(A)') '        This option does not yet change the number of threads.'
-      WRITE(UNT,'(A)') ' '
-      WRITE(UNT,'(A)') ' --version    Show version and build information.'
-      WRITE(UNT,'(A)') ' --licenses   Show licenses for MYSTRAN and bundled libraries.'
-      WRITE(UNT,'(A)') ' --help, -h   Show this help.'
-      WRITE(UNT,'(A)') ' These options must be used alone. With no arguments, prompt for a deck name.'
-
-      END SUBROUTINE PRINT_COMMAND_LINE_HELP
-
    END MODULE COMMAND_LINE_PARSER
