@@ -312,6 +312,9 @@
                      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
                         NROWS_MAT = NROWS_MAT + 20
                         NROWS_TXT = NROWS_TXT + 20 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'SHEAR') THEN
+                        NROWS_MAT = NROWS_MAT + 3
+                        NROWS_TXT = NROWS_TXT + 3 + OTMSKIP
                      ELSE IF (TYPE == 'USERIN  ') THEN
                         NROWS_MAT = NROWS_MAT + 9
                         NROWS_TXT = NROWS_TXT + 9 + OTMSKIP
@@ -395,6 +398,9 @@
                      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
                         NROWS_MAT = NROWS_MAT + 20
                         NROWS_TXT = NROWS_TXT + 20 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'SHEAR') THEN
+                        NROWS_MAT = NROWS_MAT + 3
+                        NROWS_TXT = NROWS_TXT + 3 + OTMSKIP
                      ELSE IF (TYPE == 'USERIN  ') THEN
                         NROWS_MAT = NROWS_MAT + 9
                         NROWS_TXT = NROWS_TXT + 9 + OTMSKIP
