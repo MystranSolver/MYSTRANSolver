@@ -600,7 +600,8 @@
       SUBROUTINE GET_ANALYSIS_CODE_FIELD5_FIELD6(JSUB, ANALYSIS_CODE, MODE, EIGENVALUE, ISUBCASE_INDEX)
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR
-      USE SCONTR, ONLY                :  SOL_NAME, INT_SC_NUM, INT_EIG_NUM
+      USE SCONTR, ONLY                :  SOL_NAME, INT_SC_NUM, INT_EIG_NUM, NDOFR, NVEC
+      USE CONSTANTS_1, ONLY           :  ZERO
       USE EIGEN_MATRICES_1 , ONLY     :  EIGEN_VAL
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
 
@@ -621,9 +622,15 @@
         EIGENVALUE = EIGEN_VAL(JSUB)
         MODE = INT_EIG_NUM                  ! mode number within its subcase, as the F06 prints it
       ELSE IF (SOL_NAME(1:12) == 'GEN CB MODEL') THEN
+        ! CB vectors are [boundary accels (NDOFR) | modes (NVEC) | boundary displs (NDOFR)]. Only the modes have an
+        ! eigenvalue, EIGEN_VAL(1:NVEC); the boundary vectors get zero.
         ISUBCASE_INDEX = 1
         ANALYSIS_CODE = 2 ! eigenvectors
-        EIGENVALUE = EIGEN_VAL(JSUB)
+        IF ((JSUB > NDOFR) .AND. (JSUB <= NDOFR+NVEC)) THEN
+          EIGENVALUE = EIGEN_VAL(JSUB-NDOFR)
+        ELSE
+          EIGENVALUE = ZERO
+        ENDIF
         MODE = JSUB
       ELSE IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 1)) THEN
         ISUBCASE_INDEX = 1

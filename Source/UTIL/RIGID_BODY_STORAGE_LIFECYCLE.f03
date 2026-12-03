@@ -312,6 +312,9 @@
                      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
                         NROWS_MAT = NROWS_MAT + 20
                         NROWS_TXT = NROWS_TXT + 20 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'SHEAR') THEN
+                        NROWS_MAT = NROWS_MAT + 3
+                        NROWS_TXT = NROWS_TXT + 3 + OTMSKIP
                      ELSE IF (TYPE(1:5) == 'TRIA6') THEN
                         NROWS_MAT = NROWS_MAT + 80         ! 10 each for -Z1, Z1 mult by 4 (CENTER + 3 corner grids)
                         NROWS_TXT = NROWS_TXT + 80 + OTMSKIP
@@ -401,6 +404,9 @@
                      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
                         NROWS_MAT = NROWS_MAT + 20
                         NROWS_TXT = NROWS_TXT + 20 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'SHEAR') THEN
+                        NROWS_MAT = NROWS_MAT + 3
+                        NROWS_TXT = NROWS_TXT + 3 + OTMSKIP
                      ELSE IF (TYPE(1:5) == 'TRIA6') THEN
                         NROWS_MAT = NROWS_MAT + 80         ! 10 each for -Z1, Z1 mult by 4 (CENTER + 3 corner grids)
                         NROWS_TXT = NROWS_TXT + 80 + OTMSKIP
