@@ -1659,7 +1659,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
 
                         CALL GET_STRESS_ITEM_DATA
 
-                        IF ((TYPE == 'BAR     ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'SHEAR   ')) THEN
+                        IF ((TYPE == 'BAR     ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ')) THEN
                            DO L=1,2
                               DO K=1,NUM_OTM_ENTRIES
                                  OT4_EROW = OT4_EROW + 1
@@ -2386,6 +2386,12 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
          STRESS_ITEM( 9) = 'Shear XZ Stress avg '  ;  STRESS_ITEM(19) = 'Shear XZ Stress avg '
          STRESS_ITEM(10) = 'Shear YZ Stress avg '  ;  STRESS_ITEM(20) = 'Shear XZ Stress avg '
 
+      ELSE IF  (TYPE(1:5) == 'SHEAR') THEN                 ! One OGEL row per shear panel (see SHELL_STRESS_OUTPUTS)
+         NUM_OTM_ENTRIES = 3
+         STRESS_ITEM( 1) = 'Normal X Stress     '
+         STRESS_ITEM( 2) = 'Normal Y Stress     '
+         STRESS_ITEM( 3) = 'Shear XY Stress     '
+
       ELSE IF  (TYPE(1:6) == 'USERIN') THEN
          NUM_OTM_ENTRIES = 9
          STRESS_ITEM( 1) = '*** Not Defined ****'
@@ -2642,7 +2648,7 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
 
                         CALL GET_STRAIN_ITEM_DATA
 
-                        IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'SHEAR   ')) THEN
+                        IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ')) THEN
                            DO L=1,2
                               DO K=1,NUM_OTM_ENTRIES
                                  OT4_EROW = OT4_EROW + 1
@@ -3165,6 +3171,12 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
          ENDIF
          STRAIN_ITEM( 9) = 'Transv Shear XZ avg '  ;  STRAIN_ITEM(19) = 'Transv Shear XZ avg '
          STRAIN_ITEM(10) = 'Transv Shear YZ avg '  ;  STRAIN_ITEM(20) = 'Transv Shear YZ avg '
+
+      ELSE IF  (TYPE(1:5) == 'SHEAR') THEN                 ! One OGEL row per shear panel (see SHELL_STRAIN_OUTPUTS)
+         NUM_OTM_ENTRIES = 3
+         STRAIN_ITEM( 1) = 'Normal X Strain     '
+         STRAIN_ITEM( 2) = 'Normal Y Strain     '
+         STRAIN_ITEM( 3) = 'Shear XY Strain     '
 
       ELSE IF  (TYPE(1:6) == 'USERIN') THEN
          NUM_OTM_ENTRIES = 9
