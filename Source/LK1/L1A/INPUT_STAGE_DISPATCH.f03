@@ -1900,7 +1900,7 @@ j_do2:            DO J=2,LMPCADDC
 
       IMPLICIT NONE
 
-      INTEGER(LONG), PARAMETER        :: NUM_PARMS = 27      ! Number of PARAM entries allowed in RESTART
+      INTEGER(LONG), PARAMETER        :: NUM_PARMS = 26      ! Number of PARAM entries allowed in RESTART
       INTEGER(LONG), PARAMETER        :: NUM_DEB   = 28      ! Number of DEBUG entries allowed in RESTART
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME   = 'LOADB_RESTART'
@@ -1958,7 +1958,6 @@ j_do2:            DO J=2,LMPCADDC
       PARM_NAME(24) = 'SORT_MAX'
       PARM_NAME(25) = 'TINY    '
       PARM_NAME(26) = 'SOLLIB  '
-      PARM_NAME(27) = 'LDLT_NT '
 
       DEB_NUM( 1) =   1
       DEB_NUM( 2) =   2

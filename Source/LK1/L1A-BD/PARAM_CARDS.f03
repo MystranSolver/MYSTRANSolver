@@ -74,13 +74,13 @@
                                          Q4SURFIT        , QUADAXIS        , QUAD4TYP        , RCONDK          , RELINK3         , &
                                          TRIA3TYP        , TRIA6TYP        ,                                                       &
                                          SEQPRT          , SEQQUIT         , SETLKTM         , SETLKTK         , SHRFXFAC        , &
-                                         SKIPMGG         , SOLLIB          , LDLT_NT         , SPARSE_FLAVOR, SPARSTOR, &
+                                         SKIPMGG         , SOLLIB          , SPARSE_FLAVOR   , SPARSTOR, &
                                          SPC1QUIT        , SORT_MAX        , SPC1SID         , STR_CID                           , &
                                          SUPINFO         , SUPWARN         , NOCOUNTS                                            , &
                                          THRESHK         , THRESHK_LAP     , TINY            ,                                     &
                                          TSTM_DEF        , USR_JCT         , USR_LTERM_KGG   , USR_LTERM_MGG   ,                   &
                                          WTMASS          , K6ROT,                                                                  &
-                                         PRTNEU          , SPIENV6         , SPIENV7         , SPIENV8         , SLU_NTHR
+                                         PRTNEU          , SPIENV6         , SPIENV7         , SPIENV8
 
       USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD
       USE BDF_FIELD_VALIDATION, ONLY  :  BD_IMBEDDED_BLANK, CHAR_FLD, CRDERR, I4FLD, LEFT_ADJ_BDFLD, R8FLD
@@ -2680,26 +2680,6 @@
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
-      ELSE IF (JCARD(2)(1:8) == 'LDLT_NT ') THEN
-         PARNAM = 'LDLT_NT'
-         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
-         IF (IERRFL(3) == 'N') THEN
-            IF (I4PARM >= 0) THEN
-               LDLT_NT = I4PARM
-            ELSE
-               WARN_ERR = WARN_ERR + 1
-               WRITE(ERR,101) CARD
-               WRITE(ERR,1172) PARNAM,'>= 0',I4PARM,LDLT_NT
-               IF (SUPWARN == 'N') THEN
-                  IF (ECHO == 'NONE  ') WRITE(F06,101) CARD
-                  WRITE(F06,1172) PARNAM,'>= 0',I4PARM,LDLT_NT
-               ENDIF
-            ENDIF
-         ENDIF
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
-         CALL CRDERR ( CARD )
-
 ! SORT_MAX sets the max number of times SORT algorithms are executed
 
       ELSE IF (JCARD(2)(1:8) == 'SORT_MAX') THEN
@@ -2993,17 +2973,6 @@ do_i:    DO I=1,JCARD_LEN
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
-      ! SuperLU_MT number of threads
-      ELSE IF (JCARD(2)(1:8) == 'SLU_NTHR') THEN
-         PARNAM = 'SLU_NTHR'
-         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
-         IF (IERRFL(3) == 'N') THEN
-            SLU_NTHR = I4PARM
-            CALL SLU_SET_NTHR(SLU_NTHR)
-         ENDIF
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
-         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 #endif
 
 ! PARAM parameter name not recognized

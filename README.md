@@ -73,13 +73,17 @@ mystran -h
 
 Keyword=value pairs must follow the deck name. Keywords are case-sensitive;
 unknown, malformed, or repeated options are errors. `smp` accepts a non-negative
-integer within the supported integer range and defaults to `0` when omitted.
-It is stored for future threading control and does not yet change threading.
+integer within the supported integer range. When omitted or set to `0`, it
+uses the physical core count (or a fallback estimate if detection fails).
+It controls LDLT and SuperLU_MT solver threads; serial SuperLU is unaffected.
+MYSTRAN requests one BLAS thread outside the solver when runtime control is available.
 Help, version, and license options must be used alone. Running without arguments
 preserves the interactive prompt for a deck name.
 
 After building, run the focused parser checks with
 `bash tests/command_line.sh Binaries/mystran` (requires GNU Fortran).
+For solver threading checks, run `bash tests/smp_threads.sh Binaries/mystran`
+with an LDLT-enabled build containing debug information and GDB.
 
 ## Performance options
 

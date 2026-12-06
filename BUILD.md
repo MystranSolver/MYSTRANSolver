@@ -180,17 +180,17 @@ Select the backend in Bulk Data:
 
 ```text
 PARAM,SOLLIB,LDLT
-PARAM,LDLT_NT,4
 ```
 
 `SOLLIB=SPARSE` selects SuperLU (the default); `SOLLIB=LDLT` tries pivoted LDLT.
 The former `PARAM,SOLVER` is no longer recognized.
 Restart runs that refactorize prompt for `SOLLIB`; enter `LDLT` to select it.
-`LDLT_NT` is a nonnegative OpenBLAS thread count. Its default, zero, uses
-the available OpenBLAS processor count. Small factorizations remain
-single-threaded, and the previous OpenBLAS setting is restored afterward.
-Reference kernels are serial; other CBLAS providers use their own thread
-controls. No LDLT-specific environment variables are needed.
+The `smp=N` command-line option sets the solver thread count for LDLT and
+SuperLU_MT; omitted or zero selects the physical core count. The former
+`PARAM,LDLT_NT` and `PARAM,SLU_NTHR` are no longer recognized. Small LDLT
+factorizations remain single-threaded, and the previous OpenBLAS setting is
+restored afterward. Reference BLAS kernels are serial; other CBLAS providers
+use their own thread controls. No LDLT-specific environment variables are needed.
 
 LDLT requires a symmetric matrix in full sparse storage. It checks held
 and zero pivots, finite factors, `MAXRATIO` (including 2-by-2 blocks), and
