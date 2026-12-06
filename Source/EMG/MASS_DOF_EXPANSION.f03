@@ -38,35 +38,75 @@
 ! Copies per-node mass values to all 3 of each node's translational DOFs in the element mass matrix ME.
 
       USE PENTIUM_II_KIND, ONLY       :  DOUBLE, LONG
-      USE MODEL_STUF, ONLY            :  ELGP, ME
+      USE IOUNT1, ONLY                :  ERR, F06, WRT_ERR
+      USE MODEL_STUF, ONLY            :  EID, ELGP, EMG_IFE, EMG_RFE, ERR_SUB_NAM, ME, NUM_EMG_FATAL_ERRS, TYPE
       USE CONSTANTS_1, ONLY           :  ZERO
-      USE SCONTR, ONLY                :  SOL_NAME
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, MEFE, SOL_NAME
+      USE PARAMS, ONLY                :  COUPMASS
 
       IMPLICIT NONE
+
+      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'EXPAND_MASS_DOFS'
 
       INTEGER(LONG)                   :: I,J,L
       INTEGER(LONG)                   :: KI, KJ            ! For converting grid point number to element DOF number
 
       REAL(DOUBLE), INTENT(INOUT)     :: M_1DOF(ELGP,ELGP)
-      REAL(DOUBLE)                    :: ROW_SUM
+      REAL(DOUBLE)                    :: TOT, MID_SUM      ! Element mass; sum of the CQUAD8 midside row sums
+      REAL(DOUBLE)                    :: RS(ELGP)          ! Row sums of the consistent mass
+      LOGICAL                         :: SHELL, LUMPED
 
 ! **********************************************************************************************************************************
 
-      ! SOL 101, 104, 105, 31(?) must use lumped mass matrix because GRAV and RFORCE assume 6x6 block diagonal structure for MGG.
-      ! SOL 103 should use consistent mass matrix because quadratic elements won't solve with this row sum mass lumping. They
-      !         will solve with equal-mass-per-node lumping but with slightly worse results.
-      IF ( SOL_NAME(1:5) /= 'MODES') THEN
+      ! Shells (CQUAD4, CTRIA3, CTRIA6, CQUAD8) follow MSC Nastran's PARAM COUPMASS:
+      !   COUPMASS <= 0 (default -1), lumped mass in every solution:
+      !      CQUAD4, CTRIA3, CTRIA6: the row sums of the consistent mass (CTRIA6: corners 0, midsides 1/3 each),
+      !      CQUAD8: corners 0; the element mass goes to the midside grids in proportion to their row sums.
+      !   COUPMASS > 0, coupled mass: the consistent mass in eigenvalue analysis; row sums (consistent GRAV/RFORCE loads) otherwise.
+      ! Other elements (solids) keep the previous rule: SOL 101, 104, 105 must use a lumped mass matrix because GRAV and RFORCE
+      ! assume a 6x6 block diagonal structure for MGG; SOL 103 uses the consistent mass because quadratic elements won't solve
+      ! with this row sum mass lumping.
+      SHELL  = ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   '))
+      IF (SHELL) THEN
+         LUMPED = (COUPMASS <= 0) .OR. (SOL_NAME(1:5) /= 'MODES')
+      ELSE
+         LUMPED = (SOL_NAME(1:5) /= 'MODES')
+      ENDIF
 
-         ! Row sum to convert consistent to lumped mass matrix
+      IF (LUMPED) THEN
          DO I=1,ELGP
-            ROW_SUM = ZERO
+            RS(I) = ZERO
             DO J=1,ELGP
-               ROW_SUM = ROW_SUM + M_1DOF(I,J)
-               M_1DOF(I,J) = ZERO
+               RS(I) = RS(I) + M_1DOF(I,J)
             ENDDO
-            M_1DOF(I,I) = ROW_SUM
          ENDDO
-
+         TOT = SUM(RS)
+         IF (SHELL .AND. (COUPMASS <= 0) .AND. (TYPE == 'QUAD8   ')) THEN
+            MID_SUM = SUM(RS(5:8))                         ! CQUAD8 lumped as MSC: no mass at the corners
+            RS(1:4) = ZERO
+            IF (ABS(MID_SUM) > TINY(MID_SUM)) THEN
+               RS(5:8) = RS(5:8)*(TOT/MID_SUM)
+            ELSE IF (ABS(TOT) <= TINY(TOT)) THEN
+               RS(5:8) = ZERO
+            ELSE
+               FATAL_ERR = FATAL_ERR + 1
+               NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
+               IF (WRT_ERR > 0) THEN
+                  WRITE(ERR,1953) EID, MID_SUM, TOT
+                  WRITE(F06,1953) EID, MID_SUM, TOT
+               ELSE IF (NUM_EMG_FATAL_ERRS <= MEFE) THEN
+                  ERR_SUB_NAM(NUM_EMG_FATAL_ERRS) = SUBR_NAME
+                  EMG_IFE(NUM_EMG_FATAL_ERRS,1) = 1953
+                  EMG_RFE(NUM_EMG_FATAL_ERRS,1) = MID_SUM
+                  EMG_RFE(NUM_EMG_FATAL_ERRS,2) = TOT
+               ENDIF
+               RETURN
+            ENDIF
+         ENDIF
+         M_1DOF(:,:) = ZERO
+         DO I=1,ELGP
+            M_1DOF(I,I) = RS(I)
+         ENDDO
       ENDIF
 
       ME(:,:) = ZERO
@@ -86,6 +126,8 @@
 
 
 ! **********************************************************************************************************************************
+ 1953 FORMAT(' *ERROR  1953: CQUAD8 ELEMENT ',I8,' HAS ZERO MID-SIDE ROW-SUM MASS (',1ES9.2,')',                               &
+             ' WITH NONZERO TOTAL MASS (',1ES9.2,')')
 
       END SUBROUTINE EXPAND_MASS_DOFS
 

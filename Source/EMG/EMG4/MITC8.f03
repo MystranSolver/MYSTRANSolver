@@ -72,7 +72,7 @@
 
    PRIVATE
 
-   PUBLIC :: MITC8, MITC8_K6ROT, MITC8_STRESS_POINT_RS, MITC8_OFFSET_NORMALS
+   PUBLIC :: MITC8, MITC8_STRESS_POINT_RS, MITC8_OFFSET_NORMALS
 
    INTEGER, PARAMETER, PRIVATE     :: NG   = 8               ! Number of grids
    INTEGER, PARAMETER, PRIVATE     :: NDOF = 48              ! 6 DOF per grid
@@ -294,7 +294,7 @@
                NALP = MATMUL( SHELL_A, EPSM_TH ) + MATMUL( SHELL_B, KAP_4 )
                MALP = MATMUL( TRANSPOSE(SHELL_B), EPS_4 ) + MATMUL( SHELL_D, KAP_B )
                QALP = MATMUL( SHELL_T, GAM_TH )
-               NGRAD = MATMUL( SHELL_B, EPS_4 ) + MATMUL( SHELL_D, KAP_B )
+               NGRAD = MATMUL( SHELL_B, EPS_4 )              ! No [D]{KAP_B} term: see the G5 note in the recovery
                MGRAD = MATMUL( SHELL_D, EPS_B )
             ENDIF
 
@@ -1401,70 +1401,6 @@
       RETURN
 
       END SUBROUTINE MITC8_THERM_STRAIN
-
-! ##################################################################################################################################
-
-      SUBROUTINE MITC8_K6ROT
-
-! Adds the PARAM K6ROT drilling penalty stiffness to KE (element coordinates) for the CQUAD8, in the same form as for the CTRIA6
-! (Hughes and Brezzi, Comput. Methods Appl. Mech. Engrg. 72 (1989) 105-121, penalty on (OMEGA - THETA)), evaluated at the grid points:
-!
-!    sum over the 8 grids i of   1.E-6 * K6ROT * SHELL_A(3,3) * AREA * (OMEGA_i - THETA_i)**2
-!
-!    OMEGA_i = (1/2) ( e2 . du/dx - e1 . du/dy )  at grid i, from the quadratic displacement field (local x, y at the grid)
-!    THETA_i = rotation of grid i about the mid-surface normal e3 at the grid
-!    W       = element area (provisional weight per grid, to be calibrated against Simcenter/MSC results)
-!
-! OMEGA_i equals THETA_i for any rigid body motion, so the penalty does not resist rigid body motion.
-
-      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
-      USE MODEL_STUF, ONLY            :  INTL_MID, SHELL_A, KE
-      USE PARAMS, ONLY                :  K6ROT
-      USE CONSTANTS_1, ONLY           :  ZERO, HALF
-      USE MITC_STUF, ONLY             :  GP_RS
-
-      IMPLICIT NONE
-
-      INTEGER(LONG)                   :: I, J, N, K
-      REAL(DOUBLE)                    :: PEN, AREA, DETJ
-      REAL(DOUBLE)                    :: BR(NDOF)          ! (OMEGA_i - THETA_i) = BR * element displacements
-      REAL(DOUBLE)                    :: DPSHX(2,NG), EL(3,3)
-      REAL(DOUBLE)                    :: R(NIP), S(NIP), W(NIP)
-
-! **********************************************************************************************************************************
-
-      IF (INTL_MID(2) <= 0)  RETURN                        ! No K6ROT for shells that only use MID1 (as for TRIA3, QUAD4)
-      IF (K6ROT <= ZERO)     RETURN
-
-      CALL MITC8_QUADRATURE ( R, S, W )
-      AREA = ZERO
-      DO I=1,NIP
-         CALL MITC8_LOCAL_SHAPE_DERIVS ( R(I), S(I), DPSHX, DETJ )
-         AREA = AREA + DETJ*W(I)
-      ENDDO
-
-      PEN = 1.0D-6*K6ROT*SHELL_A(3,3)*AREA
-
-      DO N=1,NG
-         CALL MITC8_LOCAL_SHAPE_DERIVS ( GP_RS(1,N), GP_RS(2,N), DPSHX, DETJ )
-         CALL MITC8_LOCAL_BASIS ( GP_RS(1,N), GP_RS(2,N), EL )
-         BR(:) = ZERO
-         DO K=1,NG
-            J = 6*(K-1)
-            BR(J+1:J+3) = HALF*( DPSHX(1,K)*EL(:,2) - DPSHX(2,K)*EL(:,1) )
-         ENDDO
-         J = 6*(N-1)
-         BR(J+4:J+6) = BR(J+4:J+6) - EL(:,3)
-         DO I=1,NDOF
-            DO J=1,NDOF
-               KE(I,J) = KE(I,J) + PEN*BR(I)*BR(J)
-            ENDDO
-         ENDDO
-      ENDDO
-
-      RETURN
-
-      END SUBROUTINE MITC8_K6ROT
 
 ! ##################################################################################################################################
 

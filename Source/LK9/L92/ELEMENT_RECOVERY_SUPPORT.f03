@@ -253,8 +253,9 @@
            IF (PRESENT(TEMP_SHAPE)) TBAR = DOT_PRODUCT(TEMP_SHAPE, DT(1:ELGP,JTSUB))
            IF (PRESENT(TEMP_Z)) THEN
              TBAR = TBAR + TEMP_Z*DT(ELGP+1,JTSUB)
-           ELSE IF ((PCOMP_PROPS == 'Y') .AND. ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   '))) THEN
-             TBAR = TBAR + ZPLY*DT(ELGP+1,JTSUB)
+           ELSE IF ((PCOMP_PROPS == 'Y') .AND. ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ') .OR.                      &
+                    (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4'))) THEN
+             TBAR = TBAR + ZPLY*DT(ELGP+1,JTSUB)            ! Ply stresses: temperature at the ply mid-plane (TEMPP1 gradient)
            ENDIF
            ALPTM(1) = ALPVEC(1  ,1)*(TBAR - TREF(1))
            ALPTM(2) = ALPVEC(2  ,1)*(TBAR - TREF(1))
@@ -345,10 +346,9 @@
             STRESS(I+6) = STRESS3(I)
          ENDDO
 
-         IF ((PCOMP_PROPS == 'N') .AND. (SUBLOD(INT_SC_NUM,2) > 0) .AND.                                          &
-             ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) .AND. (DABS(FCONV(1)) > ZERO)) THEN
-            STRESS(1:3) = STRESS(1:3) - MATMUL(SHELL_D, THERM_KAPPA(:,STR_PT_NUM))*DT(ELGP+1,JTSUB)/FCONV(1)
-         ENDIF
+                                                           ! (A TEMPP1 gradient on a PSHELL CTRIA6/CQUAD8 gives N = [B]{eps_4} g and
+                                                           ! M = [D]{eps_B} g only: no [D]{kappa} membrane term. With it, the clamped
+                                                           ! curved panels responded 1.5-2x MSC/Simcenter; without it they agree.)
 
 
 
@@ -404,6 +404,8 @@
                      DUM31 = DUM31 - MATMUL(SHELL_B, THERM_KAPPA_4(:,STR_PT_NUM))*(TBAR - TREF(1))                               &
                                    - (SHELL_BALP + MATMUL(SHELL_B, THERM_EPSM_4(:,STR_PT_NUM)))*DT(ELGP+1,JTSUB)
                      DUM32 = DUM32 - MATMUL(TRANSPOSE(SHELL_B), THERM_EPSM_4(:,STR_PT_NUM))*(TBAR - TREF(1))
+                  ELSE                                     ! CQUAD4/CTRIA3: less the membrane force [B]{alpha4} TPRIME of a
+                     DUM31 = DUM31 - SHELL_BALP*DT(ELGP+1,JTSUB)     ! through-thickness gradient (see MITC4/MITC3 UNIT_PTE_G)
                   ENDIF
                ENDIF
                DO I=1,3

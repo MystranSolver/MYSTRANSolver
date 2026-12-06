@@ -57,7 +57,7 @@
                                          DELBAN          , EIGESTL         , EIGNORM2        , ELFORCEN        , EPSERR          , &
                                          EQCHK_REF_GRID  , EQCHK_NORM      , EQCHK_OUTPUT    , EQCHK_TINY      ,                   &
                                          EPSIL           , EMP0_PAUSE      , ESP0_PAUSE      , F06_COL_START   ,                   &
-                                         GRDPNT          , GRDPNT_IN       , GRIDSEQ         , HEXAXIS         ,                   &
+                                         GRDPNT          , GRDPNT_IN       , GRIDSEQ         , HEXAXIS         , COUPMASS        ,                   &
                                          IORQ1M          , IORQ1S          , IORQ1B          , IORQ2B          , IORQ2T          , &
                                          ITMAX           , KLLRAT          , KOORAT          ,                   MATSPARS        , &
                                          MEMAFAC         , MIN4TRED        , MXALLOCA        , MAXRATIO        ,                   &
@@ -827,6 +827,17 @@
          CALL YES_NO_CHECK(CARD, JCARD, CHRPARM, PARNAM, PRTNEU)
 
       ! GRDPNT causes the grid point weight generator to be run to calculate mass of the model relative to G.P defined by PARAM GRDPNT.
+      ELSE IF (JCARD(2)(1:8) == 'COUPMASS') THEN
+         ! COUPMASS <= 0 (default -1): lumped mass for the CQUAD4/CTRIA3/CTRIA6/CQUAD8; > 0: coupled (consistent) mass. As MSC.
+         PARNAM = 'COUPMASS'
+         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
+         IF (IERRFL(3) == 'N') THEN
+            COUPMASS = I4PARM
+         ENDIF
+
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
+
       ELSE IF (JCARD(2)(1:8) == 'GRDPNT  ') THEN
          ! GRDPNT_IN is used to decide if GPWG is run in LINK0
          PARNAM = 'GRDPNT  '
@@ -2915,7 +2926,8 @@ do_i:    DO I=1,JCARD_LEN
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
 
-! K6ROT is a small stiffness added to the drilling dof of 5-dof shells.
+! K6ROT scales the drilling penalty stiffness added to the normal rotation of CQUAD4/CTRIA3 (see CALC_K6ROT). The default is 100,
+! as in MSC Nastran. K6ROT = 0 gives no drilling stiffness, so AUTOSPC constrains the normal rotation where nothing else supports it.
 
       ELSE IF (JCARD(2)(1:8) == 'K6ROT   ') THEN
          PARNAM = 'K6ROT   '
@@ -2923,17 +2935,6 @@ do_i:    DO I=1,JCARD_LEN
          IF (IERRFL(3) == 'N') THEN
             IF (R8PARM >= 0) THEN
                K6ROT = R8PARM
-               IF (K6ROT > 0) THEN
-                  WARN_ERR = WARN_ERR + 1
-                  WRITE(ERR,101) CARD
-                  WRITE(ERR,1198)
-                  IF (SUPWARN == 'N') THEN
-                     IF (ECHO == 'NONE  ') THEN
-                        WRITE(F06,101) CARD
-                     ENDIF
-                     WRITE(F06,1198)
-                  ENDIF
-               ENDIF
             ELSE
                FATAL_ERR = FATAL_ERR + 1
                WRITE(ERR,101) CARD
@@ -3070,7 +3071,6 @@ do_i:    DO I=1,JCARD_LEN
              ' >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>',&
              '>>>>>>>>>>>>>>>>>')
 
- 1198 FORMAT("*WARNING    : THE K6ROT PARAMETER IS AN EXPERIMENTAL FEATURE. WHEN IN DOUBT, SET IT TO ZERO.",/)
 ! ##################################################################################################################################
 
       CONTAINS

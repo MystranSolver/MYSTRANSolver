@@ -79,5 +79,7 @@ NOTE: Default values of parameters are: N for Char, 0 for Int and 0.0 for real
 |          |      | 5) EPSIL(5) (default 1.x10-6) is used in BAR and ROD margin of safety calculations.  If a stress magnitude is less than EPSIL(5) a 1.x1010 margin of safety will printed out for that stress (in other words, an infinite margin of safety) |
 |          |      | 6) EPSIL(6) (default 1.x10-15) is used in BAR margin of safety calculations
 | EQCHECK  | Int  | Field 3: Default = 0 (basic origin) or reference grid to use in calculating the rigid body displacement matrix for the equilibrium check |
-| K6ROT | Real | Default = 0. A positive value enables drilling stiffness for eligible shell elements. The quadratic-shell law is provisional; see [shell elements](./shell_elements.md). |
+| COUPMASS | Int | Default = -1. For CQUAD4, CTRIA3, CTRIA6 and CQUAD8, values <= 0 use lumped mass in all solutions; values > 0 use consistent mass in modal analysis and row-sum lumping otherwise. CQUAD8 lumped mass is assigned to its midside grids. Other element types retain their existing mass behavior. |
+| K6ROT | Real | Default = 100. Scales the drilling penalty stiffness for CQUAD4 and CTRIA3; set to 0 to disable it. It has no effect on CTRIA6 or CQUAD8. |
+| QUAD4TYP | Char | Default = MITC4+. Selects the QUAD4 formulation: MITC4+, MIN4 or MIN4T. |
 | TRIA6TYP | Char | Default = MITC6. Selects the CTRIA6 transverse shear field: MITC6 or MITC6B. |

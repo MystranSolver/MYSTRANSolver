@@ -450,6 +450,20 @@
          ENDDO
 
          CALL CROSS(TANGENT_R, TANGENT_S, NORMAL)
+                                                           ! A corner with a 180 degree interior angle (3 collinear grids) has
+                                                           ! g_r x g_s = 0 there: use the normal at the element center instead.
+         IF (DOT_PRODUCT(NORMAL, NORMAL) <= 1.0D-24*DOT_PRODUCT(TANGENT_R, TANGENT_R)*DOT_PRODUCT(TANGENT_S, TANGENT_S)) THEN
+            CALL MITC_SHAPE_FUNCTIONS(ZERO, ZERO, PSH, DPSHG)
+            TANGENT_R(:)=ZERO
+            TANGENT_S(:)=ZERO
+            DO I=1,ELGP
+               DO J=1,3
+                  TANGENT_R(J) = TANGENT_R(J) + XEL(I,J) * DPSHG(1,I)
+                  TANGENT_S(J) = TANGENT_S(J) + XEL(I,J) * DPSHG(2,I)
+               ENDDO
+            ENDDO
+            CALL CROSS(TANGENT_R, TANGENT_S, NORMAL)
+         ENDIF
 
          NORMAL = NORMAL / DSQRT(DOT_PRODUCT(NORMAL, NORMAL))
 

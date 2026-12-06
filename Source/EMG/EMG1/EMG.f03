@@ -131,11 +131,11 @@
       USE QUADRILATERAL_ELEMENT_DISPATCH, ONLY:  QDEL1
       USE SOLID_ELEMENTS, ONLY        :  HEXA, PENTA, TETRA
       USE USER_DEFINED_ELEMENTS, ONLY :  KUSER1, USERIN
-      USE MITC8_MOD, ONLY             :  MITC8, MITC8_K6ROT, MITC8_OFFSET_NORMALS
+      USE MITC8_MOD, ONLY             :  MITC8, MITC8_OFFSET_NORMALS
       USE MITC_STUF, ONLY             :  Q8_MCID_USED, Q8_MCID_X
       USE MITC4_MOD, ONLY:  MITC4
       USE MITC3_MOD, ONLY:  MITC3
-      USE MITC6_MOD, ONLY:  MITC6, MITC6_K6ROT, MITC6_OFFSET_NORMALS
+      USE MITC6_MOD, ONLY:  MITC6, MITC6_OFFSET_NORMALS
       USE ELEMENT_GEOMETRY_PREPARATION, ONLY:  ELMGM1_BUSH
       USE SHELL_ROTATION_SUPPORT, ONLY:  CALC_K6ROT
       USE MITC4_MOD, ONLY             :  MITC4
@@ -533,25 +533,20 @@
       IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
 
          CALL ELMOFF ( OPT, WRITE_WARN )
-
-         IF (OPT(4) == 'Y') THEN
+                                                           ! Drilling stiffness after the offset transformation, as in MSC Nastran
+         IF (OPT(4) == 'Y') THEN                           ! (an offset CTRIA3 matches MSC's stiffness to 2e-7 in this order)
             CALL CALC_K6ROT()
          ENDIF
 
       ELSE IF (TYPE == 'TRIA6   ') THEN
-
-         IF (OPT(4) == 'Y') THEN
-            CALL MITC6_K6ROT()
-         ENDIF
+                                                           ! No drilling stiffness for the CTRIA6/CQUAD8: in MSC Nastran PARAM
+                                                           ! K6ROT has no effect on them and their normal rotation is AUTOSPC'd.
          OFFSET_OPT = OPT
          OFFSET_OPT(5) = 'N'                               ! Pressure is already expressed at the grids.
          CALL ELMOFF ( OFFSET_OPT, WRITE_WARN )
 
       ELSE IF (TYPE == 'QUAD8   ') THEN
 
-         IF (OPT(4) == 'Y') THEN
-            CALL MITC8_K6ROT()
-         ENDIF
          OFFSET_OPT = OPT
          OFFSET_OPT(5) = 'N'
          CALL ELMOFF ( OFFSET_OPT, WRITE_WARN )

@@ -147,6 +147,7 @@
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: GRDPNT         =    -1     ! Ref grid for GPWG (neg integer so 0 can be interp as basic origin)
+      INTEGER(LONG)            :: COUPMASS       =    -1     ! Shell mass matrix: <= 0 lumped (MSC default), > 0 coupled (consistent)
 
       INTEGER(LONG)            :: GRDPNT_IN      =    -1     ! Value of GRDPNT read in the Bulk Data File
 
@@ -383,10 +384,10 @@
 !                                                              'SPLITD', use angle that splits the 2 diags to define the elem x axis
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  6*BYTE)      :: QUAD4TYP       =  'MIN4  ' ! Which element to use in MYSTRAN as the QUAD4 element
+      CHARACTER(  6*BYTE)      :: QUAD4TYP       =  'MITC4+' ! Which element to use in MYSTRAN as the QUAD4 element
 !                                                              'MIN4T ': Use Tessler's MIN4T element made up of 4 MIN3 triangles
 !                                                              'MIN4  ': Use Tessler's MIN4 element
-!                                                              'MITC4+': Use Ko/Bathe's 2nd MITC4+ (Nov 2016)
+!                                                              'MITC4+': Use Ko/Bathe's 2nd MITC4+ (Nov 2016) (default)
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  6*BYTE)      :: TRIA3TYP       =  'MITC3+' ! Which element to use in MYSTRAN as the TRIA3 element
@@ -484,7 +485,7 @@
 ! ----------------------------------------------------------------------------------------------------------------------------------
       REAL(DOUBLE)             :: WTMASS         =   ONE     ! Value from PARAM WTMASS Bulk Data card
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      REAL(DOUBLE)             :: K6ROT          =   0.0     ! Virtual rotational stiffness
+      REAL(DOUBLE)             :: K6ROT          = 100.0     ! Drilling penalty stiffness factor for CQUAD4/CTRIA3 (MSC Nastran default)
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  1*BYTE)      :: NOCOUNTS        =    'N'   ! 'Y' supresses the "counter" non-advance writes to stdout.
                                                              ! Good for debugging or when writing to a log file.
