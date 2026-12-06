@@ -108,6 +108,11 @@ straightforward.
   out-of-the-box though).
   1. The executable will reside at **`Binaries/mystran`**.
 
+For single-configuration generators such as Ninja, the default build type is
+`RelWithDebInfo` (optimized with debugging information). Select another type,
+for example `-DCMAKE_BUILD_TYPE=Release` or `-DCMAKE_BUILD_TYPE=Debug`, when
+configuring. An existing build directory retains its configured build type.
+
 ---
 
 ### CPU architecture and tuning
@@ -269,16 +274,20 @@ option:
   - **`SYSTEM`**: require system BLAS and LAPACK; configuration
     fails with a clear error if either cannot be found.
   - **`EMBEDDED`**: ignore the system entirely and always build the
-    bundled Reference-LAPACK submodule (`Source/lapack/`), which
+    bundled Reference-LAPACK submodule (`submodules/lapack/`), which
     provides both BLAS and LAPACK.
 
-If the auto-detection picks up libraries that do not ship a static
-`.a` archive (a common Windows situation), re-run CMake with
-`-DMYSTRAN_BLAS_LAPACK=EMBEDDED` to force the bundled fallback.
-
-On Windows we ship fully static binaries, so when requesting
-`SYSTEM` mode you must have a static OpenBLAS available
-(MSYS2 / MinGW64: `pacman -S mingw-w64-x86_64-openblas`).
+Windows builds require static BLAS/LAPACK archives. The MSYS2 MinGW64
+OpenBLAS package can be installed with
+`pacman -S mingw-w64-x86_64-openblas`. CMake checks for import archives
+as well as static linkability: a `.a` extension alone does not guarantee
+that a library is static. If no usable static libraries are found, `AUTO`
+warns and uses the embedded fallback; `SYSTEM` fails instead. When supplying
+`TPL_BLAS_LIBRARIES` manually on Windows, use absolute archive paths and
+include any additional libraries required for static linking. The OpenMP
+runtime needed by the MSYS2 OpenBLAS archive is linked statically. Use a
+package matching the toolchain environment; do not mix MinGW64 and UCRT64
+libraries.
 
 The legacy `-Denable_internal_blaslib=YES` and `-DMYSTRAN_BLAS=...`
 flags still work; they are mapped to `MYSTRAN_BLAS_LAPACK` with a
@@ -290,6 +299,17 @@ impact on the time it takes to run larger models. A small set of
 mathematically-deviated routines (kept in
 `Source/Modules/MYSTRAN_LAPACK_EXT/`) is always compiled into
 MYSTRAN regardless of which provider is selected.
+
+For `gfortran`, MYSTRAN uses `-finline-matmul-limit=16` and selects
+`-fno-external-blas` for known reference BLAS, or `-fexternal-blas
+-fblas-matmul-limit=16` for optimized and unidentified providers. An
+unidentified provider produces a warning because its license cannot be
+identified automatically. Provider identification uses library names and
+resolved symlinks, so an unidentified reference library is also treated as
+fast. These flags affect eligible `MATMUL` operations, not explicit BLAS
+calls. The compiler's inlining depends on optimization, and for rectangular
+matrices it compares the geometric mean of dimensions. MYSTRAN requires
+32-bit BLAS/LAPACK integer interfaces.
 
 ---
 

@@ -91,8 +91,9 @@ set(CMAKE_CONFIGURATION_TYPES
   CACHE STRING "" FORCE
 )
 
-if(NOT CMAKE_BUILD_TYPE)
-  set(CMAKE_BUILD_TYPE "Debug")
+get_property(_MYSTRAN_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(NOT _MYSTRAN_MULTI_CONFIG AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE "RelWithDebInfo" CACHE STRING "Build type" FORCE)
 endif()
 
 # suppress cmake warnings for superlu
@@ -252,7 +253,7 @@ set(enable_doc OFF FORCE)
 
 # Backwards-compat: legacy `-Denable_internal_blaslib=...` and
 # `-DMYSTRAN_BLAS=...` map to the new variable on first configure.
-if(DEFINED enable_internal_blaslib AND NOT _MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED)
+if(DEFINED enable_internal_blaslib AND NOT DEFINED MYSTRAN_BLAS_LAPACK AND NOT _MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED)
   if(enable_internal_blaslib)
     set(_LEGACY_MODE "EMBEDDED")
   else()
@@ -267,7 +268,7 @@ if(DEFINED enable_internal_blaslib AND NOT _MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED)
   set(_MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED TRUE CACHE INTERNAL "")
 endif()
 
-if(DEFINED MYSTRAN_BLAS AND NOT _MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED)
+if(DEFINED MYSTRAN_BLAS AND NOT DEFINED MYSTRAN_BLAS_LAPACK AND NOT _MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED)
   message(DEPRECATION
     "'MYSTRAN_BLAS' is deprecated; "
     "use -DMYSTRAN_BLAS_LAPACK=${MYSTRAN_BLAS} instead.")
@@ -276,6 +277,7 @@ if(DEFINED MYSTRAN_BLAS AND NOT _MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED)
   set(_MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED TRUE CACHE INTERNAL "")
 endif()
 
+set(_MYSTRAN_BLAS_LAPACK_LEGACY_MAPPED TRUE CACHE INTERNAL "")
 set(MYSTRAN_BLAS_LAPACK "AUTO"
   CACHE STRING "BLAS+LAPACK provider: AUTO, SYSTEM, or EMBEDDED")
 set_property(CACHE MYSTRAN_BLAS_LAPACK PROPERTY STRINGS AUTO SYSTEM EMBEDDED)
@@ -289,19 +291,135 @@ endif()
 set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK FALSE)
 
 if(NOT MYSTRAN_BLAS_LAPACK STREQUAL "EMBEDDED")
-  if(TPL_BLAS_LIBRARIES)
+  if(DEFINED BLA_SIZEOF_INTEGER AND NOT BLA_SIZEOF_INTEGER STREQUAL "" AND
+     NOT BLA_SIZEOF_INTEGER STREQUAL "4")
+    message(FATAL_ERROR "MYSTRAN requires a BLAS/LAPACK with 32-bit integer arguments; set BLA_SIZEOF_INTEGER=4.")
+  endif()
+  if((NOT DEFINED BLA_SIZEOF_INTEGER OR BLA_SIZEOF_INTEGER STREQUAL "") AND
+     CMAKE_VERSION VERSION_GREATER_EQUAL "3.22")
+    set(BLA_SIZEOF_INTEGER 4)
+  endif()
+  # Do not mistake the value forwarded to SuperLU on a previous configure
+  # for a user-supplied system library when switching providers.
+  set(_MYSTRAN_USER_TPL_BLAS "${TPL_BLAS_LIBRARIES}")
+  if(DEFINED _MYSTRAN_FORWARDED_TPL_BLAS AND
+     "${TPL_BLAS_LIBRARIES}" STREQUAL "${_MYSTRAN_FORWARDED_TPL_BLAS}")
+    set(_MYSTRAN_USER_TPL_BLAS "${_MYSTRAN_USER_BLAS_CONFIG}")
+  endif()
+  set(_MYSTRAN_USER_BLAS_CONFIG "${_MYSTRAN_USER_TPL_BLAS}"
+    CACHE INTERNAL "User-specified BLAS libraries" FORCE)
+  if(_MYSTRAN_FORWARDED_TPL_BLAS STREQUAL "blas")
+    if(BLAS_LIBRARIES STREQUAL "blas")
+      unset(BLAS_LIBRARIES CACHE)
+      unset(BLAS_LIBRARIES)
+    endif()
+    if(LAPACK_LIBRARIES STREQUAL "lapack")
+      unset(LAPACK_LIBRARIES CACHE)
+      unset(LAPACK_LIBRARIES)
+    endif()
+  endif()
+
+  if(WIN32)
+    set(BLA_STATIC ON)
+    set(BLA_PREFER_PKGCONFIG OFF)
+    set(_MYSTRAN_FIND_LIBRARY_SUFFIXES "${CMAKE_FIND_LIBRARY_SUFFIXES}")
+    set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
+    set(_MYSTRAN_REQUIRED_LINK_OPTIONS "${CMAKE_REQUIRED_LINK_OPTIONS}")
+    list(APPEND CMAKE_REQUIRED_LINK_OPTIONS -static -fopenmp)
+    # FindBLAS/FindLAPACK cache their individual results across reconfigures.
+    get_cmake_property(_MYSTRAN_CACHE_VARS CACHE_VARIABLES)
+    foreach(_var IN LISTS _MYSTRAN_CACHE_VARS)
+      if(_var MATCHES "^(BLAS|LAPACK)_.+_LIBRARY$")
+        if("${${_var}}" MATCHES "\\.(dll\\.a|dll|so|dylib)$")
+          unset(${_var} CACHE)
+        endif()
+      elseif(_var MATCHES "^(BLAS|LAPACK)_.+_WORKS$")
+        unset(${_var} CACHE)
+      endif()
+    endforeach()
+  endif()
+
+  if(_MYSTRAN_USER_TPL_BLAS)
     set(BLAS_FOUND TRUE)
-    set(BLAS_LIBRARIES "${TPL_BLAS_LIBRARIES}")
+    set(BLAS_LIBRARIES "${_MYSTRAN_USER_TPL_BLAS}")
   else()
     find_package(BLAS QUIET)
   endif()
 
   if(BLAS_FOUND)
+    set(_MYSTRAN_SELECTED_BLAS "${BLAS_LIBRARIES}")
     find_package(LAPACK QUIET)
+    # FindLAPACK invokes FindBLAS again, which can overwrite a manual choice.
+    set(BLAS_LIBRARIES "${_MYSTRAN_SELECTED_BLAS}")
+  endif()
+
+  if(WIN32)
+    set(CMAKE_FIND_LIBRARY_SUFFIXES "${_MYSTRAN_FIND_LIBRARY_SUFFIXES}")
+    set(CMAKE_REQUIRED_LINK_OPTIONS "${_MYSTRAN_REQUIRED_LINK_OPTIONS}")
   endif()
 
   if(BLAS_FOUND AND LAPACK_FOUND)
     set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK TRUE)
+  endif()
+
+  if(WIN32 AND _MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK)
+    # A MinGW import library can also be named .a. Check its defined
+    # import symbols, rather than relying on the filename alone.
+    set(_MYSTRAN_WINDOWS_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+    list(REMOVE_DUPLICATES _MYSTRAN_WINDOWS_LIBRARIES)
+    foreach(_lib IN LISTS _MYSTRAN_WINDOWS_LIBRARIES)
+      if(IS_ABSOLUTE "${_lib}")
+        if(NOT EXISTS "${_lib}" OR NOT _lib MATCHES "\\.a$")
+          set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK FALSE)
+          set(_MYSTRAN_STATIC_FAILURE "Not a static archive: ${_lib}")
+          break()
+        endif()
+        execute_process(
+          COMMAND "${CMAKE_NM}" -g "${_lib}"
+          RESULT_VARIABLE _nm_result OUTPUT_VARIABLE _nm_output ERROR_VARIABLE _nm_error)
+        if(NOT "${_nm_result}" STREQUAL "0")
+          set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK FALSE)
+          set(_MYSTRAN_STATIC_FAILURE "Cannot inspect ${_lib}: ${_nm_error}")
+          break()
+        elseif(_nm_output MATCHES "(^|\n)[^\n]*[ \t][A-TV-Za-tv-z][ \t]+__imp_")
+          set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK FALSE)
+          set(_MYSTRAN_STATIC_FAILURE "Import library depends on a DLL: ${_lib}")
+          break()
+        endif()
+        if(_nm_output MATCHES "(^|\n)[^\n]*[ \t]U[ \t]+(GOMP_|omp_)")
+          set(_MYSTRAN_BLAS_NEEDS_OPENMP TRUE)
+        endif()
+      elseif(NOT _lib MATCHES "^(-fopenmp|-pthread|-Wl,--start-group|-Wl,--end-group)$")
+        set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK FALSE)
+        set(_MYSTRAN_STATIC_FAILURE "Cannot verify library without an absolute path: ${_lib}")
+        break()
+      endif()
+    endforeach()
+
+    if(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK)
+      if(_MYSTRAN_BLAS_NEEDS_OPENMP)
+        list(APPEND BLAS_LIBRARIES -fopenmp)
+      endif()
+      include(CheckFortranSourceCompiles)
+      include(CMakePushCheckState)
+      cmake_push_check_state(RESET)
+      set(CMAKE_REQUIRED_LINK_OPTIONS "-static")
+      set(CMAKE_REQUIRED_LIBRARIES ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+      unset(_MYSTRAN_STATIC_BLAS_LINKS CACHE)
+      check_fortran_source_compiles(
+        "program test
+         double precision a(1,1)
+         integer info
+         call dgemm('N','N',1,1,1,1d0,a,1,a,1,0d0,a,1)
+         call dpotrf('U',1,a,1,info)
+         end program"
+        _MYSTRAN_STATIC_BLAS_LINKS SRC_EXT F90)
+      cmake_pop_check_state()
+      if(NOT _MYSTRAN_STATIC_BLAS_LINKS)
+        set(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK FALSE)
+        set(_MYSTRAN_STATIC_FAILURE "The selected libraries could not be linked statically; see CMake's configure log.")
+      endif()
+    endif()
   endif()
 endif()
 
@@ -312,13 +430,16 @@ if(MYSTRAN_BLAS_LAPACK STREQUAL "SYSTEM" AND NOT _MYSTRAN_HAVE_SYSTEM_BLAS_LAPAC
     "Install OpenBLAS (Debian/Ubuntu: 'libopenblas-dev'; "
     "MSYS2/MinGW64: 'mingw-w64-x86_64-openblas') or set TPL_BLAS_LIBRARIES "
     "manually. Use -DMYSTRAN_BLAS_LAPACK=EMBEDDED to build the bundled "
-    "Reference-LAPACK submodule instead.")
+    "Reference-LAPACK submodule instead.\n${_MYSTRAN_STATIC_FAILURE}")
 endif()
 
 if(_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK)
   set(_MYSTRAN_BLAS_LAPACK_MODE "SYSTEM")
 else()
   set(_MYSTRAN_BLAS_LAPACK_MODE "EMBEDDED")
+  if(MYSTRAN_BLAS_LAPACK STREQUAL "AUTO")
+    message(WARNING "No usable system BLAS+LAPACK found; using the slower embedded reference implementation. ${_MYSTRAN_STATIC_FAILURE}")
+  endif()
 endif()
 
 # In EMBEDDED mode, build Reference-LAPACK (BLAS + LAPACK) from the
@@ -380,7 +501,7 @@ endif()
 # `TPL_BLAS_LIBRARIES` to decide whether to build their bundled CBLAS.
 if(_MYSTRAN_BLAS_LAPACK_MODE STREQUAL "SYSTEM")
   set(TPL_BLAS_LIBRARIES "${BLAS_LIBRARIES}"
-    CACHE FILEPATH "Set from MYSTRAN BLAS resolution." FORCE)
+    CACHE STRING "Set from MYSTRAN BLAS resolution." FORCE)
   set(enable_internal_blaslib OFF
     CACHE BOOL "Use system BLAS for SuperLU" FORCE)
   set(TPL_ENABLE_INTERNAL_BLASLIB OFF
@@ -401,6 +522,7 @@ else()
   message(STATUS
     "MYSTRAN BLAS+LAPACK mode: EMBEDDED (Reference-LAPACK submodule)")
 endif()
+set(_MYSTRAN_FORWARDED_TPL_BLAS "${TPL_BLAS_LIBRARIES}" CACHE INTERNAL "BLAS libraries forwarded to SuperLU" FORCE)
 
 if(USE_SUPERLU_MT)
   message(STATUS "Will link against faster SuperLU_MT.")
@@ -595,6 +717,14 @@ if(TPL_ENABLE_METISLIB)
   endif()
 endif()
 
+# Static OpenBLAS can itself require the GNU OpenMP and pthread runtimes.
+if(WIN32 AND _MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK AND _MYSTRAN_BLAS_NEEDS_OPENMP)
+  list(APPEND _MYSTRAN_STATIC_DEFS _STATIC_GOMP _STATIC_WINPTHREAD)
+  list(APPEND _MYSTRAN_STATIC_NAMES libgomp.a libwinpthread.a)
+  list(REMOVE_DUPLICATES _MYSTRAN_STATIC_DEFS)
+  list(REMOVE_DUPLICATES _MYSTRAN_STATIC_NAMES)
+endif()
+
 # BLAS/LAPACK provider tracking.
 #
 # EMBEDDED: the Reference-LAPACK submodule provides static libblas.a
@@ -617,8 +747,18 @@ if(_MYSTRAN_BLAS_LAPACK_MODE STREQUAL "EMBEDDED")
   list(APPEND _MYSTRAN_STATIC_DEFS _STATIC_LAPACK)
   list(APPEND _MYSTRAN_STATIC_NAMES liblapack.a)
 else()
-  # Use the concatenated link-line strings as the signature to match.
-  string(TOLOWER "${BLAS_LIBRARIES};${LAPACK_LIBRARIES}" _SYS_BLAS_SIG)
+  # Resolve aliases before identifying the BLAS: generic libblas symlinks
+  # can point to an optimized provider rather than the reference library.
+  foreach(_kind BLAS LAPACK)
+    set(_SYS_${_kind}_SIG "${${_kind}_LIBRARIES}")
+    foreach(_lib IN LISTS ${_kind}_LIBRARIES)
+      if(IS_ABSOLUTE "${_lib}" AND EXISTS "${_lib}")
+        get_filename_component(_real_lib "${_lib}" REALPATH)
+        string(APPEND _SYS_${_kind}_SIG ";${_real_lib}")
+      endif()
+    endforeach()
+    string(TOLOWER "${_SYS_${_kind}_SIG}" _SYS_${_kind}_SIG)
+  endforeach()
 
   if(_SYS_BLAS_SIG MATCHES "openblas")
     set(_SYS_BLAS_TAG "OPENBLAS")
@@ -640,11 +780,10 @@ else()
     set(_SYS_BLAS_LIBNAME "ATLAS")
     set(_SYS_BLAS_DESC "system BLAS+LAPACK")
     set(_SYS_BLAS_LICENSE_PATH "dependencies_licenses/atlas.txt")
-  elseif(_SYS_BLAS_SIG MATCHES "blas")
-    # Generic Reference-BLAS / netlib install on the system.
+  elseif(_SYS_BLAS_SIG MATCHES "netlib|reference|refblas|[/\\\\]blas[/\\\\]libblas")
     set(_SYS_BLAS_TAG "REFBLAS")
-    set(_SYS_BLAS_LIBNAME "Netlib LAPACK")
-    set(_SYS_BLAS_DESC "system BLAS+LAPACK")
+    set(_SYS_BLAS_LIBNAME "Netlib BLAS")
+    set(_SYS_BLAS_DESC "system reference BLAS")
     set(_SYS_BLAS_LICENSE_PATH "dependencies_licenses/netlib-blas-lapack.txt")
   endif()
 
@@ -669,6 +808,32 @@ else()
         "${_SYS_BLAS_LIBNAME}, which may make it legally undistributable.")
     endif()
   endif()
+endif()
+
+set(_MYSTRAN_SLOW_BLAS FALSE)
+if(_MYSTRAN_BLAS_LAPACK_MODE STREQUAL "EMBEDDED")
+  set(_MYSTRAN_SLOW_BLAS TRUE)
+  message(WARNING "Using embedded reference BLAS/LAPACK; a tuned provider such as OpenBLAS is recommended for performance.")
+elseif(_SYS_BLAS_TAG STREQUAL "REFBLAS")
+  set(_MYSTRAN_SLOW_BLAS TRUE)
+  message(WARNING "Using reference BLAS; a tuned provider such as OpenBLAS is recommended for performance.")
+endif()
+if(_MYSTRAN_BLAS_LAPACK_MODE STREQUAL "SYSTEM" AND
+   _SYS_LAPACK_SIG MATCHES "netlib|reference|[/\\\\]lapack[/\\\\]liblapack")
+  message(WARNING "Using reference LAPACK; a tuned LAPACK provider is recommended for performance.")
+endif()
+
+set(_MYSTRAN_MATMUL_FLAGS "")
+if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+  if(_MYSTRAN_SLOW_BLAS)
+    list(APPEND _MYSTRAN_MATMUL_FLAGS -fno-external-blas -finline-matmul-limit=16)
+  else()
+    list(APPEND _MYSTRAN_MATMUL_FLAGS -fexternal-blas -finline-matmul-limit=16 -fblas-matmul-limit=16)
+  endif()
+  foreach(_flag IN LISTS _MYSTRAN_MATMUL_FLAGS)
+    target_compile_options(mystran PRIVATE "$<$<COMPILE_LANGUAGE:Fortran>:${_flag}>")
+  endforeach()
+  message(STATUS "MYSTRAN GNU Fortran MATMUL flags: ${_MYSTRAN_MATMUL_FLAGS}")
 endif()
 
 # Use the same provider selection for licensing and runtime thread control.
@@ -1051,7 +1216,8 @@ if(_BT_UPPER AND DEFINED CMAKE_Fortran_FLAGS_${_BT_UPPER})
 endif()
 
 string(JOIN " " _MYSTRAN_CPU_FLAGS_DISPLAY ${_MYSTRAN_CPU_FLAGS})
-string(APPEND _FC_FLAGS " ${_MYSTRAN_CPU_FLAGS_DISPLAY}")
+string(JOIN " " _MYSTRAN_MATMUL_FLAGS_DISPLAY ${_MYSTRAN_MATMUL_FLAGS})
+string(APPEND _FC_FLAGS " ${_MYSTRAN_CPU_FLAGS_DISPLAY} ${_MYSTRAN_MATMUL_FLAGS_DISPLAY}")
 
 string(REPLACE "\n" " " _FC_FLAGS "${_FC_FLAGS}")
 string(REGEX REPLACE " +" " " _FC_FLAGS "${_FC_FLAGS}")
