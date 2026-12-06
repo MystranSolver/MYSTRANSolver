@@ -630,6 +630,7 @@ add_executable(
   ${ALL_FORTRAN_FILES}
   ${SLU_DRIVER}
   "${CMAKE_SOURCE_DIR}/UTIL/smp_utils.c"
+  "${CMAKE_SOURCE_DIR}/UTIL/process_resources.c"
 )
 
 # determine which superlu variant to link against
@@ -660,6 +661,7 @@ set_target_properties(
 
 if(WIN32)
   target_sources(mystran PRIVATE mystran.rc)
+  target_link_libraries(mystran psapi)
 endif()
 
 # -----------------------------------------------------------------------

@@ -26,6 +26,8 @@
 
    MODULE REDUCTION_F_TO_A
 
+   USE RUN_TIMING, ONLY : START_OPERATION_TIMING, END_OPERATION_TIMING, TIMING_REDUCTION
+
    IMPLICIT NONE
 
    PRIVATE
@@ -825,6 +827,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF (NDOFO > 0) THEN
 
+         CALL START_OPERATION_TIMING ( TIMING_REDUCTION )
          DEB_PRT(1) = 28
          DEB_PRT(2) = 29
 
@@ -861,13 +864,16 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
          ENDIF
 
+         CALL END_OPERATION_TIMING
       ENDIF
 
 ! Solve for GOA = -KOO(-1)*KAO'
 
       IF (NTERM_KAO > 0) THEN
 
+         CALL START_OPERATION_TIMING ( TIMING_REDUCTION )
          CALL SOLVE_GOA                                      ! Solve for GOA matrix
+         CALL END_OPERATION_TIMING
          CLOSE_IT   = 'Y'
          CLOSE_STAT = 'KEEP'
          CALL WRITE_MATRIX_1 ( LINK2E, L2E, CLOSE_IT, CLOSE_STAT, L2E_MSG, 'GOA', NTERM_GOA, NDOFO, I_GOA, J_GOA, GOA )
@@ -1703,7 +1709,9 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! If there are applied loads on the O-set, solve for UO0 = KOO(-1) x PO which is part of the final solution for UO
 
       IF (NTERM_PO > 0) THEN
+         CALL START_OPERATION_TIMING ( TIMING_REDUCTION )
          CALL SOLVE_UO0
+         CALL END_OPERATION_TIMING
       ENDIF
 
 

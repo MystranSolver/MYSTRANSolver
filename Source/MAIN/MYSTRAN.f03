@@ -119,6 +119,8 @@
       USE STARTUP_SPECIALS, ONLY      :  PRINT_BUILD_INFO, PRINT_HELP
       USE SMP_UTILS, ONLY             :  GET_PHYSICAL_CORE_COUNT, SET_BLAS_THREADS, FLUSH_SMP_WARNINGS
       USE SPARSE_SOLVER_ADAPTERS, ONLY :  CLEAR_SPARSE_SOLVER
+      USE RUN_TIMING, ONLY            :  START_RUN_TIMING, SET_TIMING_PHASES, SELECT_TIMING_PHASE, &
+                                         START_LINK_TIMING, END_LINK_TIMING, FINISH_RUN_TIMING, WRITE_RUN_TIMING
 
       IMPLICIT NONE
 
@@ -133,21 +135,19 @@
       INTEGER(LONG)                   :: NUM_LOAD_STEPS     ! Number of steps to divide the load into (1 unless SOL is nonlinear)
       INTEGER(LONG)                   :: OUNT(2)            ! File units to write messages to
 
-      REAL(DOUBLE)                    :: CPU_SECS           ! CPU time for job
       REAL(DOUBLE)                    :: EPS1               ! Small number with which to compare to 0
       REAL(DOUBLE) , ALLOCATABLE      :: PERCENT_CHANGE(:,:)! Used to test convergence of UG_NORM
-      REAL(DOUBLE)                    :: TIME_END           ! Time job is ended
-      REAL(DOUBLE)                    :: TIME_START         ! Time job is started
       REAL(DOUBLE) , ALLOCATABLE      :: UG_NORM(:,:)       ! Norm of UG_COL vector
       CHARACTER(LEN=LEN(INFILE))      :: DECK_NAME
       CHARACTER(LEN=:), ALLOCATABLE   :: CLI_ERROR
       INTEGER(LONG)                   :: CLI_ACTION
       INTEGER(LONG)                   :: CLI_ERROR_CODE
+      INTEGER(LONG)                   :: TIMING_STATUS
+      CHARACTER(LEN=48)              :: TIMING_PHASE_NAME
 
 ! **********************************************************************************************************************************
+      CALL START_RUN_TIMING
       EPS1 = EPSIL(1)
-
-      CALL CPU_TIME ( TIME_START )
 
 ! Default units for writing errors the screen (until LINK1A is read)
 
@@ -277,7 +277,9 @@
          ENDIF
 
          LOAD_ISTEP = 1                                    ! Want 1 in LINK0 - also when the steps: DO loop runs for I=1 below
+         CALL START_LINK_TIMING ( 0_LONG )
          CALL LINK0                                        ! Call LINK's to process input and solve problem.
+         CALL END_LINK_TIMING
 
       ENDIF
 
@@ -307,44 +309,79 @@
             ITER_MAX       = 0
          ENDIF
 
+         CALL SET_TIMING_PHASES ( NUM_LOAD_STEPS, TIMING_STATUS )
+         IF (TIMING_STATUS /= 0) THEN
+            WRITE(ERR,41) TIMING_STATUS
+            WRITE(F06,41) TIMING_STATUS
+            FATAL_ERR = FATAL_ERR + 1
+            CALL OUTA_HERE ( 'Y' )
+         ENDIF
+
 steps:   DO I=1,NUM_LOAD_STEPS
 
             NL_ITER_NUM = 0
             LOAD_ISTEP = I
+            TIMING_PHASE_NAME = 'Analysis'
+            IF (SOL_NAME(1:8) == 'BUCKLING') THEN
+               IF (I == 1) THEN
+                  TIMING_PHASE_NAME = 'Static preload'
+               ELSE
+                  TIMING_PHASE_NAME = 'Buckling'
+               ENDIF
+            ELSE IF ((SOL_NAME(1:8) == 'DIFFEREN') .OR. (SOL_NAME(1:8) == 'NLSTATIC')) THEN
+               WRITE(TIMING_PHASE_NAME,'(A,I0)') 'Load step ', I
+            ENDIF
+            CALL SELECT_TIMING_PHASE ( I, TIMING_PHASE_NAME )
 
 iters:      DO
 
                NL_ITER_NUM = NL_ITER_NUM + 1
 
+               CALL START_LINK_TIMING ( 1_LONG )
                CALL LINK1
+               CALL END_LINK_TIMING
 
+               CALL START_LINK_TIMING ( 2_LONG )
                CALL LINK2
+               CALL END_LINK_TIMING
                IF (SOL_NAME(1:8) == 'BUCKLING') THEN
                   IF (I == 1) THEN                         ! This is the linear static portion of BUCKLING
                      IF (NDOFL > 0) THEN
+                        CALL START_LINK_TIMING ( 3_LONG )
                         CALL LINK3
+                        CALL END_LINK_TIMING
                      ELSE                                  ! This is eigens for BUCKLING
                         COMM(3) = 'C'                      ! --- Need to do this, otherwise LINK5 will fail
                      ENDIF
                   ELSE
+                     CALL START_LINK_TIMING ( 4_LONG )
                      CALL LINK4
+                     CALL END_LINK_TIMING
                   ENDIF
                ELSE IF ((SOL_NAME(1:7) == 'STATICS') .OR. (SOL_NAME(1:8) == 'DIFFEREN') .OR. (SOL_NAME(1:8) == 'NLSTATIC')) THEN
                   IF (NDOFL > 0) THEN
+                     CALL START_LINK_TIMING ( 3_LONG )
                      CALL LINK3
+                     CALL END_LINK_TIMING
                   ELSE
                      COMM(3) = 'C'                         ! Need to do this, otherwise LINK5 will fail
                   ENDIF
                ELSE IF ((SOL_NAME(1:5) == 'MODES') .OR. (SOL_NAME(1:12) == 'GEN CB MODEL')) THEN
+                  CALL START_LINK_TIMING ( 4_LONG )
                   CALL LINK4
+                  CALL END_LINK_TIMING
                ENDIF
 
                IF (SOL_NAME(1:12) == 'GEN CB MODEL') THEN
+                  CALL START_LINK_TIMING ( 6_LONG )
                   CALL LINK6
+                  CALL END_LINK_TIMING
                ENDIF
                CALL DEALLOCATE_RBGLOBAL ( 'G ' )
 
+               CALL START_LINK_TIMING ( 5_LONG )
                CALL LINK5
+               CALL END_LINK_TIMING
                IF ((SOL_NAME(1:8) == 'DIFFEREN') .OR. (SOL_NAME(1:8) == 'NLSTATIC')) THEN
                   CALL CALC_CONVERGENCE
                   IF (DABS(PERCENT_CHANGE(LOAD_ISTEP,NL_ITER_NUM)) < EPSIL(3)) THEN
@@ -382,7 +419,9 @@ iters:      DO
                ENDDO
             ENDIF
 
+            CALL START_LINK_TIMING ( 9_LONG )
             CALL LINK9 ( I )
+            CALL END_LINK_TIMING
 
          ENDDO steps
 
@@ -450,9 +489,8 @@ iters:      DO
 ! Write MYSTRAN END to BUG, ERR, F06 and then close those files
 
       WRITE(F06,*)
-      CALL CPU_TIME ( TIME_END )
-      CPU_SECS = TIME_END - TIME_START
-      WRITE(F06,200) CPU_SECS
+      CALL FINISH_RUN_TIMING ( .FALSE. )
+      CALL WRITE_RUN_TIMING ( F06 )
 
       CALL OURTIM
       CALL OURDAT
@@ -486,7 +524,8 @@ iters:      DO
          ENDIF
       ENDIF
 
-      WRITE(SC1,155) CPU_SECS
+      WRITE(SC1,155)
+      CALL WRITE_RUN_TIMING ( SC1 )
 
       STOP
 
@@ -502,6 +541,8 @@ iters:      DO
 
    40 FORMAT(' *ERROR ',I5,': ',A)
 
+   41 FORMAT(' *ERROR    41: CANNOT ALLOCATE RUN TIMING PHASES. STATUS = ',I0)
+
    99 FORMAT(/,' PROCESSING TERMINATED DUE TO ',I8,' INPUT ERRORS. CHECK OUTPUT FILE FOR ERROR MESSAGES')
 
   111 FORMAT(/' Initialization file ',A,' does not exist. internal defaults will be used',/)
@@ -514,13 +555,11 @@ iters:      DO
 
   152 FORMAT(/,' >> MYSTRAN END    : ',I2,'/',I2,'/',I4,' at ',I2,':',I2,':',I2,'.',I3)
 
-  155 FORMAT(' MYSTRAN terminated normally. Total CPU time = ',1ES9.2,' seconds',/,'                    ========')
+  155 FORMAT(' MYSTRAN terminated normally.')
 
   156 FORMAT(' Check F06 output file for ',I8,' warning messages')
 
   157 FORMAT(' Check ERR output file for ',I8,' warning messages')
-
-  200 FORMAT('    Total CPU time = ',1ES9.2,' seconds')
 
  1001 FORMAT(40X,'Convergence data for load step ',I4,':',/,                                                                       &
              40X,'-----------------------------------')

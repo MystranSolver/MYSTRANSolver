@@ -1655,7 +1655,7 @@
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
 
-      USE IOUNT1, ONLY                :  BUGOUT, F06FIL, SC1,                                                 &
+      USE IOUNT1, ONLY                :  BUGOUT, F06, F06FIL, SC1,                                                 &
                                          BUGSTAT, BUGSTAT_OLD, ERRSTAT, ERRSTAT_OLD,                          &
                                          OP2STAT, L1A, LINK1A, L1ASTAT
 
@@ -1664,6 +1664,7 @@
       USE PARAMS, ONLY                :  SUPWARN
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
+      USE RUN_TIMING, ONLY            :  FINISH_RUN_TIMING, WRITE_RUN_TIMING
 
       IMPLICIT NONE
 
@@ -1674,10 +1675,16 @@
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT status while deleting LINK1A
       LOGICAL                         :: L1A_OPEN          ! Whether LINK1A is currently open
       LOGICAL                         :: L1A_EXIST         ! Whether LINK1A exists on disk
+      LOGICAL                         :: F06_OPEN
 
 
 
 ! **********************************************************************************************************************************
+
+      CALL FINISH_RUN_TIMING ( .TRUE. )
+      CALL WRITE_RUN_TIMING ( SC1 )
+      INQUIRE ( UNIT=F06, OPENED=F06_OPEN )
+      IF (F06_OPEN .AND. F06 /= SC1) CALL WRITE_RUN_TIMING ( F06 )
 
       IF (PRESENT(STARTUP)) THEN
          IF (STARTUP) THEN

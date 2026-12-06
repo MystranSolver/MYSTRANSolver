@@ -58,6 +58,7 @@
       USE SCRATCH_MATRICES, ONLY      :  I_CCS1, J_CCS1, CCS1
       USE SuperLU_STUF, ONLY          :  SLU_INFO
       USE SPARSE_SOLVER_ADAPTERS, ONLY : FREE_SPARSE_FACTORS
+      USE RUN_TIMING, ONLY            : START_OPERATION_TIMING, END_OPERATION_TIMING, TIMING_LINEAR
 
 ! Interface module not needed for subr's DPBTRF and DPBTRS. These are "CONTAIN'ed" in module LAPACK_LIN_EQN_DPB,
 ! which is "USE'd" above
@@ -171,6 +172,7 @@
 !***********************************************************************************************************************************
 ! Factor KLL
 
+      CALL START_OPERATION_TIMING ( TIMING_LINEAR )
       DEB_PRT(1) = 34
       DEB_PRT(2) = 35
       IER_DECOMP = 0
@@ -359,6 +361,8 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
          ENDIF
 
       ENDIF FreeS
+
+      CALL END_OPERATION_TIMING
 
 ! Dellocate arrays
 
