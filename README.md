@@ -35,7 +35,7 @@ For anyone familiar with the popular NASTRAN computer program developed by NASA
 in several commercial versions since, the input to MYSTRAN will look quite
 familiar. Many structural analyses modeled for execution in NASTRAN will
 execute in MYSTRAN with little, or no, modification. MYSTRAN, however, is not
-NASTRAN. It is an independent program written in modern Fortran 95.
+NASTRAN. It is an independent program written in modern Fortran 2003.
 
 # Features
 
