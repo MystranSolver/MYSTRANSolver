@@ -152,8 +152,8 @@ Avoid adding competing `-march`/`-mtune` flags through `CMAKE_*_FLAGS`.
 
 ### Optional LDLT solver
 
-SuperLU remains the default sparse solver. The optional symmetric LDLT
-backend is built by default (`MYSTRAN_ENABLE_LDLT=ON`). It uses only the
+The default solver is symmetric LDLT, which is built by default
+(`MYSTRAN_ENABLE_LDLT=ON`). It uses only the
 MIT-licensed `src/solver/ldlt/` directory of the pinned
 [Vibestran submodule](submodules/vibestran). MYSTRAN's Fortran dispatcher and
 C adapter live in `Source/UTIL/`; the BLAS-threading correction is maintained
@@ -173,16 +173,16 @@ cmake --build . -j8
 - `ON`: require CBLAS headers and symbols from the selected system BLAS.
 - `OFF`: use reference kernels, independently of MYSTRAN's BLAS provider.
 
-Set `MYSTRAN_ENABLE_LDLT=OFF` to omit the library. A deck selecting LDLT
+Set `MYSTRAN_ENABLE_LDLT=OFF` to omit the library. An LDLT solve attempt
 then receives a warning and uses SuperLU.
 
 Select the backend in Bulk Data:
 
 ```text
-PARAM,SOLLIB,LDLT
+PARAM,SOLLIB,SPARSE
 ```
 
-`SOLLIB=SPARSE` selects SuperLU (the default); `SOLLIB=LDLT` tries pivoted LDLT.
+`SOLLIB=SPARSE` selects SuperLU; `SOLLIB=LDLT` (the default) tries pivoted LDLT.
 The former `PARAM,SOLVER` is no longer recognized.
 Restart runs that refactorize prompt for `SOLLIB`; enter `LDLT` to select it.
 The `smp=N` command-line option sets the solver thread count for LDLT and

@@ -87,7 +87,7 @@ with an LDLT-enabled build containing debug information and GDB.
 
 ## Performance options
 
-- SuperLU remains the default. Use `PARAM,SOLLIB,LDLT` to try LDLT; see
+- LDLT is the default solver. Use `PARAM,SOLLIB,SPARSE` to select SuperLU; see
   [BUILD.md](BUILD.md#optional-ldlt-solver) for build and thread options.
 - `PARAM,SKIPMGG,A` is the default. It skips unused G-set mass-matrix
   assembly for statics without GRAV/RFORCE loads, OUTPUT4 requests, mass

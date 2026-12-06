@@ -439,7 +439,7 @@
       CHARACTER(  1*BYTE)      :: SKIPMGG        =    'A'    ! 'A': skip unused MGG; 'N': calculate; 'Y': reuse saved LINK1R
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  8*BYTE)      :: SOLLIB         = 'SPARSE  '! BANDED, SPARSE (SuperLU), or LDLT
+      CHARACTER(  8*BYTE)      :: SOLLIB         = 'LDLT    '! BANDED, SPARSE (SuperLU), or LDLT
 
       CHARACTER(  8*BYTE)      :: SPARSE_FLAVOR  = 'SUPERLU '! This denotes which SPARSE SOLLIB to use. Currently SuperLU is the
 !                                                              only option
