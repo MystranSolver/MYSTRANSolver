@@ -672,7 +672,7 @@ endif()
 # 2. Record a human-readable filename for the status message
 #
 # After populating the lists we apply the definitions, print a summary,
-# and warn for any symbol not referenced in STARTUP_SPECIALS.f03.
+# and warn for any symbol not referenced in STARTUP_SPECIALS.F03.
 # -----------------------------------------------------------------------
 set(_MYSTRAN_STATIC_DEFS "")
 set(_MYSTRAN_STATIC_NAMES "")
