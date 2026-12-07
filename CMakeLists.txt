@@ -524,6 +524,26 @@ else()
 endif()
 set(_MYSTRAN_FORWARDED_TPL_BLAS "${TPL_BLAS_LIBRARIES}" CACHE INTERNAL "BLAS libraries forwarded to SuperLU" FORCE)
 
+option(MYSTRAN_ENABLE_LDLT "Build the optional symmetric LDLT solver" ON)
+
+if(WIN32 AND (USE_SUPERLU_MT OR MYSTRAN_ENABLE_LDLT))
+  # Prefer the static OpenMP runtime for portable Windows binaries.
+  set(CMAKE_FIND_LIBRARY_SUFFIXES_BACKUP ${CMAKE_FIND_LIBRARY_SUFFIXES})
+  set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
+  set(OpenMP_C_FLAGS "-fopenmp" CACHE STRING "" FORCE)
+  set(OpenMP_C_LIB_NAMES "gomp" CACHE STRING "" FORCE)
+  find_library(GOMP_STATIC_LIB NAMES libgomp.a gomp PATHS /mingw64/lib NO_DEFAULT_PATH)
+  if(GOMP_STATIC_LIB)
+    set(OpenMP_gomp_LIBRARY "${GOMP_STATIC_LIB}" CACHE FILEPATH "" FORCE)
+  endif()
+  if(USE_SUPERLU_MT)
+    find_package(OpenMP REQUIRED)
+  else()
+    find_package(OpenMP REQUIRED COMPONENTS C)
+  endif()
+  set(CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES_BACKUP})
+endif()
+
 if(USE_SUPERLU_MT)
   message(STATUS "Will link against faster SuperLU_MT.")
   set(PLAT "_OPENMP" CACHE STRING "threading flavor _PTHREAD/_OPENMP" FORCE)
@@ -552,28 +572,6 @@ if(USE_SUPERLU_MT)
       FATAL_ERROR
       "The SuperLU_MT submodule was not downloaded. You have to do it manually!"
     )
-  endif()
-
-  if(WIN32)
-    # force static linking to OpenMP library
-    # temporarily set CMAKE_FIND_LIBRARY_SUFFIXES to prefer .a over .dll.a
-    set(CMAKE_FIND_LIBRARY_SUFFIXES_BACKUP ${CMAKE_FIND_LIBRARY_SUFFIXES})
-    set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
-
-    set(OpenMP_C_FLAGS "-fopenmp" CACHE STRING "" FORCE)
-    set(OpenMP_C_LIB_NAMES "gomp" CACHE STRING "" FORCE)
-
-    # find the static gomp library explicitly
-    find_library(GOMP_STATIC_LIB NAMES libgomp.a gomp PATHS /mingw64/lib NO_DEFAULT_PATH)
-
-    if(GOMP_STATIC_LIB)
-      set(OpenMP_gomp_LIBRARY "${GOMP_STATIC_LIB}" CACHE FILEPATH "" FORCE)
-    endif()
-
-    find_package(OpenMP REQUIRED)
-
-    # restore original library suffixes
-    set(CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES_BACKUP})
   endif()
 
   include_directories("${SUPERLU_MT_DIR}/SRC")
@@ -719,8 +717,9 @@ if(TPL_ENABLE_METISLIB)
   endif()
 endif()
 
-# Static OpenBLAS can itself require the GNU OpenMP and pthread runtimes.
-if(WIN32 AND _MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK AND _MYSTRAN_BLAS_NEEDS_OPENMP)
+# LDLT and static OpenBLAS can require the GNU OpenMP and pthread runtimes.
+if(WIN32 AND (MYSTRAN_ENABLE_LDLT OR
+              (_MYSTRAN_HAVE_SYSTEM_BLAS_LAPACK AND _MYSTRAN_BLAS_NEEDS_OPENMP)))
   list(APPEND _MYSTRAN_STATIC_DEFS _STATIC_GOMP _STATIC_WINPTHREAD)
   list(APPEND _MYSTRAN_STATIC_NAMES libgomp.a libwinpthread.a)
   list(REMOVE_DUPLICATES _MYSTRAN_STATIC_DEFS)
@@ -888,7 +887,6 @@ if(WIN32)
   list(APPEND _MYSTRAN_STATIC_NAMES libgcc.a)
 endif()
 
-option(MYSTRAN_ENABLE_LDLT "Build the optional symmetric LDLT solver" ON)
 set(MYSTRAN_LDLT_CBLAS "AUTO" CACHE STRING "LDLT CBLAS kernels: AUTO, ON or OFF")
 set_property(CACHE MYSTRAN_LDLT_CBLAS PROPERTY STRINGS AUTO ON OFF)
 if(NOT MYSTRAN_LDLT_CBLAS MATCHES "^(AUTO|ON|OFF)$")
@@ -901,6 +899,7 @@ set_target_properties(mystran_ldlt PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED 
 target_link_libraries(mystran mystran_ldlt)
 
 if(MYSTRAN_ENABLE_LDLT)
+  find_package(OpenMP REQUIRED COMPONENTS C)
   if(NOT EXISTS "${_LDLT_DIR}/include/ldlt/ldlt.h")
     message(FATAL_ERROR "The in-tree LDLT solver sources are missing.")
   endif()
@@ -908,7 +907,8 @@ if(MYSTRAN_ENABLE_LDLT)
     target_sources(mystran_ldlt PRIVATE "${_LDLT_DIR}/src/${_file}")
   endforeach()
   target_include_directories(mystran_ldlt PRIVATE "${_LDLT_DIR}/include" "${_LDLT_DIR}/src")
-  target_compile_definitions(mystran_ldlt PRIVATE MYSTRAN_HAVE_LDLT)
+  target_compile_definitions(mystran_ldlt PRIVATE MYSTRAN_HAVE_LDLT LDLT_HAVE_OPENMP=1)
+  target_link_libraries(mystran_ldlt PRIVATE OpenMP::OpenMP_C)
   if(NOT WIN32)
     target_compile_definitions(mystran_ldlt PRIVATE LDLT_USE_POSIX_SIGNALS=1 _POSIX_C_SOURCE=200809L)
   endif()
@@ -993,7 +993,7 @@ set(_MYSTRAN_LICENSE_MAP
   "GOMP:dependencies_licenses/gpl-3.0-with-gcc-exception.txt:libgomp:GNU OpenMP runtime"
   "GFORTRAN:dependencies_licenses/gpl-3.0-with-gcc-exception.txt:libgfortran:GNU Fortran runtime"
   "GCC:dependencies_licenses/gpl-3.0-with-gcc-exception.txt:libgcc:GNU C runtime"
-  "WINPTHREAD:dependencies_licenses/libwinpthread.txt:libwinpthread:Windows POSIX threads, used by SuperLU_MT"
+  "WINPTHREAD:dependencies_licenses/libwinpthread.txt:libwinpthread:Windows POSIX threads"
   "PTHREAD:dependencies_licenses/lgpl-2.1.txt:libpthread:POSIX threads, used by SuperLU_MT"
   "REGEX:dependencies_licenses/lgpl-2.1.txt:libregex:POSIX regexes, used by GKlib"
 )

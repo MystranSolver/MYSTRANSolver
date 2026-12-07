@@ -156,7 +156,8 @@ The default solver is symmetric LDLT, which is built by default
 (`MYSTRAN_ENABLE_LDLT=ON`). Its MIT-licensed sources, license, and MYSTRAN's C
 adapter are in [`Source/Modules/LDLT/`](Source/Modules/LDLT/). The Fortran
 dispatcher lives in `Source/UTIL/`. The in-tree sources retain MYSTRAN's
-BLAS-threading correction.
+BLAS-threading correction. An OpenMP-capable C compiler and runtime are required
+when LDLT is enabled.
 
 For performance measurements, use a Release build with system OpenBLAS:
 
@@ -188,8 +189,10 @@ The `smp=N` command-line option sets the solver thread count for LDLT and
 SuperLU_MT; omitted or zero selects the physical core count. The former
 `PARAM,LDLT_NT` and `PARAM,SLU_NTHR` are no longer recognized. Small LDLT
 factorizations remain single-threaded, and the previous OpenBLAS setting is
-restored afterward. Reference BLAS kernels are serial; other CBLAS providers
-use their own thread controls. No LDLT-specific environment variables are needed.
+restored afterward. LDLT's independent subtrees can run in parallel even with
+serial reference BLAS kernels. Only OpenBLAS is controlled by LDLT for its
+top fronts; other CBLAS providers use their own thread controls. No
+LDLT-specific environment variables are needed.
 
 LDLT requires a symmetric matrix in full sparse storage. It checks held
 and zero pivots, finite factors, `MAXRATIO` (including 2-by-2 blocks), and
