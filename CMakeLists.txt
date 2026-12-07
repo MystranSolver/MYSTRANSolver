@@ -895,17 +895,15 @@ if(NOT MYSTRAN_LDLT_CBLAS MATCHES "^(AUTO|ON|OFF)$")
   message(FATAL_ERROR "MYSTRAN_LDLT_CBLAS must be AUTO, ON or OFF.")
 endif()
 
-add_library(mystran_ldlt STATIC "${CMAKE_SOURCE_DIR}/UTIL/ldlt_bridge.c")
+set(_LDLT_DIR "${CMAKE_SOURCE_DIR}/Modules/LDLT")
+add_library(mystran_ldlt STATIC "${_LDLT_DIR}/ldlt_bridge.c")
 set_target_properties(mystran_ldlt PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(mystran mystran_ldlt)
 
 if(MYSTRAN_ENABLE_LDLT)
-  set(_LDLT_DIR "${SUBMODULES_DIR}/vibestran/src/solver/ldlt")
   if(NOT EXISTS "${_LDLT_DIR}/include/ldlt/ldlt.h")
-    message(FATAL_ERROR "The vibestran submodule was not downloaded.")
+    message(FATAL_ERROR "The in-tree LDLT solver sources are missing.")
   endif()
-  file(COPY "${SUBMODULES_DIR}/vibestran_patches/src/solver/ldlt/src/factor.c"
-    DESTINATION "${_LDLT_DIR}/src")
   foreach(_file util.c perm.c etree.c symbolic.c ordering.c factor.c factor_kernels.c factor_pivot.c solve.c io_mm.c)
     target_sources(mystran_ldlt PRIVATE "${_LDLT_DIR}/src/${_file}")
   endforeach()
@@ -988,7 +986,7 @@ list(APPEND _MYSTRAN_STATIC_DEFS _STATIC_ARPACK)
 set(_MYSTRAN_LICENSE_MAP
   "SUPERLU:submodules/superlu/License.txt:SuperLU:sparse solver"
   "SUPERLU_MT:submodules/superlu_mt/License.txt:SuperLU_MT:multi-threaded sparse solver"
-  "LDLT:submodules/vibestran/src/solver/ldlt/LICENSE:LDLT:symmetric sparse solver"
+  "LDLT:Source/Modules/LDLT/LICENSE:LDLT:symmetric sparse solver"
   "METIS:submodules/metis/LICENSE:METIS:graph partitioner for SuperLU"
   "GKLIB:submodules/GKlib/LICENSE.txt:GKlib:utility library for METIS"
   "ARPACK:dependencies_licenses/arpack.txt:ARPACK:Lanczos eigensolver"

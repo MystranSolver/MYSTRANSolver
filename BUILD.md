@@ -153,11 +153,10 @@ Avoid adding competing `-march`/`-mtune` flags through `CMAKE_*_FLAGS`.
 ### Optional LDLT solver
 
 The default solver is symmetric LDLT, which is built by default
-(`MYSTRAN_ENABLE_LDLT=ON`). It uses only the
-MIT-licensed `src/solver/ldlt/` directory of the pinned
-[Vibestran submodule](submodules/vibestran). MYSTRAN's Fortran dispatcher and
-C adapter live in `Source/UTIL/`; the BLAS-threading correction is maintained
-in `submodules/vibestran_patches/`. No other Vibestran solver code is built.
+(`MYSTRAN_ENABLE_LDLT=ON`). Its MIT-licensed sources, license, and MYSTRAN's C
+adapter are in [`Source/Modules/LDLT/`](Source/Modules/LDLT/). The Fortran
+dispatcher lives in `Source/UTIL/`. The in-tree sources retain MYSTRAN's
+BLAS-threading correction.
 
 For performance measurements, use a Release build with system OpenBLAS:
 
@@ -322,8 +321,8 @@ git submodule update --init --recursive
 cmake -G Ninja . -DGIT_SUBMODULE=OFF
 ```
 
-This includes `vibestran` when LDLT is enabled. The configure step applies
-the repository's submodule overlays locally.
+The configure step applies the remaining submodule overlays locally. LDLT
+is included in the MYSTRAN source tree and does not require a submodule.
 
 ---
 
