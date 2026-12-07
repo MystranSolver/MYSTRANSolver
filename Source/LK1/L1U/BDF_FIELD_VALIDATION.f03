@@ -96,6 +96,7 @@
       INTEGER(LONG)                   :: I                 ! DO loop index
       INTEGER(LONG)                   :: INTEGER_LEN       ! Length in digits of the integer in JCARDI
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error value from READ
+      INTEGER(LONG)                   :: ICH, IFAST1, IFAST2, ISGN, IVAL, NDIGIT   ! For the fast integer conversion
 
 ! **********************************************************************************************************************************
       I4INP = 0
@@ -133,7 +134,48 @@
 
 ! Read integer data in JCARDI
 
-      READ(JCARDI,'(I8)',IOSTAT=IOCHK) I4INP
+! Fast path: a plain integer (optional leading blanks, optional sign, digits, trailing blanks) in the 8 cols that the I8 edit
+! descriptor reads is converted directly. Anything else (blank field, embedded blanks, letters, etc) goes through READ as before.
+
+      IOCHK  = -1
+      IFAST1 = 0
+      DO I=1,8
+         IF (JCARDI(I:I) /= ' ') THEN
+            IFAST1 = I
+            EXIT
+         ENDIF
+      ENDDO
+      IF (IFAST1 > 0) THEN
+         ISGN = 1
+         IF      (JCARDI(IFAST1:IFAST1) == '-') THEN
+            ISGN   = -1
+            IFAST1 = IFAST1 + 1
+         ELSE IF (JCARDI(IFAST1:IFAST1) == '+') THEN
+            IFAST1 = IFAST1 + 1
+         ENDIF
+         IVAL   = 0
+         NDIGIT = 0
+         IFAST2 = IFAST1
+         DO I=IFAST1,8
+            ICH = IACHAR(JCARDI(I:I)) - 48
+            IF ((ICH < 0) .OR. (ICH > 9)) EXIT
+            IVAL   = 10*IVAL + ICH
+            NDIGIT = NDIGIT + 1
+            IFAST2 = I + 1
+         ENDDO
+         IF (NDIGIT > 0) THEN
+            IF (IFAST2 > 8) THEN
+               IOCHK = 0
+            ELSE IF (JCARDI(IFAST2:8) == ' ') THEN
+               IOCHK = 0
+            ENDIF
+            IF (IOCHK == 0) I4INP = ISGN*IVAL
+         ENDIF
+      ENDIF
+
+      IF (IOCHK /= 0) THEN
+         READ(JCARDI,'(I8)',IOSTAT=IOCHK) I4INP
+      ENDIF
 
       IF (IOCHK /= 0) THEN
          IERRFL(IFLD) = 'Y'

@@ -108,6 +108,11 @@ straightforward.
   out-of-the-box though).
   1. The executable will reside at **`Binaries/mystran`**.
 
+For single-configuration generators such as Ninja, the default build type is
+`RelWithDebInfo` (optimized with debugging information). Select another type,
+for example `-DCMAKE_BUILD_TYPE=Release` or `-DCMAKE_BUILD_TYPE=Debug`, when
+configuring. An existing build directory retains its configured build type.
+
 ---
 
 ### CPU architecture and tuning
@@ -142,6 +147,64 @@ flag and use the compiler/toolchain default. On non-x86 targets or
 toolchains without these flags, select appropriate supported values or
 disable both with `-DMYSTRAN_MARCH= -DMYSTRAN_MTUNE=`.
 Avoid adding competing `-march`/`-mtune` flags through `CMAKE_*_FLAGS`.
+
+---
+
+### Optional LDLT solver
+
+The default solver is symmetric LDLT, which is built by default
+(`MYSTRAN_ENABLE_LDLT=ON`). Its MIT-licensed sources, license, and MYSTRAN's C
+adapter are in [`Source/Modules/LDLT/`](Source/Modules/LDLT/). The Fortran
+dispatcher lives in `Source/UTIL/`. The in-tree sources retain MYSTRAN's
+BLAS-threading correction. An OpenMP-capable C compiler and runtime are required
+when LDLT is enabled.
+
+For performance measurements, use a Release build with system OpenBLAS:
+
+```sh
+cmake -G Ninja . -DCMAKE_BUILD_TYPE=Release -DMYSTRAN_BLAS_LAPACK=SYSTEM
+cmake --build . -j8
+```
+
+`MYSTRAN_LDLT_CBLAS` selects the LDLT numerical kernels:
+
+- `AUTO` (default): use CBLAS when system OpenBLAS and its headers are
+  available; otherwise use the library's reference kernels.
+- `ON`: require CBLAS headers and symbols from the selected system BLAS.
+- `OFF`: use reference kernels, independently of MYSTRAN's BLAS provider.
+
+Set `MYSTRAN_ENABLE_LDLT=OFF` to omit the library. An LDLT solve attempt
+then receives a warning and uses SuperLU.
+
+Select the backend in Bulk Data:
+
+```text
+PARAM,SOLLIB,SPARSE
+```
+
+`SOLLIB=SPARSE` selects SuperLU; `SOLLIB=LDLT` (the default) tries pivoted LDLT.
+The former `PARAM,SOLVER` is no longer recognized.
+Restart runs that refactorize prompt for `SOLLIB`; enter `LDLT` to select it.
+The `smp=N` command-line option sets the solver thread count for LDLT and
+SuperLU_MT; omitted or zero selects the physical core count. The former
+`PARAM,LDLT_NT` and `PARAM,SLU_NTHR` are no longer recognized. Small LDLT
+factorizations remain single-threaded, and the previous OpenBLAS setting is
+restored afterward. LDLT's independent subtrees can run in parallel even with
+serial reference BLAS kernels. Only OpenBLAS is controlled by LDLT for its
+top fronts; other CBLAS providers use their own thread controls. No
+LDLT-specific environment variables are needed.
+
+LDLT requires a symmetric matrix in full sparse storage. It checks held
+and zero pivots, finite factors, `MAXRATIO` (including 2-by-2 blocks), and
+solve residuals. Negative pivots alone are allowed. Rejected factorizations
+or solves issue diagnostics and retry with SuperLU, retaining the original
+matrix and right-hand side. SuperLU's existing `BAILOUT` policy still
+applies to that retry. These checks do not guarantee small forward error
+for an ill-conditioned model.
+
+Use identical build settings and fixed BLAS thread counts when comparing
+backends. Results can differ at floating-point roundoff and at the last
+printed digit.
 
 ---
 
@@ -213,16 +276,20 @@ option:
   - **`SYSTEM`**: require system BLAS and LAPACK; configuration
     fails with a clear error if either cannot be found.
   - **`EMBEDDED`**: ignore the system entirely and always build the
-    bundled Reference-LAPACK submodule (`Source/lapack/`), which
+    bundled Reference-LAPACK submodule (`submodules/lapack/`), which
     provides both BLAS and LAPACK.
 
-If the auto-detection picks up libraries that do not ship a static
-`.a` archive (a common Windows situation), re-run CMake with
-`-DMYSTRAN_BLAS_LAPACK=EMBEDDED` to force the bundled fallback.
-
-On Windows we ship fully static binaries, so when requesting
-`SYSTEM` mode you must have a static OpenBLAS available
-(MSYS2 / MinGW64: `pacman -S mingw-w64-x86_64-openblas`).
+Windows builds require static BLAS/LAPACK archives. The MSYS2 MinGW64
+OpenBLAS package can be installed with
+`pacman -S mingw-w64-x86_64-openblas`. CMake checks for import archives
+as well as static linkability: a `.a` extension alone does not guarantee
+that a library is static. If no usable static libraries are found, `AUTO`
+warns and uses the embedded fallback; `SYSTEM` fails instead. When supplying
+`TPL_BLAS_LIBRARIES` manually on Windows, use absolute archive paths and
+include any additional libraries required for static linking. The OpenMP
+runtime needed by the MSYS2 OpenBLAS archive is linked statically. Use a
+package matching the toolchain environment; do not mix MinGW64 and UCRT64
+libraries.
 
 The legacy `-Denable_internal_blaslib=YES` and `-DMYSTRAN_BLAS=...`
 flags still work; they are mapped to `MYSTRAN_BLAS_LAPACK` with a
@@ -235,12 +302,30 @@ mathematically-deviated routines (kept in
 `Source/Modules/MYSTRAN_LAPACK_EXT/`) is always compiled into
 MYSTRAN regardless of which provider is selected.
 
+For `gfortran`, MYSTRAN uses `-finline-matmul-limit=16` and selects
+`-fno-external-blas` for known reference BLAS, or `-fexternal-blas
+-fblas-matmul-limit=16` for optimized and unidentified providers. An
+unidentified provider produces a warning because its license cannot be
+identified automatically. Provider identification uses library names and
+resolved symlinks, so an unidentified reference library is also treated as
+fast. These flags affect eligible `MATMUL` operations, not explicit BLAS
+calls. The compiler's inlining depends on optimization, and for rectangular
+matrices it compares the geometric mean of dimensions. MYSTRAN requires
+32-bit BLAS/LAPACK integer interfaces.
+
 ---
 
 ### "I want to build offline, but the CMake script attempts to download stuff!"
 
-Download the `superlu` submodule and `libf2c.zip` beforehand, and you should be
-fine.
+Initialize the submodules before going offline:
+
+```sh
+git submodule update --init --recursive
+cmake -G Ninja . -DGIT_SUBMODULE=OFF
+```
+
+The configure step applies the remaining submodule overlays locally. LDLT
+is included in the MYSTRAN source tree and does not require a submodule.
 
 ---
 

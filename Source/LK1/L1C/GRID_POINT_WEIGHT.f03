@@ -208,7 +208,7 @@ elgp_do:          DO J=1,ELGP
                      BASIC_OFF(3) = ZERO
                      IF (CAN_ELEM_TYPE_OFFSET == 'Y') THEN
                         IF (OFFSET(J) == 'Y') THEN               ! Calc (or set to 0) elem offset in basic (BASIC_OFF) at this grid
-                           IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+                           IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
                                                                  ! Plate offsets are in local elem coords (see subr ELMOFF)
                               LOCAL_OFF(1) = OFFDIS(J,1)
                               LOCAL_OFF(2) = OFFDIS(J,2)

@@ -35,8 +35,8 @@
       IMPLICIT NONE
 
       INTEGER(LONG), PRIVATE          :: I                      ! Only use is in implied DO loop to initialize DEBUG
-      INTEGER(LONG), PARAMETER        :: NDEBUG        =  250   ! Size of DEBUG array
-      INTEGER(LONG)                   :: DEBUG(NDEBUG) = (/(0, I=1,NDEBUG)/)
+      INTEGER(LONG), PARAMETER        :: NUMDEBUG      =  250   ! Size of DEBUG array
+      INTEGER(LONG)                   :: DEBUG(NUMDEBUG) = (/(0, I=1,NUMDEBUG)/)
 
       SAVE
 

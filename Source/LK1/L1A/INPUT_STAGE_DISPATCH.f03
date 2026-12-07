@@ -203,7 +203,7 @@ jdo:  DO J=1,NFIELD                                        ! Load element data i
                                          NMPCADD, NPCOMP, NRBAR, NRBE1, NRBE2, NRFORCE, NRSPLINE, NSLOAD, NSPOINT, NSPC, NSPC1,    &
                                          NSPCADD, NPBAR, NPBARL, NPLOAD, NSUB, NUM_MPCSIDS, NUM_PARTVEC_RECORDS, PROG_NAME,        &
                                          SOL_NAME, NCBAR, NCBEAM, NCBUSH, NCHEXA20, NCHEXA8, NCPENTA15, NCPENTA6, NCQUAD4,         &
-                                         NCQUAD4K, NCQUAD8, NCROD, NCSHEAR, NCTETRA10, NCTETRA4, NCTRIA3, NCTRIA3K, WARN_ERR
+                                         NCQUAD4K, NCQUAD8, NCROD, NCSHEAR, NCTETRA10, NCTETRA4, NCTRIA3, NCTRIA3K, NCTRIA6, WARN_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
       USE PARAMS, ONLY                :  GRIDSEQ, IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T, QUADAXIS, SUPINFO, SUPWARN
@@ -221,7 +221,7 @@ jdo:  DO J=1,NFIELD                                        ! Load element data i
       USE SPRING_BUSH_MASS, ONLY      :  BD_CELAS1, BD_CELAS2, BD_CELAS3, BD_CELAS4, BD_PELAS, BD_CBUSH, BD_PBUSH, BD_CMASS1, BD_CMASS2, BD_CMASS3, BD_CMASS4, BD_PMASS, BD_CONM2
       USE SOLID_CARDS, ONLY           :  BD_CHEXA, BD_CPENTA, BD_CTETRA, BD_PSOLID
       USE GRID_COORDINATES, ONLY      :  BD_CORD, BD_GRID, BD_GRDSET, BD_SEQGP, BD_SPOINT, BD_SNORM
-      USE SHELL_COMPOSITE_CARDS, ONLY :  BD_CQUAD, BD_CQUAD8, BD_CTRIA, BD_CSHEAR, BD_PSHEAR, BD_PSHEL, BD_PCOMP, BD_PCOMP1
+      USE SHELL_COMPOSITE_CARDS, ONLY :  BD_CQUAD, BD_CQUAD8, BD_CTRIA, BD_CTRIA6, BD_CSHEAR, BD_PSHEAR, BD_PSHEL, BD_PCOMP, BD_PCOMP1
       USE USER_ELEMENTS, ONLY         :  BD_CUSER1, BD_CUSERIN, BD_PUSER1, BD_PUSERIN
       USE DEBUG_CARDS, ONLY           :  BD_DEBUG
       USE EIGEN_NONLINEAR_CARDS, ONLY :  BD_EIGR, BD_EIGRL, BD_NLPARM
@@ -360,7 +360,7 @@ bdf:  DO
 
          ! Write out BULK DATA card.
          IF (ECHO(1:4) /= 'NONE') THEN
-            WRITE(F06,101) CARD1
+            WRITE(F06,101) TRIM(CARD1)
          ENDIF
 
          ! Determine if the card is large or small format
@@ -545,6 +545,16 @@ bdf:  DO
             ELEM_NUM_DOFS = 6*ELEM_NUM_GRDS
             IF (MELGP < ELEM_NUM_GRDS) THEN
                MELGP = ELEM_NUM_GRDS
+            ENDIF
+            IF (MELDOF < ELEM_NUM_DOFS) THEN
+               MELDOF = ELEM_NUM_DOFS
+            ENDIF
+
+         ELSE IF (CARD(1:6) == 'CTRIA6'  ) THEN
+            CALL BD_CTRIA6   ( CARD, LARGE_FLD_INP, ELEM_NUM_GRDS )
+            ELEM_NUM_DOFS = 6*ELEM_NUM_GRDS
+            IF (MELGP < ELEM_NUM_GRDS) THEN
+               MELGP   = ELEM_NUM_GRDS
             ENDIF
             IF (MELDOF < ELEM_NUM_DOFS) THEN
                MELDOF = ELEM_NUM_DOFS
@@ -895,6 +905,7 @@ bdf:  DO
       IF ((NCBAR   > 0) .OR. (NCBEAM  > 0) .OR. (NCBUSH   > 0) .OR. (NCROD    > 0)) MOFFSET = 2
       IF ((NCTRIA3 > 0) .OR. (NCTRIA3K > 0)) MOFFSET = 3
       IF ((NCQUAD4 > 0) .OR. (NCQUAD4K > 0)) MOFFSET = 4
+      IF  (NCTRIA6 > 0) MOFFSET = MAX(MOFFSET, 6)
       IF  (NCQUAD8 > 0) MOFFSET = 8
 
       ! Determine max num of indep grids on MPC's and rigid elems
@@ -1310,7 +1321,6 @@ j_do2:            DO J=2,LMPCADDC
       IMPLICIT NONE
 
       CHARACTER(256), INTENT (INOUT)  :: LINE
-      CHARACTER(256)                  :: TRIM_LINE
       INTEGER, INTENT (IN)            :: IN1
       INTEGER, INTENT (INOUT)         :: IOCHK
       INTEGER                         :: I, FATAL_ERR
@@ -1326,26 +1336,22 @@ j_do2:            DO J=2,LMPCADDC
 
       READ(IN1,101,IOSTAT=IOCHK) LINE
 
-      TRIM_LINE = TRIM(LINE)
-      DO WHILE(TRIM_LINE(1:1) == '$')
+      DO WHILE(LINE(1:1) == '$')
          IF (IOCHK /= 0) THEN
            REC_NO = -99
            CALL READERR (IOCHK, INFILE, MESSAG, REC_NO, OUNT )
            FATAL_ERR = FATAL_ERR + 1
          ENDIF
          READ(IN1,101,IOSTAT=IOCHK) LINE
-         TRIM_LINE = TRIM(LINE)
       ENDDO
 
-      DO I = 1,256
-          ! remove $
-          IF (LINE(I:I) == '$') THEN
-              LINE(I:) = ' '
-              EXIT
-          ENDIF
-      ENDDO
+      ! remove $ comment at the end of the line
+      I = INDEX(LINE,'$')
+      IF (I > 0) LINE(I:) = ' '
 
-      LINE = TO_UPPER(LINE)
+      ! upper case (only the non-blank part of the line needs it)
+      I = LEN_TRIM(LINE)
+      IF (I > 0) LINE(1:I) = TO_UPPER(LINE(1:I))
 
 
   101 FORMAT(A)
@@ -1365,7 +1371,7 @@ j_do2:            DO J=2,LMPCADDC
                                          LRIGEL, LSEQ, LSLOAD, LSNORM, LSPC, LSPC1, LSPCADDC, LSPCADDR, LSUB, LSUSERIN, LTDAT,     &
                                          MEDAT_CBAR, MEDAT_CBEAM, MEDAT_CBUSH,                                                     &
                                          MEDAT_CELAS1, MEDAT_CELAS2, MEDAT_CELAS3, MEDAT_CELAS4,                                   &
-                                         MEDAT_CQUAD, MEDAT_CQUAD8, MEDAT_CROD, MEDAT_CSHEAR, MEDAT_CTRIA, MEDAT_CUSER1,           &
+                                         MEDAT_CQUAD, MEDAT_CQUAD8, MEDAT_CROD, MEDAT_CSHEAR, MEDAT_CTRIA, MEDAT_CTRIA6, MEDAT_CUSER1,           &
                                          MEDAT0_CUSERIN, MMPC,                                                                     &
                                          MPDAT_PLOAD2, MPDAT_PLOAD4, MEDAT_PLOTEL, MRBE3, MRSPLINE, MTDAT_TEMPRB, MTDAT_TEMPP1,    &
                                          NPBARL, NSPOINT, PROG_NAME
@@ -1379,7 +1385,7 @@ j_do2:            DO J=2,LMPCADDC
       USE ROD_BAR_BEAM_CARDS, ONLY    :  BD_BAROR0, BD_BEAMOR0, BD_CBAR0
       USE SPRING_BUSH_MASS, ONLY      :  BD_CBUSH0
       USE SOLID_CARDS, ONLY           :  BD_CHEXA0, BD_CPENTA0, BD_CTETRA0
-      USE SHELL_COMPOSITE_CARDS, ONLY :  BD_CQUAD0, BD_CQUAD80, BD_CTRIA0, BD_PCOMP0, BD_PCOMP10
+      USE SHELL_COMPOSITE_CARDS, ONLY :  BD_CQUAD0, BD_CQUAD80, BD_CTRIA0, BD_CTRIA60, BD_PCOMP0, BD_PCOMP10
       USE USER_ELEMENTS, ONLY         :  BD_CUSERIN0
       USE DEBUG_CARDS, ONLY           :  BD_DEBUG0
       USE GRID_COORDINATES, ONLY      :  BD_GRDSET0, BD_SPOINT0
@@ -1653,6 +1659,11 @@ j_do2:            DO J=2,LMPCADDC
             CALL BD_CTETRA0 ( CARD, LARGE_FLD_INP, DELTA_LEDAT )
             LEDAT = LEDAT + DELTA_LEDAT
 
+         ELSE IF (CARD(1:6) == 'CTRIA6'  ) THEN
+            LELE  = LELE + 1
+            LEDAT = LEDAT + MEDAT_CTRIA6
+            CALL BD_CTRIA60 ( CARD, LARGE_FLD_INP )
+
          ELSE IF (CARD(1:6) == 'CTRIA3'  ) THEN
             LELE  = LELE + 1
             LEDAT = LEDAT + MEDAT_CTRIA
@@ -1889,7 +1900,7 @@ j_do2:            DO J=2,LMPCADDC
 
       IMPLICIT NONE
 
-      INTEGER(LONG), PARAMETER        :: NUM_PARMS = 25      ! Number of PARAM entries allowed in RESTART
+      INTEGER(LONG), PARAMETER        :: NUM_PARMS = 26      ! Number of PARAM entries allowed in RESTART
       INTEGER(LONG), PARAMETER        :: NUM_DEB   = 28      ! Number of DEBUG entries allowed in RESTART
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME   = 'LOADB_RESTART'
@@ -1946,6 +1957,7 @@ j_do2:            DO J=2,LMPCADDC
       PARM_NAME(23) = 'RELINK3 '
       PARM_NAME(24) = 'SORT_MAX'
       PARM_NAME(25) = 'TINY    '
+      PARM_NAME(26) = 'SOLLIB  '
 
       DEB_NUM( 1) =   1
       DEB_NUM( 2) =   2
@@ -3169,8 +3181,7 @@ inner:         DO
       ! LOADE0 does a preliminary read of the EXEC CONTROL DECK to find
       ! if there is a RESTART entry
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  ERR, F06, FILE_NAM_MAXLEN, IN0, IN1, INC, LEN_INPUT_FNAME, INFILE,           &
-                                         LEN_RESTART_FNAME, LNUM_IN4_FILES, RESTART_FILNAM, SCR
+      USE IOUNT1, ONLY                :  ERR, F06, IN1, LNUM_IN4_FILES
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, EC_ENTRY_LEN, FATAL_ERR, RESTART
       USE TIMDAT, ONLY                :  TSEC
 
@@ -3185,12 +3196,7 @@ inner:         DO
       CHARACTER(LEN=EC_ENTRY_LEN)     :: CARD1             ! CARD shifted to begin in col 1
       CHARACTER(12*BYTE)              :: DECK_NAME   = 'EXEC CONTROL'
       CHARACTER( 4*BYTE), PARAMETER   :: END_CARD  = 'CEND'
-      CHARACTER(LEN(INFILE))          :: FILNAM
-
       INTEGER(LONG)                   :: CHAR_COL          ! Column number on CARD where character CHAR is found
-      INTEGER(LONG)                   :: I                 ! DO loop index
-      INTEGER(LONG)                   :: IBEG              ! Col where FILNAM begins after leading blanks
-      INTEGER(LONG)                   :: IEND              ! Col where FILNAM ends after trailing blanks
       INTEGER(LONG)                   :: IERR      = 0     ! Error indicator.
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when reading a Case Control card from unit IN1
 
@@ -3227,35 +3233,6 @@ main: DO
 
          IF (CARD1(1:7) == 'RESTART'   ) THEN              ! No errors, so look for RESTART
             RESTART = 'Y'
-            FILNAM(1:) = CARD1(8:)
-
-            IBEG = 1
-i_do2:      DO I=1,FILE_NAM_MAXLEN
-               IF (FILNAM(I:I) == ' ') THEN
-                  CYCLE
-               ELSE
-                  IBEG = I
-                  EXIT i_do2
-               ENDIF
-            ENDDO i_do2
-
-            IEND = 1
-i_do3:      DO I=FILE_NAM_MAXLEN,1,-1
-               IF (FILNAM(I:I) == ' ') THEN
-                  CYCLE
-               ELSE
-                  IEND = I
-                  EXIT i_do3
-               ENDIF
-            ENDDO i_do3
-
-            IF (IEND == IBEG) THEN
-               LEN_RESTART_FNAME = LEN_INPUT_FNAME
-               RESTART_FILNAM = INFILE(1:LEN_INPUT_FNAME)
-            ELSE
-               LEN_RESTART_FNAME = IEND - IBEG + 2
-               RESTART_FILNAM(1:) = FILNAM(IBEG:IEND) // '.'
-            ENDIF
 
          ELSE IF (CARD1(1:3) == 'IN4') THEN
             LNUM_IN4_FILES = LNUM_IN4_FILES + 1

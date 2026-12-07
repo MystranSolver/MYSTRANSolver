@@ -139,7 +139,7 @@
                   ENDIF
 
                ELSE IF((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'SHEAR') .OR.             &
-                       (ETYPE(J)(1:6) == 'USERIN')) THEN
+                       (ETYPE(J)(1:6) == 'USERIN') .OR. (ETYPE(J)(1:5) == 'TRIA6') .OR. (ETYPE(J)(1:5) == 'QUAD8')) THEN
                   IF (ETYPE(J) == ELMTYP(I)) THEN
                      ELOUT_ELFE = IAND(ELOUT(J,1),IBIT(ELOUT_ELFE_BIT))
                      IF (ELOUT_ELFE > 0) THEN
@@ -312,6 +312,12 @@
                      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
                         NROWS_MAT = NROWS_MAT + 20
                         NROWS_TXT = NROWS_TXT + 20 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'TRIA6') THEN
+                        NROWS_MAT = NROWS_MAT + 80         ! 10 each for -Z1, Z1 mult by 4 (CENTER + 3 corner grids)
+                        NROWS_TXT = NROWS_TXT + 80 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'QUAD8') THEN
+                        NROWS_MAT = NROWS_MAT + 100        ! 10 each for -Z1, Z1 mult by 5 (CENTER + 4 corner grids)
+                        NROWS_TXT = NROWS_TXT + 100 + OTMSKIP
                      ELSE IF (TYPE == 'USERIN  ') THEN
                         NROWS_MAT = NROWS_MAT + 9
                         NROWS_TXT = NROWS_TXT + 9 + OTMSKIP
@@ -395,6 +401,12 @@
                      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
                         NROWS_MAT = NROWS_MAT + 20
                         NROWS_TXT = NROWS_TXT + 20 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'TRIA6') THEN
+                        NROWS_MAT = NROWS_MAT + 80         ! 10 each for -Z1, Z1 mult by 4 (CENTER + 3 corner grids)
+                        NROWS_TXT = NROWS_TXT + 80 + OTMSKIP
+                     ELSE IF (TYPE(1:5) == 'QUAD8') THEN
+                        NROWS_MAT = NROWS_MAT + 100        ! 10 each for -Z1, Z1 mult by 5 (CENTER + 4 corner grids)
+                        NROWS_TXT = NROWS_TXT + 100 + OTMSKIP
                      ELSE IF (TYPE == 'USERIN  ') THEN
                         NROWS_MAT = NROWS_MAT + 9
                         NROWS_TXT = NROWS_TXT + 9 + OTMSKIP

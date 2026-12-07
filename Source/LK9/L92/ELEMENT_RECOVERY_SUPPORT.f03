@@ -34,7 +34,7 @@
 
    CONTAINS
 
-      SUBROUTINE ELEM_STRE_STRN_ARRAYS ( STR_PT_NUM, ELEM_AXES )
+      SUBROUTINE ELEM_STRE_STRN_ARRAYS ( STR_PT_NUM, ELEM_AXES, TEMP_SHAPE, TEMP_Z, PLY_AVERAGE )
 
 ! Calculates element stress and strain arrays (arrays STRESS and STRAIN). Stresses are calculated for all engineering elements
 ! (1-D, 2-D, 3-D elements). Strains are calculated for the BUSH element, all 2-D and 3-D elements. The default method for
@@ -56,13 +56,13 @@
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, INT_SC_NUM, JTSUB
       USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO, one
+      USE CONSTANTS_1, ONLY           :  ZERO, one, TWO, FOUR, NINE
       USE MODEL_STUF, ONLY            :  ALPVEC, BE1, BE2, BE3, DT, EM, EB, ES, ET, ELDOF, PEL, PHI_SQ, STRAIN, STRESS, SUBLOD,    &
                                          TREF, TYPE, UEL, UEB, SE1, SE2, SE3, STE1, STE2, STE3, ELGP, ISOLID,                      &
-                                         FCONV, PCOMP_PROPS, SHELL_B, SHELL_BALP, SHELL_MB_COUPLING
+                                         FCONV, PCOMP_PROPS, SHELL_B, SHELL_D, SHELL_BALP, SHELL_MB_COUPLING, TPLY, ZPLY
       USE DEBUG_PARAMETERS
       USE PARAMS, ONLY                :  STR_CID, QUAD4TYP, TRIA3TYP
-      USE MITC_STUF, ONLY             :  THERM_KAPPA, MSTRPT
+      USE MITC_STUF, ONLY             :  THERM_KAPPA, THERM_EPSM, THERM_GAM, THERM_EPSM_B, THERM_EPSM_4, THERM_KAPPA_4, MSTRPT
 
 
       USE FULL_MATRIX_ALGEBRA, ONLY   :  MATADD_FFF, MATMULT_FFF
@@ -75,6 +75,8 @@
 
       INTEGER(LONG), INTENT(IN)       :: STR_PT_NUM        ! Which point (3rd index in SEi matrices) this call is for
       CHARACTER(1*BYTE), INTENT(IN), OPTIONAL :: ELEM_AXES ! If 'Y', leave STRESS/STRAIN in local elem coords (ignore STR_CID)
+      REAL(DOUBLE), INTENT(IN), OPTIONAL :: TEMP_SHAPE(ELGP), TEMP_Z
+      LOGICAL, INTENT(IN), OPTIONAL   :: PLY_AVERAGE
       INTEGER(LONG)                   :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: K                 ! Counter
 
@@ -114,6 +116,7 @@
          STRAIN(I) = ZERO
          STRESS(I) = ZERO
       ENDDO
+      TBAR = ZERO
 
 ! **********************************************************************************************************************************
 ! Calc stresses for 1D elements
@@ -178,7 +181,7 @@
 ! Calc strains, then stresses for 2D elements
 
       ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR.                                 &
-               (TYPE(1:5) == 'SHEAR') .OR. (TYPE(1:5) == 'USER1')) THEN
+               (TYPE(1:5) == 'SHEAR') .OR. (TYPE(1:5) == 'USER1') .OR. (TYPE(1:5) == 'TRIA6')) THEN
 
          DO I=1,3
             STRAIN(I) = ZERO
@@ -195,6 +198,10 @@
                STRAIN(I+6) = STRAIN(I+6) + BE3(I,J,STR_PT_NUM)*UEL(J)
             ENDDO
          ENDDO
+
+         IF ((PCOMP_PROPS == 'Y') .AND. ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   '))) THEN
+            STRAIN(1:3) = STRAIN(1:3) + ZPLY*STRAIN(4:6)
+         ENDIF
 
                                                            ! Calc stresses from strains
 
@@ -222,6 +229,34 @@
              TBAR = TBAR + DT(J,JTSUB)
            ENDDO
            TBAR = TBAR / ELGP
+                                                           ! The CTRIA6 integrates its thermal load with the temperature
+                                                           ! interpolated from the grids (subr MITC6), so its free thermal
+                                                           ! strain is taken at the stress point itself: centroid (shape
+                                                           ! function values -1/9 at corners, 4/9 at mid-sides) or corner grid.
+           IF (TYPE(1:5) == 'TRIA6') THEN
+             IF (STR_PT_NUM == 1) THEN
+               TBAR = ( -(DT(1,JTSUB) + DT(2,JTSUB) + DT(3,JTSUB)) + FOUR*(DT(4,JTSUB) + DT(5,JTSUB) + DT(6,JTSUB)) )/NINE
+             ELSE IF ((STR_PT_NUM >= 2) .AND. (STR_PT_NUM <= 4)) THEN
+               TBAR = DT(STR_PT_NUM-1,JTSUB)
+             ENDIF
+           ENDIF
+                                                           ! Same for the CQUAD8 (serendipity values -1/4 at the corners, 1/2 at the
+                                                           ! mid-sides at the centroid).
+           IF (TYPE(1:5) == 'QUAD8') THEN
+             IF (STR_PT_NUM == 1) THEN
+               TBAR = ( -(DT(1,JTSUB) + DT(2,JTSUB) + DT(3,JTSUB) + DT(4,JTSUB))                                                     &
+                       + TWO*(DT(5,JTSUB) + DT(6,JTSUB) + DT(7,JTSUB) + DT(8,JTSUB)) )/FOUR
+             ELSE IF ((STR_PT_NUM >= 2) .AND. (STR_PT_NUM <= 5)) THEN
+               TBAR = DT(STR_PT_NUM-1,JTSUB)
+             ENDIF
+           ENDIF
+           IF (PRESENT(TEMP_SHAPE)) TBAR = DOT_PRODUCT(TEMP_SHAPE, DT(1:ELGP,JTSUB))
+           IF (PRESENT(TEMP_Z)) THEN
+             TBAR = TBAR + TEMP_Z*DT(ELGP+1,JTSUB)
+           ELSE IF ((PCOMP_PROPS == 'Y') .AND. ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ') .OR.                      &
+                    (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4'))) THEN
+             TBAR = TBAR + ZPLY*DT(ELGP+1,JTSUB)            ! Ply stresses: temperature at the ply mid-plane (TEMPP1 gradient)
+           ENDIF
            ALPTM(1) = ALPVEC(1  ,1)*(TBAR - TREF(1))
            ALPTM(2) = ALPVEC(2  ,1)*(TBAR - TREF(1))
            ALPTM(3) = ALPVEC(4  ,1)*(TBAR - TREF(1))
@@ -247,11 +282,27 @@
                                                            ! normal to it, so flat plates are unchanged.
                                                            ! The MITC3+ TRIA3 does the same (THERM_KAPPA(:,1) at its centroid).
            IF (((TYPE(1:5) == 'QUAD4') .AND. (QUAD4TYP == 'MITC4+')) .OR.                            &
-               ((TYPE == 'TRIA3   ') .AND. (TRIA3TYP == 'MITC3+'))) THEN
+               ((TYPE == 'TRIA3   ') .AND. (TRIA3TYP == 'MITC3+')) .OR. (TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
              IF ((STR_PT_NUM >= 1) .AND. (STR_PT_NUM <= MSTRPT)) THEN
                DO I=1,3
                  ALPTB(I) = ALPTB(I) + THERM_KAPPA(I,STR_PT_NUM)*(TBAR - TREF(1))
                ENDDO
+             ENDIF
+           ENDIF
+                                                           ! The CTRIA6 also has membrane and transverse shear free thermal strain
+                                                           ! terms from its assumed strain fields on a curved element (see subr
+                                                           ! MITC6_THERM_STRAIN). Both are zero for a flat element.
+           IF ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
+             IF ((STR_PT_NUM >= 1) .AND. (STR_PT_NUM <= MSTRPT)) THEN
+               DO I=1,3
+                 ALPTM(I) = ALPTM(I) + THERM_EPSM(I,STR_PT_NUM)*(TBAR - TREF(1))
+                 IF (PCOMP_PROPS == 'Y') THEN
+                   ALPTM(I) = ALPTM(I) + ZPLY*THERM_KAPPA(I,STR_PT_NUM)*(TBAR - TREF(1))
+                 ENDIF
+                 ALPTB(I) = ALPTB(I) + THERM_EPSM_B(I,STR_PT_NUM)*DT(ELGP+1,JTSUB)
+               ENDDO
+               ALPTT(1) = ALPTT(1) + THERM_GAM(1,STR_PT_NUM)*(TBAR - TREF(1))
+               ALPTT(2) = ALPTT(2) + THERM_GAM(2,STR_PT_NUM)*(TBAR - TREF(1))
              ENDIF
            ENDIF
          ELSE
@@ -295,6 +346,10 @@
             STRESS(I+6) = STRESS3(I)
          ENDDO
 
+                                                           ! (A TEMPP1 gradient on a PSHELL CTRIA6/CQUAD8 gives N = [B]{eps_4} g and
+                                                           ! M = [D]{eps_B} g only: no [D]{kappa} membrane term. With it, the clamped
+                                                           ! curved panels responded 1.5-2x MSC/Simcenter; without it they agree.)
+
 
 
 
@@ -322,6 +377,14 @@
             ENDDO
          ENDIF
 
+         IF (PRESENT(PLY_AVERAGE)) THEN
+            IF (PLY_AVERAGE .AND. (PCOMP_PROPS == 'Y') .AND. (SUBLOD(INT_SC_NUM,2) > 0) .AND.                        &
+                ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   '))) THEN
+! Curvature times a through-thickness temperature gradient is quadratic in z; its ply average differs from its mid-ply value.
+               STRESS(1:3) = STRESS(1:3) - MATMUL(EM, THERM_KAPPA(:,STR_PT_NUM))*(TPLY*TPLY/12.0D0)*DT(ELGP+1,JTSUB)
+            ENDIF
+         ENDIF
+
                                                            ! PSHELL with MID4: add the membrane-bending coupling to the force
                                                            ! resultants, N = [A]{e} + [B]{k} and M = [B]{e} + [D]{k}. STRESS(1:3)
                                                            ! and STRESS(4:6) are the resultants divided by FCONV(1) = TM and
@@ -337,6 +400,13 @@
                   DO I=1,3
                      DUM32(I) = DUM32(I) - SHELL_BALP(I)*(TBAR - TREF(1))
                   ENDDO
+                  IF ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
+                     DUM31 = DUM31 - MATMUL(SHELL_B, THERM_KAPPA_4(:,STR_PT_NUM))*(TBAR - TREF(1))                               &
+                                   - (SHELL_BALP + MATMUL(SHELL_B, THERM_EPSM_4(:,STR_PT_NUM)))*DT(ELGP+1,JTSUB)
+                     DUM32 = DUM32 - MATMUL(TRANSPOSE(SHELL_B), THERM_EPSM_4(:,STR_PT_NUM))*(TBAR - TREF(1))
+                  ELSE                                     ! CQUAD4/CTRIA3: less the membrane force [B]{alpha4} TPRIME of a
+                     DUM31 = DUM31 - SHELL_BALP*DT(ELGP+1,JTSUB)     ! through-thickness gradient (see MITC4/MITC3 UNIT_PTE_G)
+                  ENDIF
                ENDIF
                DO I=1,3
                   STRESS(I)   = STRESS(I)   + DUM31(I)/FCONV(1)
@@ -404,7 +474,7 @@
 ! L O C A L   E L E M E N T   C O O R D I N A T E   S Y S T E M even when it's transformed here.
 ! STR_CID == -2 says M A T E R I A L   C O O R D I N A T E   S Y S T E M for solids.
 
-         IF      ((TYPE (1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3')) THEN
+         IF      ((TYPE (1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'TRIA6')) THEN
 
             IF (STR_CID /= -2) THEN
 ! Shells don't work because STR_TENSOR_TRANSFORM should be between setting STR_TENSOR and setting stress
@@ -717,7 +787,7 @@
          DO J=1,NCOLS
             UEL_KE(J) = UEL(J)
          ENDDO
-         IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+         IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
             IF (CAN_ELEM_TYPE_OFFSET == 'Y') THEN          ! For offset plates, KE (and PTE) from EMG were already moved to the
                DO I=1,ELGP                                 ! grids by ELMOFF, but UEL is at the offset nodes (for stress
                   IF (OFFSET(I) == 'Y') THEN               ! recovery). Use the grid displacements here: u_grid = u_off - theta x d

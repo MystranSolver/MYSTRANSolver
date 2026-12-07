@@ -29,6 +29,6 @@
          USE PENTIUM_II_KIND, ONLY    : LONG, DBL_LONG
 
          INTEGER(LONG)                :: SLU_INFO
-         INTEGER(DBL_LONG)            :: SLU_FACTORS
+         INTEGER(DBL_LONG)            :: SLU_FACTORS = 0
 
       END MODULE SuperLU_STUF

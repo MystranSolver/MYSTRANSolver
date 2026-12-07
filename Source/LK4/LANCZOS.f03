@@ -58,7 +58,8 @@
       USE SPARSE_MATRICES, ONLY       :  I_KLL, J_KLL, KLL, I_KLLD, J_KLLD, KLLD, I_MLL, J_MLL, MLL, SYM_KLL, SYM_KLLD, SYM_MLL,   &
                                          I_KMSM, J_KMSM, KMSM, I_KMSMn, J_KMSMn, KMSMn, I_KMSMs, J_KMSMs, KMSMs
 
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
+      USE SPARSE_SOLVER_ADAPTERS, ONLY : FREE_SPARSE_FACTORS
 
       USE ARPACK_LANCZOS_EIG
       USE MYSTRAN_LAPACK_EXT
@@ -200,7 +201,7 @@
 
 ! EIG_LAP_MAT_TYPE was checked in BD_EIGRL for correctness, but make sure, here, that it is correct
 
-      IF(SOLLIB(1:6) == 'SPARSE') THEN
+      IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
          LDRFAC = 1 ! make it small because it's not used but parameter has to be allocated.
       ELSEIF      (EIG_LAP_MAT_TYPE(1:3) == 'DPB') THEN
          LDRFAC = KMSM_SDIA + 1
@@ -446,14 +447,9 @@
       NVEC       = IPARAM(5)                               ! With HOWMNY = 'A' we are calc'ing eigenvecs for all eigenvalues found
       NUM_EIGENS = IPARAM(5)
 
-      ! Free SuperLU factorization stored in SLU_FACTORS by SYM_MAT_DECOMP_SUPRLU inside DSBAND (SPARSE solver).
-      ! Required to avoid leaking the factor across multi-METHOD MODES iterations.
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
-         BLOCK
-            REAL(DOUBLE) :: DUM_COL(1)
-            DUM_COL(1) = ZERO
-            CALL C_FORTRAN_DGSSV ( 3, NDOFL, NTERM_KMSMn, 1, KMSMn, J_KMSMn, I_KMSMn, DUM_COL, NDOFL, SLU_FACTORS, SLU_INFO )
-         END BLOCK
+      ! Release the sparse factors between METHOD iterations.
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
+         CALL FREE_SPARSE_FACTORS
       ENDIF
 
 !xx   WRITE(SC1, * ) '     DEALLOCATE SOME ARRAYS'
@@ -719,7 +715,8 @@
       USE ARPACK_MATRICES_1, ONLY     :  IWORK, RESID, RFAC, SELECT, VBAS, WORKD, WORKL
       USE SPARSE_MATRICES, ONLY       :  I_KLL, J_KLL, KLL, I_MLL, J_MLL, MLL, SYM_KLL, SYM_MLL,                                   &
                                          I_KMSM, J_KMSM, KMSM, I_KMSMn, J_KMSMn, KMSMn
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
+      USE SPARSE_SOLVER_ADAPTERS, ONLY : FREE_SPARSE_FACTORS
 
       USE ARPACK_LANCZOS_EIG
 
@@ -735,7 +732,7 @@
       USE EIGEN_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_EIGEN1_MAT, DEALLOCATE_EIGEN1_MAT
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_GRID_AND_COMP, LINK_MESSAGE
       USE DSBAND_PREFAC_MOD, ONLY :  DSBAND_PREFAC
-      USE SUPERLU_ADAPTERS, ONLY      :  SYM_MAT_DECOMP_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  SYM_MAT_DECOMP_SPARSE
 
       IMPLICIT NONE
 
@@ -788,7 +785,6 @@
       REAL(DOUBLE)                    :: DELTA_SHIFT       ! Small shift for zero-lower-bound case
       INTEGER(LONG)                   :: NUM_DISCARDED     ! Number of eigenvalues discarded (outside range)
       INTEGER(LONG)                   :: IERR              ! Error return from LAPACK factorization
-      REAL(DOUBLE)                    :: DUM_COL(1)        ! Dummy column for SuperLU deallocation
       INTEGER(LONG)                   :: MIN_NCV, MAX_NCV
 
       ! Temporary arrays for filtering
@@ -897,7 +893,7 @@
       ENDIF
 
 ! Determine LDRFAC based on matrix type
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
          LDRFAC = 1
       ELSE IF (EIG_LAP_MAT_TYPE(1:3) == 'DPB') THEN
          LDRFAC = KMSM_SDIA + 1
@@ -941,7 +937,7 @@
 ! **********************************************************************************************************************************
 ! FACTORIZATION (done ONCE before the adaptive loop)
 ! For BANDED: allocate RFAC, copy banded matrix, factor with dgbtrf/dpbtrf
-! For SPARSE: call SYM_MAT_DECOMP_SUPRLU to factor using SuperLU
+! For SPARSE: call SYM_MAT_DECOMP_SPARSE to factor using SuperLU
 
       KL = KMSM_SDIA
       KU = KL
@@ -952,10 +948,10 @@
       CALL ALLOCATE_LAPACK_MAT ( 'RFAC', LDRFAC, NDOFL, SUBR_NAME )
       CALL ALLOCATE_LAPACK_MAT ( 'IWORK', NDOFL, 1, SUBR_NAME )
 
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
-         ! Factor using SuperLU - factorization stored in SLU_FACTORS
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
+         ! Factor the sparse matrix.
          SLU_INFO = 0
-         CALL SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME, 'KMSM', 'L ',                                                                     &
+         CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'KMSM', 'L ',                                                                     &
                                       NDOFL, NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn, SLU_INFO )
          IF (SLU_INFO /= 0) THEN
             WRITE(ERR,9903) SLU_INFO, SUBR_NAME
@@ -1354,10 +1350,9 @@
 ! **********************************************************************************************************************************
 ! Cleanup
 
-! Free SuperLU factorization (for SPARSE solver)
-      IF (SOLLIB(1:6) == 'SPARSE') THEN
-         DUM_COL(1) = ZERO
-         CALL C_FORTRAN_DGSSV ( 3, NDOFL, NTERM_KMSMn, 1, KMSMn, J_KMSMn, I_KMSMn, DUM_COL, NDOFL, SLU_FACTORS, SLU_INFO )
+! Free the sparse factors.
+      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
+         CALL FREE_SPARSE_FACTORS
       ENDIF
 
       WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KMSMn ', CR13

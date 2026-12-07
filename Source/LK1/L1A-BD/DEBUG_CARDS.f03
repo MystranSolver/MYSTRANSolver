@@ -43,7 +43,7 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, ECHO, IERRFL, JCARD_LEN, JF, WARN_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE PARAMS, ONLY                :  SUPWARN
-      USE DEBUG_PARAMETERS, ONLY      :  DEBUG, NDEBUG
+      USE DEBUG_PARAMETERS, ONLY      :  DEBUG, NUMDEBUG
 
       USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD
       USE BDF_FIELD_VALIDATION, ONLY  :  BD_IMBEDDED_BLANK, CRDERR, I4FLD
@@ -57,7 +57,7 @@
 
       INTEGER(LONG)                   :: INDEX             ! An index into array DEBUG read on B.D. DEBUG card
       INTEGER(LONG), PARAMETER        :: LOWER    = 1      ! Lower allowable value for an integer parameter
-      INTEGER(LONG)                   :: UPPER    = NDEBUG ! Upper allowable value for an integer parameter
+      INTEGER(LONG)                   :: UPPER    = NUMDEBUG ! Upper allowable value for an integer parameter
       INTEGER(LONG)                   :: VALUE             ! Value for DEBUG(INDEX) read on B.D. DEBUG card
 
 
@@ -120,7 +120,7 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, ECHO, IERRFL, JCARD_LEN, JF, WARN_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE PARAMS, ONLY                :  SUPWARN
-      USE DEBUG_PARAMETERS, ONLY      :  DEBUG, NDEBUG
+      USE DEBUG_PARAMETERS, ONLY      :  DEBUG, NUMDEBUG
 
       USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD
       USE BDF_FIELD_VALIDATION, ONLY  :  I4FLD
@@ -133,7 +133,7 @@
 
       INTEGER(LONG)                   :: INDEX             ! An index into array DEBUG read on B.D. DEBUG card
       INTEGER(LONG), PARAMETER        :: LOWER    = 1      ! Lower allowable value for an integer parameter
-      INTEGER(LONG)                   :: UPPER    = NDEBUG ! Upper allowable value for an integer parameter
+      INTEGER(LONG)                   :: UPPER    = NUMDEBUG ! Upper allowable value for an integer parameter
       INTEGER(LONG)                   :: VALUE             ! Value for DEBUG(INDEX) read on B.D. DEBUG card
 
 

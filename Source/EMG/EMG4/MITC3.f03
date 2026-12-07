@@ -291,7 +291,8 @@
 
             UNIT_PTE   = UNIT_PTE   + ( MATMUL( TRANSPOSE(BMI3), SHELL_AALP + MATMUL( SHELL_B, KAP_TH ) )                          &
                                       + MATMUL( TRANSPOSE(BBI3), SHELL_BALP + MATMUL( SHELL_D, KAP_TH ) ) ) * INTFAC
-            UNIT_PTE_G = UNIT_PTE_G +   MATMUL( TRANSPOSE(BBI3), SHELL_DALP ) * INTFAC
+            UNIT_PTE_G = UNIT_PTE_G + ( MATMUL( TRANSPOSE(BMI3), SHELL_BALP )                                                     &
+                                      + MATMUL( TRANSPOSE(BBI3), SHELL_DALP ) ) * INTFAC  ! Gradient: N = {B_alpha}g, M = {D_alpha}g
          ENDDO
 
          IF (CONDENSE) THEN

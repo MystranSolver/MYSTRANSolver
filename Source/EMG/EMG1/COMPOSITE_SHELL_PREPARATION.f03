@@ -33,6 +33,7 @@
    PRIVATE
 
    PUBLIC :: SHELL_ABD_MATRICES, IS_ELEM_PCOMP_PROPS, GET_PCOMP_SECT_PROPS, ROT_COMP_ELEM_AXES, GET_ELEM_NUM_PLIES
+   PUBLIC :: GET_SHELL_PLY_THERMAL_DATA
 
    CONTAINS
 
@@ -128,7 +129,8 @@
 
       TYPE  = ETYPE(INT_ELEM_ID)
 
-      IF ((TYPE(1:5) /= 'TRIA3') .AND. (TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'QUAD8') .AND. (TYPE(1:5) /= 'SHEAR')) THEN
+      IF ((TYPE(1:5) /= 'TRIA3') .AND. (TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'QUAD8') .AND. (TYPE(1:5) /= 'SHEAR') .AND.     &
+          (TYPE(1:5) /= 'TRIA6')) THEN
          NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
          FATAL_ERR = FATAL_ERR + 1
          WRITE(ERR,1946) TYPE, SUBR_NAME
@@ -165,7 +167,8 @@ pcom0:IF (PCOMP_PROPS == 'N') THEN                         ! Element is not a co
             FCONV(3)          =  TS
          ENDIF
 
-         IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE == 'SHEAR   ')) THEN
+         IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE == 'SHEAR   ') .OR. (TYPE == 'TRIA6   ') .OR.            &
+             (TYPE == 'QUAD8   ')) THEN
             MASS_PER_UNIT_AREA = (RHO(1)*TM + NSM)
          ENDIF
 
@@ -192,10 +195,11 @@ pcom0:IF (PCOMP_PROPS == 'N') THEN                         ! Element is not a co
          SHELL_MB_COUPLING = 'N'
          IF ((TYPE /= 'SHEAR   ') .AND. (INTL_MID(4) /= 0)) THEN
             SHELL_MB_COUPLING = 'Y'
-                                                           ! Only the MITC4/MITC4+ QUAD4 and the MITC3+ TRIA3 include the PSHELL
+                                                           ! The MITC4+ QUAD4, MITC3+ TRIA3, TRIA6 and QUAD8 include PSHELL
                                                            ! MID4 coupling (they build KE from SHELL_B whenever it is nonzero)
             IF (.NOT. (((TYPE == 'QUAD4   ') .AND. (QUAD4TYP == 'MITC4+')) .OR.                      &
-                       ((TYPE == 'TRIA3   ') .AND. (TRIA3TYP == 'MITC3+')))) THEN
+                       ((TYPE == 'TRIA3   ') .AND. (TRIA3TYP == 'MITC3+')) .OR. (TYPE == 'TRIA6   ') .OR.        &
+                       (TYPE == 'QUAD8   '))) THEN
                NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
                FATAL_ERR = FATAL_ERR + 1
                WRITE(ERR,1966) TYPE, EID
@@ -407,7 +411,8 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
             CALL MATERIAL_PROPS_2D ( WRITE_WARN )
                                                            ! Ply mass, after MATERIAL_PROPS_2D has set RHO(1) for this ply
             IF      ((TYPE == 'QDMEM   ') .OR. (TYPE == 'QUAD4K  ') .OR. (TYPE == 'QUAD4   ') .OR.                                 &
-                     (TYPE == 'TRMEM   ') .OR. (TYPE == 'TRIA3K  ') .OR. (TYPE == 'TRIA3   ')) THEN
+                     (TYPE == 'TRMEM   ') .OR. (TYPE == 'TRIA3K  ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'TRIA6   ') .OR.  &
+                     (TYPE == 'QUAD8   ')) THEN
                MASS_PER_UNIT_AREA = MASS_PER_UNIT_AREA + (RHO(1)*TPLY)
             ELSE IF ((TYPE == 'QDPLT1  ') .OR. (TYPE == 'QDPLT2  ') .OR.                                                           &
                      (TYPE == 'TRPLT1  ') .OR. (TYPE == 'TRPLT2  ')) THEN
@@ -548,7 +553,7 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 
 ! **********************************************************************************************************************************
  1966 FORMAT(' *ERROR  1966: PSHELL MID4 (MEMBRANE-BENDING COUPLING) IS ONLY SUPPORTED FOR CQUAD4 WITH PARAM QUAD4TYP MITC4+'   &
-                    ,/,14X,' AND FOR CTRIA3 WITH PARAM TRIA3TYP MITC3+. IT IS USED BY ',A,' ELEMENT ',I8)
+                    ,/,14X,' CTRIA3 WITH PARAM TRIA3TYP MITC3+, CTRIA6 AND CQUAD8. IT IS USED BY ',A,' ELEMENT ',I8)
 
  1946 FORMAT(' *ERROR  1946: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' ELEMENT TYPE ',A,' IS NOT ONE OF THE ELEMENT TYPES PROCESSED IN SUBR ',A)
@@ -924,7 +929,7 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 ! Given a shell (TRIA3 or QUAD4) element's internal ID, determine if its properties are defined on a Bulk Data PCOMP entry
 
       USE PENTIUM_II_KIND, ONLY       :  LONG
-      USE SCONTR, ONLY                :  DEDAT_T3_SHELL_KEY, DEDAT_Q4_SHELL_KEY, DEDAT_Q8_SHELL_KEY
+      USE SCONTR, ONLY                :  DEDAT_T3_SHELL_KEY, DEDAT_Q4_SHELL_KEY, DEDAT_Q8_SHELL_KEY, DEDAT_T6_SHELL_KEY
       USE MODEL_STUF, ONLY            :  EDAT, EPNT, ETYPE, PCOMP_PROPS, TYPE
 
       IMPLICIT NONE
@@ -947,6 +952,10 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
          ENDIF
       ELSE IF (TYPE(1:5) == 'QUAD8') THEN
          IF (EDAT(EPNTK+DEDAT_Q8_SHELL_KEY) == 2) THEN
+            PCOMP_PROPS = 'Y'
+         ENDIF
+      ELSE IF (TYPE(1:5) == 'TRIA6') THEN
+         IF (EDAT(EPNTK+DEDAT_T6_SHELL_KEY) == 2) THEN
             PCOMP_PROPS = 'Y'
          ENDIF
       ENDIF
@@ -1050,7 +1059,8 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, MEMATC, DEDAT_Q4_MATANG_KEY, DEDAT_T3_MATANG_KEY
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, MEMATC, DEDAT_Q4_MATANG_KEY, DEDAT_T3_MATANG_KEY, DEDAT_T6_MATANG_KEY,     &
+                                         DEDAT_Q8_MATANG_KEY
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  CONV_DEG_RAD, ZERO, HALF, ONE, TWO, FOUR
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
@@ -1136,9 +1146,14 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
             ENDIF
          ENDIF
 
-      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
+      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'TRIA6')) THEN
+         IF (TYPE(1:5) == 'TRIA6') THEN
+            INT41 = EDAT(EPNTK+DEDAT_T6_MATANG_KEY)
+            INT42 = EDAT(EPNTK+DEDAT_T6_MATANG_KEY+1)
+         ELSE
          INT41 = EDAT(EPNTK+DEDAT_T3_MATANG_KEY)     ! Key to say whether matl angle is an actual angle or a coord ID
          INT42 = EDAT(EPNTK+DEDAT_T3_MATANG_KEY+1)   ! Key to say (if INT41 is neg) whether coord ID is basic or otherwise
+         ENDIF
          IF      (INT41 >  0) THEN                   ! Angle is defined in array MATANGLE at row INT41
             LOC = '#1'
             THETAM = CONV_DEG_RAD*MATANGLE( INT41 )
@@ -1155,6 +1170,12 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
             ENDIF
          ENDIF
 
+      ELSE IF (TYPE(1:5) == 'QUAD8') THEN              ! MCID: the reference direction itself (subr MITC8_LOCAL_BASIS), so 0
+         INT41 = EDAT(EPNTK+DEDAT_Q8_MATANG_KEY)
+         IF (INT41 > 0) THEN
+            THETAM = CONV_DEG_RAD*MATANGLE( INT41 )
+         ENDIF
+
       ENDIF
       !----- Copy and pasted from EMG.f03 -----
 
@@ -1163,7 +1184,7 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
          MATL_AXES_ROTATE = THETAM - QUAD_DELTA         ! We need angle which would rotate local elem x axis to mat'l axis,
 !                                                            NOT the opposite (since we want a transform matrix that will take
 !                                                            a vector in elem coords and convert it into a vector in mat'l coords
-      ELSE IF (TYPE(1:5) == 'TRIA3') THEN
+      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
 
          MATL_AXES_ROTATE = THETAM
 
@@ -1940,7 +1961,8 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
       USE IOUNT1, ONLY                :  f06
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, DEDAT_Q4_SHELL_KEY, DEDAT_T3_SHELL_KEY, NPCOMP, FATAL_ERR
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, DEDAT_Q4_SHELL_KEY, DEDAT_T3_SHELL_KEY, DEDAT_T6_SHELL_KEY, NPCOMP, FATAL_ERR, &
+                                         DEDAT_Q8_SHELL_KEY
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  EDAT, EID, EPNT, ETYPE, INTL_PID, NUM_PLIES, PCOMP, TYPE
 
@@ -1962,7 +1984,8 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 ! **********************************************************************************************************************************
       NUM_PLIES = 1
 
-      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (ETYPE(INT_ELEM_ID)(1:5) == 'TRIA6') .OR.                        &
+          (ETYPE(INT_ELEM_ID)(1:5) == 'QUAD8')) THEN
 
          EPNTK    = EPNT(INT_ELEM_ID)
          TYPE     = ETYPE(INT_ELEM_ID)                     ! NOTE: Must keep (this subr not always called when TYPE     is known)
@@ -1975,6 +1998,10 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
          ELSE IF ((TYPE == 'QDMEM   ') .OR. (TYPE == 'QDPLT1  ') .OR. (TYPE == 'QDPLT2  ') .OR.                                    &
                   (TYPE == 'QUAD4K  ') .OR. (TYPE == 'QUAD4   ')) THEN
              I1 = DEDAT_Q4_SHELL_KEY
+         ELSE IF (TYPE == 'TRIA6   ') THEN
+             I1 = DEDAT_T6_SHELL_KEY
+         ELSE IF (TYPE == 'QUAD8   ') THEN
+             I1 = DEDAT_Q8_SHELL_KEY
          ENDIF
 
          IF (EDAT(EPNTK+I1) == 2) THEN
@@ -1992,5 +2019,44 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 ! **********************************************************************************************************************************
 
       END SUBROUTINE GET_ELEM_NUM_PLIES
+
+
+      SUBROUTINE GET_SHELL_PLY_THERMAL_DATA ( INT_ELEM_ID, PLY_A, PLY_T, PLY_ALPHA, PLY_Z, PLY_THICK )
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
+      USE PARAMS, ONLY                :  PCMPTSTM, SHRFXFAC
+      USE MODEL_STUF, ONLY            :  ALPVEC, ET, NUM_PLIES, PLY_NUM, SHELL_A, SHELL_T_MOD, TPLY, ZPLY
+
+      IMPLICIT NONE
+
+      INTEGER(LONG), INTENT(IN)       :: INT_ELEM_ID
+      REAL(DOUBLE), ALLOCATABLE, INTENT(OUT) :: PLY_A(:,:,:), PLY_T(:,:,:), PLY_ALPHA(:,:), PLY_Z(:), PLY_THICK(:)
+      INTEGER(LONG)                   :: I, SAVED_PLY
+
+      CALL GET_ELEM_NUM_PLIES ( INT_ELEM_ID )
+      SAVED_PLY = PLY_NUM
+      ALLOCATE ( PLY_A(3,3,NUM_PLIES), PLY_T(2,2,NUM_PLIES), PLY_ALPHA(3,NUM_PLIES), PLY_Z(NUM_PLIES), PLY_THICK(NUM_PLIES) )
+
+      DO I=1,NUM_PLIES
+         PLY_NUM = I
+         CALL SHELL_ABD_MATRICES ( INT_ELEM_ID, 'N' )
+         PLY_A(:,:,I) = SHELL_A
+         PLY_T(:,:,I) = PCMPTSTM*TPLY*ET
+         PLY_ALPHA(:,I) = (/ ALPVEC(1,1), ALPVEC(2,1), ALPVEC(4,1) /)
+         PLY_Z(I) = ZPLY
+         PLY_THICK(I) = TPLY
+      ENDDO
+
+      PLY_NUM = SAVED_PLY
+      CALL SHELL_ABD_MATRICES ( INT_ELEM_ID, 'N' )
+      IF (SHELL_T_MOD == 'Y') THEN
+         PLY_T = 0.0D0
+         DO I=1,NUM_PLIES
+            PLY_T(1,1,I) = 0.5D0*SHRFXFAC*(PLY_A(1,1,I) + PLY_A(2,2,I))
+            PLY_T(2,2,I) = PLY_T(1,1,I)
+         ENDDO
+      ENDIF
+
+      END SUBROUTINE GET_SHELL_PLY_THERMAL_DATA
 
    END MODULE COMPOSITE_SHELL_PREPARATION

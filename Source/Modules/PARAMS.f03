@@ -147,6 +147,7 @@
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: GRDPNT         =    -1     ! Ref grid for GPWG (neg integer so 0 can be interp as basic origin)
+      INTEGER(LONG)            :: COUPMASS       =    -1     ! Shell mass matrix: <= 0 lumped (MSC default), > 0 coupled (consistent)
 
       INTEGER(LONG)            :: GRDPNT_IN      =    -1     ! Value of GRDPNT read in the Bulk Data File
 
@@ -383,15 +384,20 @@
 !                                                              'SPLITD', use angle that splits the 2 diags to define the elem x axis
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  6*BYTE)      :: QUAD4TYP       =  'MIN4  ' ! Which element to use in MYSTRAN as the QUAD4 element
+      CHARACTER(  6*BYTE)      :: QUAD4TYP       =  'MITC4+' ! Which element to use in MYSTRAN as the QUAD4 element
 !                                                              'MIN4T ': Use Tessler's MIN4T element made up of 4 MIN3 triangles
 !                                                              'MIN4  ': Use Tessler's MIN4 element
-!                                                              'MITC4+': Use Ko/Bathe's 2nd MITC4+ (Nov 2016)
+!                                                              'MITC4+': Use Ko/Bathe's 2nd MITC4+ (Nov 2016) (default)
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  6*BYTE)      :: TRIA3TYP       =  'MITC3+' ! Which element to use in MYSTRAN as the TRIA3 element
 !                                                              'MIN3  ': Use Tessler's MIN3 plate + constant strain membrane (TPLT2/TMEM1)
 !                                                              'MITC3+': Use Lee/Lee/Bathe's MITC3+ (2014) degenerated shell (default)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: TRIA6TYP       =  'MITC6 ' ! CTRIA6 transverse shear interpolation
+!                                                              'MITC6 ': Quadratic field tied on the edges and at the centroid
+!                                                              'MITC6B': Experimental linear field tied on the edges
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  1*BYTE)      :: RELINK3        =    'N'    ! 'Y', 'N' indicator to redo LINK3,5 on a restart
@@ -430,14 +436,10 @@
 !                                                              stiffness will be reset from infinite (zero flexibility) to
 !                                                              SHRFXFAC times the average of the bending stiffnesses in the 2 planes
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  1*BYTE)      :: SKIPMGG        =    'N'    ! 'Y', 'N' indicator to say whether to skip calculation of MGG
-!                                                               in which case MGG will be read from previously generated,
-!                                                               and saved, files (LINK1R for MGG)
+      CHARACTER(  1*BYTE)      :: SKIPMGG        =    'A'    ! 'A': skip unused MGG; 'N': calculate; 'Y': reuse saved LINK1R
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      CHARACTER(  8*BYTE)      :: SOLLIB         = 'SPARSE  '! If 'BANDED  ', use LAPACK and ARPACK for eqn soln and eigens.
-!                                                              If 'SPARSE  ', use value determined by parameter SPARSE_FLAVOR
-!                                                              defined in field 4 of the PARAM, SOLLIB entry
+      CHARACTER(  8*BYTE)      :: SOLLIB         = 'LDLT    '! BANDED, SPARSE (SuperLU), or LDLT
 
       CHARACTER(  8*BYTE)      :: SPARSE_FLAVOR  = 'SUPERLU '! This denotes which SPARSE SOLLIB to use. Currently SuperLU is the
 !                                                              only option
@@ -480,12 +482,9 @@
       INTEGER(LONG)            :: USR_JCT        =     0     ! User supplied (PARAM B.D. card) value for JCT - used in sort subr's
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      REAL(DOUBLE)             :: WINAMEM        =2147.483647! Max MB of memory that Windows XP allows for arrays
-
-! ----------------------------------------------------------------------------------------------------------------------------------
       REAL(DOUBLE)             :: WTMASS         =   ONE     ! Value from PARAM WTMASS Bulk Data card
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      REAL(DOUBLE)             :: K6ROT          =   0.0     ! Virtual rotational stiffness
+      REAL(DOUBLE)             :: K6ROT          = 100.0     ! Drilling penalty stiffness factor for CQUAD4/CTRIA3 (MSC Nastran default)
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  1*BYTE)      :: NOCOUNTS        =    'N'   ! 'Y' supresses the "counter" non-advance writes to stdout.
                                                              ! Good for debugging or when writing to a log file.
@@ -506,7 +505,6 @@
       INTEGER(LONG)            :: SPIENV7        =   50     ! Memory growth factor for SuperLU_MT -- corresponds to -sp_ienv(7)
       INTEGER(LONG)            :: SPIENV8        =   30     ! Memory growth factor for SuperLU_MT -- corresponds to -sp_ienv(8)
 
-      INTEGER(LONG)            :: SLU_NTHR        =    0     ! Number of threads for SuperLU_MT.
                                                              ! Using 0 will use as many threads as the system has.
 
       END MODULE PARAMS

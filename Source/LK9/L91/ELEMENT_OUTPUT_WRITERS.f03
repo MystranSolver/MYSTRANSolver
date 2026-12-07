@@ -225,7 +225,7 @@ headr:IF (IHDR == 'Y') THEN
                 ENDIF
                 WRITE(F06,401) FILL(1:32), ONAME
 
-             ELSE IF((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+             ELSE IF((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                 IF (SOL_NAME(1:12) == 'GEN CB MODEL') THEN
                    WRITE(F06,302) FILL(1:33)
                 ELSE
@@ -247,7 +247,7 @@ headr:IF (IHDR == 'Y') THEN
              ELSE IF (TYPE(1:5) == 'SHEAR') THEN
                 WRITE(F06,1401) FILL(1: 0), FILL(1: 0)
 
-             ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+             ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                 WRITE(F06,1501) FILL(1: 0), FILL(1: 0), FILL(1: 0)
 
              ELSE IF (TYPE(1:4) == 'BUSH') THEN
@@ -391,7 +391,7 @@ headr:IF (IHDR == 'Y') THEN
          ENDIF
          NUM_TERMS = 6
 
-      ELSE IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'QUAD8   ')) THEN
+      ELSE IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'QUAD8   ') .OR. (TYPE == 'TRIA6   ')) THEN
         IF (WRITE_OP2)  THEN
           IF (TYPE == 'TRIA3   ') THEN
               ELEMENT_TYPE = 74
@@ -405,12 +405,14 @@ headr:IF (IHDR == 'Y') THEN
           ! -MEMBRANE FORCES-   -BENDING MOMENTS- -TRANSVERSE SHEAR FORCES -
           !     FX FY FXY           MX MY MXY            QX QY         DO I=1,NUM
           ! [fx, fy, fxy,  mx,  my,  mxy, qx, qy]
-          IF ((TYPE == 'QUAD4   ') .AND. (NUM_PTS > 1)) THEN
+          IF (((TYPE == 'QUAD4   ') .AND. (NUM_PTS > 1)) .OR. (TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
             ! QUAD4 with corner output: MSC's CQUAD4-144 force record, 2 + 9*(1+4) = 47 words per element:
             !   eid_device, "CEN/", number of corners, FX FY FXY MX MY MXY QX QY (centre),
             !   then for each corner: grid id, FX FY FXY MX MY MXY QX QY
             ! OGEL holds the centre row first and then the corner rows of each element (as the F06 code below reads it).
             ELEMENT_TYPE = 144
+            IF (TYPE == 'TRIA6   ') ELEMENT_TYPE = 75      ! CTRIA6: same record, 2 + 9*(1+3) = 38 words
+            IF (TYPE == 'QUAD8   ') ELEMENT_TYPE = 64      ! CQUAD8: same record, 2 + 9*(1+4) = 47 words
             CEN_WORD = "CEN/"
             NUM_WIDE = 2 + 9*NUM_PTS
             NVALUES = (NUM/NUM_PTS) * NUM_WIDE
@@ -437,7 +439,7 @@ headr:IF (IHDR == 'Y') THEN
           DO I=1,NUM,NUM_PTS
              K = K + 1
                                                            ! Center forces
-             IF(TYPE == 'QUAD8   ') THEN
+             IF((TYPE == 'QUAD8   ') .OR. (TYPE == 'TRIA6   ')) THEN
                WRITE(F06,1524) FILL(1: 0), EID_OUT_ARRAY(I,1), 'CENTER  ', (OGEL(K,J),J=1,8)
              ELSE
                WRITE(F06,1524) FILL(1: 0), EID_OUT_ARRAY(I,1), '        ', (OGEL(K,J),J=1,8)
@@ -1120,7 +1122,7 @@ headr:IF (IHDR == 'Y') THEN
                   WRITE(F06,401) FILL(1: 61), ONAME
                ENDIF
 
-            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                IF (SOL_NAME(1:12) == 'GEN CB MODEL') THEN
                   WRITE(F06,302) FILL(1: 20)
                ELSE
@@ -1175,7 +1177,7 @@ headr:IF (IHDR == 'Y') THEN
                ELSE
                   WRITE(F06,1302) FILL(1: 1), FILL(1: 1)
                ENDIF
-            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                WRITE(F06,1400) FIBER_HDR_1, ' Strains', ' Strains', OPT_HDR_1, FIBER_HDR_2, OPT_HDR_2
             ELSE IF  (TYPE == 'ROD     ') THEN
                WRITE(F06,1501) FILL(1: 1), FILL(1: 1)
@@ -1339,14 +1341,14 @@ headr:IF (IHDR == 'Y') THEN
 
          ENDIF
 
-      ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+      ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
 
          IF (WRITE_OP2) THEN
            !CALL WRITE_OST_CQUAD4 ( NUM, FILL, ISUBCASE, ITABLE, TITLEI, STITLEI, LABELI )
 
            !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
            CALL GET_STRESS_CODE( STRESS_CODE, 1,            1,         IS_FIBER_DISTANCE)
-            IF ((STRN_LOC == 'CENTER  ') .AND. (TYPE(1:5) /= 'QUAD8')) THEN
+            IF ((STRN_LOC == 'CENTER  ') .AND. (TYPE(1:5) /= 'QUAD8') .AND. (TYPE(1:5) /= 'TRIA6')) THEN
                ! CQUAD4-33
                !(eid_device,
                ! fd1, sx1, sy1, txy1, angle1, major1, minor1, vm1,
@@ -1371,6 +1373,11 @@ headr:IF (IHDR == 'Y') THEN
                WRITE(ERR,3) NUM,NUM_PTS,STRN_LOC,ITABLE
                ELEMENT_TYPE = 144
                NUM_WIDE = 87 ! 2 + 17 * (4+1)  ! 4 nodes + 1 centroid
+               IF (TYPE(1:5) == 'QUAD8') ELEMENT_TYPE = 64     ! CQUAD8-64: same record as CQUAD4-144
+               IF (TYPE(1:5) == 'TRIA6') THEN
+                  ELEMENT_TYPE = 75
+                  NUM_WIDE = 2 + 17*NUM_PTS
+               ENDIF
 
                ! TODO: probably wrong...divide NUM by NUM_PTS?
                NELEMENTS = NUM / NUM_PTS
@@ -1386,6 +1393,14 @@ headr:IF (IHDR == 'Y') THEN
                CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                       TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
                WRITE(OP2) NVALUES
+               IF (TYPE(1:5) == 'TRIA6') THEN
+                  ! CTRIA6-75: same record as CQUAD4-144 with 3 corners, 2 + 17*(3+1) = 70 words. OGEL has 2 rows (Z1, Z2) per point.
+                  WRITE(OP2) (EID_OUT_ARRAY(NUM_PTS*I+1,1)*10+DEVICE_CODE, "CEN/", NUM_PTS-1,                                          &
+                              (REAL(OGEL(2*NUM_PTS*I+1,J),4), J=1,8), (REAL(OGEL(2*NUM_PTS*I+2,J),4), J=1,8),                      &
+                              (GID_OUT_ARRAY(NUM_PTS*I+1,L+1), (REAL(OGEL(2*NUM_PTS*I+2*L+1,J),4), J=1,8),                         &
+                                                               (REAL(OGEL(2*NUM_PTS*I+2*L+2,J),4), J=1,8), L=1,NUM_PTS-1),         &
+                              I=0,NELEMENTS-1)
+               ELSE
                ! see the CQUAD4-33 stress/strain (the IF part of this IF-ELSE block)
                ! writing before trying to understand this...
                !
@@ -1399,6 +1414,7 @@ headr:IF (IHDR == 'Y') THEN
                            GID_OUT_ARRAY(5*I+1,4), (REAL(OGEL(10*I+7,J),4), J=1,8), (REAL(OGEL(10*I+8,  J),4), J=1,8), &
                            GID_OUT_ARRAY(5*I+1,5), (REAL(OGEL(10*I+9,J),4), J=1,8), (REAL(OGEL(10*(I+1),J),4), J=1,8), &
                            I=0,NELEMENTS-1)
+               ENDIF
             ENDIF
          ENDIF  ! write op2
 
@@ -2149,7 +2165,7 @@ headr:IF (IHDR == 'Y') THEN
                   WRITE(F06,401) FILL(1: 61), ONAME
                ENDIF
 
-            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                IF (SOL_NAME(1:12) == 'GEN CB MODEL') THEN
                   WRITE(F06,302) FILL(1: 20)
                ELSE
@@ -2200,7 +2216,7 @@ headr:IF (IHDR == 'Y') THEN
                   WRITE(F06,1302) FILL(1: 1), FILL(1: 1)
                ENDIF
 
-            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+            ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                WRITE(F06,1400) 'Fiber', 'Stresses', 'Stresses', OPT_HDR_1, 'Distance', OPT_HDR_2
 
             ELSE IF  (TYPE == 'ROD     ') THEN
@@ -2369,7 +2385,7 @@ headr:IF (IHDR == 'Y') THEN
 
          ENDIF
 
-      ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8')) THEN
+      ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
          !CALL WRITE_OES_CQUAD4 ( NUM, FILL, ISUBCASE, ITABLE, TITLEI, STITLEI, LABELI )
 
          !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
@@ -2377,7 +2393,7 @@ headr:IF (IHDR == 'Y') THEN
 
          IF (WRITE_OP2) THEN
 
-           IF ((STRE_LOC == 'CENTER  ') .AND. (TYPE(1:5) /= 'QUAD8')) THEN
+           IF ((STRE_LOC == 'CENTER  ') .AND. (TYPE(1:5) /= 'QUAD8') .AND. (TYPE(1:5) /= 'TRIA6')) THEN
               ! CQUAD4-33
   2           FORMAT(' *DEBUG:  WRITE_CQUAD4-33:  NUM=',I4, " NUM_PTS=", I4, " STRE_LOC=",A,"ITABLE=",I4)
               WRITE(ERR,2) NUM,NUM_PTS,STRE_LOC,ITABLE
@@ -2401,6 +2417,11 @@ headr:IF (IHDR == 'Y') THEN
               WRITE(ERR,3) NUM,NUM_PTS,STRE_LOC,ITABLE
               ELEMENT_TYPE = 144
               NUM_WIDE = 87 ! 2 + 17 * (4+1)  ! 4 nodes + 1 centroid
+              IF (TYPE(1:5) == 'QUAD8') ELEMENT_TYPE = 64      ! CQUAD8-64: same record as CQUAD4-144
+              IF (TYPE(1:5) == 'TRIA6') THEN
+                 ELEMENT_TYPE = 75
+                 NUM_WIDE = 2 + 17*NUM_PTS
+              ENDIF
 
               ! TODO: probably wrong...divide NUM by NUM_PTS?
               NELEMENTS = NUM / NUM_PTS
@@ -2416,6 +2437,14 @@ headr:IF (IHDR == 'Y') THEN
               CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                      TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
               WRITE(OP2) NVALUES
+              IF (TYPE(1:5) == 'TRIA6') THEN
+                 ! CTRIA6-75: same record as CQUAD4-144 with 3 corners, 2 + 17*(3+1) = 70 words. OGEL has 2 rows (Z1, Z2) per point.
+                 WRITE(OP2) (EID_OUT_ARRAY(NUM_PTS*I+1,1)*10+DEVICE_CODE, "CEN/", NUM_PTS-1,                                          &
+                             (REAL(OGEL(2*NUM_PTS*I+1,J),4), J=1,8), (REAL(OGEL(2*NUM_PTS*I+2,J),4), J=1,8),                      &
+                             (GID_OUT_ARRAY(NUM_PTS*I+1,L+1), (REAL(OGEL(2*NUM_PTS*I+2*L+1,J),4), J=1,8),                         &
+                                                              (REAL(OGEL(2*NUM_PTS*I+2*L+2,J),4), J=1,8), L=1,NUM_PTS-1),         &
+                             I=0,NELEMENTS-1)
+              ELSE
               ! see the CQUAD4-33 stress/strain (the IF part of this IF-ELSE block)
               ! writing before trying to understand this...
               !
@@ -2429,6 +2458,7 @@ headr:IF (IHDR == 'Y') THEN
                           GID_OUT_ARRAY(5*I+1,4), (REAL(OGEL(10*I+7,J),4), J=1,8), (REAL(OGEL(10*I+8,  J),4), J=1,8), &
                           GID_OUT_ARRAY(5*I+1,5), (REAL(OGEL(10*I+9,J),4), J=1,8), (REAL(OGEL(10*(I+1),J),4), J=1,8), &
                           I=0,NELEMENTS-1)
+              ENDIF
            ENDIF
 
          ENDIF  ! end of op2

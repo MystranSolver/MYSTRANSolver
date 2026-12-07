@@ -139,7 +139,8 @@
                UEG(I2) = UGG(I2)
             ENDDO
             IF (CAN_ELEM_TYPE_OFFSET == 'Y') THEN
-               IF ((TYPE /= 'BUSH    ') .AND. (TYPE(1:5) /= 'TRIA3') .AND. (TYPE(1:5) /= 'QUAD4')) THEN
+               IF ((TYPE /= 'BUSH    ') .AND. (TYPE(1:5) /= 'TRIA3') .AND. (TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'TRIA6') .AND.      &
+                   (TYPE(1:5) /= 'QUAD8')) THEN
                                                            !     BUSH local axes are et the grids, not at the BUSH location.
                                                            !     TRIA3/QUAD4 offsets (ZOFFS) are along the element normal, in
                                                            !     local element coords: they are applied in step (4) below
@@ -209,7 +210,7 @@
             UEL(I1+2) = TE(3,1)*UEB(I1)+ TE(3,2)*UEB(I1+1)+ TE(3,3)*UEB(I1+2)
          ENDDO
 
-         IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+         IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
             IF (CAN_ELEM_TYPE_OFFSET == 'Y') THEN          ! (4) Plate offsets: OFFDIS is in local element coords (ZOFFS along
                DO I=1,ELGP                                 !     the element normal), so offset UEL in local coords
                   IF (OFFSET(I) == 'Y') THEN

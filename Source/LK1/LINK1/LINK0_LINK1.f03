@@ -124,6 +124,7 @@
       USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE OUTPUT4_FILE_IO, ONLY       :  OUTPUT4_MATRIX_MSGS
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
+      USE SMP_UTILS, ONLY             :  FLUSH_SMP_WARNINGS
 
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  WRITE_OP2_HEADER
       IMPLICIT NONE
@@ -273,6 +274,7 @@ res12:IF (RESTART == 'Y') THEN
          CALL ALLOCATE_MODEL_STUF ( 'CORD, RCORD', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'GRID, RGRID', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'GRID_ID', SUBR_NAME )
+         CALL ALLOCATE_MODEL_STUF ( 'GRID_SNORM', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'GRID_SEQ, INV_GRID_SEQ', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'ETYPE, EDAT, EPNT', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'ESORT1', SUBR_NAME )
@@ -283,10 +285,13 @@ res12:IF (RESTART == 'Y') THEN
          CALL ALLOCATE_MODEL_STUF ( 'SINGLE ELEMENT ARRAYS', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'PPNT, PDATA, PTYPE', SUBR_NAME )
          CALL ALLOCATE_MODEL_STUF ( 'PLOAD4_3D_DATA', SUBR_NAME )
+         CALL ALLOCATE_MODEL_STUF ( 'GTEMP', SUBR_NAME )
+         CALL ALLOCATE_MODEL_STUF ( 'TPNT, TDATA', SUBR_NAME )
 
          CALL LINK1_RESTART_DATA
 
          CALL LOADB_RESTART                                ! Read new Bulk Data entries allowed
+         CALL FLUSH_SMP_WARNINGS ( .TRUE. )
 
          CALL SET_SPARSE_MAT_SYM                           ! Uses SPARSTOR which was read from L1A
 
@@ -376,6 +381,7 @@ res13:IF (RESTART == 'N') THEN
 
          CALL LINK_MESSAGE('READ BULK DATA DECK                         ')
          CALL LOADB
+         CALL FLUSH_SMP_WARNINGS ( .TRUE. )
 
          CALL DEALLOCATE_MODEL_STUF ( 'SPC_SIDS, SPC1_SIDS' )
          CALL DEALLOCATE_MODEL_STUF ( 'MPC_SIDS' )
@@ -1373,7 +1379,7 @@ res20:IF (RESTART == 'N') THEN
 
       USE SCONTR, ONLY                :  NCBAR, NCBEAM, NCELAS1, NCELAS2, NCELAS3, NCELAS4, NCHEXA8, NCHEXA20, NCPENTA6, NCPENTA15,&
                                          NCQUAD4, NCQUAD4K, NCQUAD8, NCROD, NCTETRA4, NCTETRA10, NCTRIA3, NCTRIA3K, NCUSER1,       &
-                                         NCUSERIN
+                                         NCUSERIN, NCTRIA6
 
       INTEGER(LONG)                   :: TOTAL = 0         ! Sum of number of elements written
 
@@ -1465,6 +1471,11 @@ res20:IF (RESTART == 'N') THEN
          WRITE(F06,7777) 'TRIA3  ', NCTRIA3
       ENDIF
 
+      IF (NCTRIA6   > 0) THEN
+         TOTAL = TOTAL + NCTRIA6
+         WRITE(F06,7777) 'TRIA6  ', NCTRIA6
+      ENDIF
+
       IF (NCTRIA3K  > 0) THEN
          TOTAL = TOTAL + NCTRIA3K
          WRITE(F06,7777) 'TRIA3K ', NCTRIA3K
@@ -1524,16 +1535,18 @@ res20:IF (RESTART == 'N') THEN
       USE IOUNT1, ONLY                :  F21_MSG, F22_MSG, F23_MSG, F24_MSG, L1F_MSG, L1G_MSG, L1I_MSG, L1J_MSG, L1P_MSG, L1S_MSG, &
                                          L1U_MSG, L1W_MSG
 
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, COMM, ELDT_F21_P_T_BIT, ELDT_F22_ME_BIT, ELDT_F23_KE_BIT, ELDT_F24_SE_BIT,  &
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, CHKPNT, COMM, ELDT_BUG_ME_BIT, ELDT_F21_P_T_BIT, ELDT_F22_ME_BIT, ELDT_F23_KE_BIT, &
+                                         ELDT_F24_SE_BIT,                                                                          &
                                          FATAL_ERR, IBIT, LINKNO, LTERM_KGG, LTERM_KGGD, LTERM_MGGE, NDOFM, NFORCE,                &
                                          NGRAV, NMPC, NPLOAD, NRFORCE, NRIGEL, NSLOAD, NTERM_RMG, NTSUB, NUM_BUCKLING_SUBS,        &
                                          RESTART, SOL_NAME
 
       USE DOF_TABLES, ONLY            :  TDOFI
 
-      USE PARAMS, ONLY                :  EMP0_PAUSE, ESP0_PAUSE, SETLKTK, SKIPMGG
+      USE PARAMS, ONLY                :  EMP0_PAUSE, ESP0_PAUSE, PRTMASS, PRTMASSD, SETLKTK, SKIPMGG, SUPINFO
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE MODEL_STUF, ONLY            :  OELDT
+      USE OUTPUT4_MATRICES, ONLY      :  NUM_OU4_REQUESTS
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
       USE DATE_TIME_UTILS, ONLY       :  OURDAT, OURTIM, TIME_INIT
@@ -1564,6 +1577,7 @@ res20:IF (RESTART == 'N') THEN
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'LINK1'
+      CHARACTER( 1*BYTE)              :: CALC_MGG          ! 'Y' if the G-set mass matrix is to be calculated in this run
       CHARACTER(10*BYTE)              :: LTERM_NAME        ! Name for an LTERM value
       CHARACTER( 1*BYTE)              :: RESPONSE          ! User response ('Y' or 'N') to a screen prompt
 
@@ -1695,8 +1709,25 @@ res19:IF (RESTART == 'N') THEN
          ELSE
             CALL FILE_CLOSE ( F21, F21FIL, 'DELETE' )
          ENDIF
-! Generate G-set mass matrix, MGG
-         IF (SKIPMGG == 'N') THEN
+! Generate G-set mass matrix, MGG. PARAM SKIPMGG Y or N in the deck is honored as given. With no PARAM SKIPMGG (SKIPMGG = 'A')
+! MGG is skipped when nothing in the run uses it: a statics solution with no GRAV or RFORCE loads, no OUTPUT4 requests, no
+! mass matrix prints (PARAM PRTMASS, PRTMASSD), no element mass output requests (ELDATA), and no checkpoint.
+
+         CALC_MGG = 'Y'
+         IF (SKIPMGG == 'Y') THEN
+            CALC_MGG = 'N'
+         ELSE IF (SKIPMGG == 'A') THEN
+            IF ((SOL_NAME(1:7) == 'STATICS') .AND. (CHKPNT /= 'Y') .AND. (NGRAV == 0) .AND. (NRFORCE == 0) .AND.                 &
+                (NUM_OU4_REQUESTS == 0) .AND. ALL(PRTMASS == 0) .AND. ALL(PRTMASSD == 0) .AND.                                     &
+                (IAND(OELDT,IBIT(ELDT_BUG_ME_BIT)) == 0) .AND. (IAND(OELDT,IBIT(ELDT_F22_ME_BIT)) == 0)) THEN
+               CALC_MGG = 'N'
+               IF (SUPINFO == 'N') THEN
+                  WRITE(F06,155)
+               ENDIF
+            ENDIF
+         ENDIF
+
+         IF (CALC_MGG == 'Y') THEN
 
             CALL LINK_MESSAGE('CALCULATE ESTIMATE OF MASS MATRIX SIZE      ')
             CALL EMP0                                        ! Calcs estimate of LTERM_MGGE
@@ -2000,6 +2031,8 @@ res20:IF (RESTART == 'N') THEN
   152 FORMAT(/,' >> LINK',I3,' BEGIN')
 
   154 FORMAT(  ' >> LINK',I3,' END')
+
+  155 FORMAT(' *INFORMATION: THE G-SET MASS MATRIX IS NOT USED IN THIS RUN AND IS NOT CALCULATED. PARAM SKIPMGG N FORCES IT')
 
  9998 FORMAT(/,' PROCESSING TERMINATED DUE TO ',I8,' INPUT ERRORS. CHECK OUTPUT FILE FOR ERROR MESSAGES')
 

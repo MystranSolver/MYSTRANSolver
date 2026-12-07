@@ -69,6 +69,27 @@
                                                            ! for a flat element whose director is normal to it.
       REAL(DOUBLE)                    :: THERM_KAPPA(3,MSTRPT)
 
+                                                           ! CTRIA6 and CQUAD8, at each stress recovery point, per unit
+                                                           ! temperature: THERM_EPSM = correction to the material or ply
+                                                           ! free membrane strain (zero for a flat element), THERM_GAM = transverse
+                                                           ! shear (zx, yz) free thermal strain of the assumed strain field
+                                                           ! (zero unless the director is not normal to the mid-surface). Added
+                                                           ! to the thermal strains in subr ELEM_STRE_STRN_ARRAYS so a freely
+                                                           ! expanding curved shell reports zero stress.
+      REAL(DOUBLE)                    :: THERM_EPSM(3,MSTRPT)
+      REAL(DOUBLE)                    :: THERM_GAM(2,MSTRPT)
+      REAL(DOUBLE)                    :: THERM_EPSM_B(3,MSTRPT)
+      REAL(DOUBLE)                    :: THERM_EPSM_4(3,MSTRPT), THERM_KAPPA_4(3,MSTRPT)
+
+                                                           ! CQUAD8 material reference direction: if Q8_MCID_USED, the x axis of
+                                                           ! the element's MCID coordinate system in element coordinates (set by
+                                                           ! EMG); MITC8 projects it on the tangent plane at each point. Otherwise
+                                                           ! MITC8 uses the tangent of the line of constant eta (g_r) at each
+                                                           ! point, with THETA = THETAM. MSC compatibility is not yet verified.
+      LOGICAL                         :: Q8_MCID_USED = .FALSE.
+      INTEGER(LONG)                   :: Q8_MCID_CID = 0
+      REAL(DOUBLE)                    :: Q8_MCID_X(3)
+
 
 ! **********************************************************************************************************************************
 

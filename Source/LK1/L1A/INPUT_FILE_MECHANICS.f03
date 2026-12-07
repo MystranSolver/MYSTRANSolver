@@ -121,89 +121,35 @@
       USE TIMDAT, ONLY                :  TSEC
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE BDF_CARD_CONTINUATIONS, ONLY:  MKCARD, MKJCARD
+      USE BDF_CARD_CONTINUATIONS, ONLY:  MKCARD
 
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'FFIELD'
       CHARACTER(LEN=*),  INTENT(INOUT):: CARD              !
-      CHARACTER( 1*BYTE)              :: FOUND_DATA        !
-      CHARACTER( 3*BYTE)              :: FREEFLD           ! = 'Y' if CARD is free field form
       CHARACTER(LEN=JCARD_LEN)        :: LJCARD(10)        ! 10 fields of LCARD
-      CHARACTER(LEN=BD_ENTRY_LEN)     :: LCARD             !
-      CHARACTER(LEN=JCARD_LEN)        :: JCARD(10)         ! Fields of CARD
-      CHARACTER(LEN=JCARD_LEN)        :: TJCARD(10)        ! Fields of TCARD
-      CHARACTER(LEN=LEN(CARD))        :: TCARD             ! Temporary CARD
 
-      INTEGER(LONG)                   :: CARD_LEN          ! Length of CARD
-      INTEGER(LONG)                   :: I,J               ! DO loop indices
+      INTEGER(LONG)                   :: I                 ! DO loop index
       INTEGER(LONG), INTENT(OUT)      :: IERR              ! = 1 if a field  is longer than 8 chars on a free field card
       INTEGER(LONG)                   :: IFD               ! Counter for the 10 fields of a Bulk Data CARD
       INTEGER(LONG)                   :: JCT               ! Column counter in free-field CARD
-      INTEGER(LONG)                   :: K1S,K2S,K1L       ! Indices
+      INTEGER(LONG)                   :: K1S,K1L           ! Indices
 
 
 
 
 ! **********************************************************************************************************************************
-      CARD_LEN = LEN(CARD)
-
-! Initialize
-
-      DO I = 1,CARD_LEN
-         TCARD(I:I) = ' '
-      ENDDO
-
-      DO I=1,10
-         TJCARD(I)(1:) = ' '
-      ENDDO
-
       IERR = 0
 
-! Look for ',' on input string 'CARD'; if found, we assume card is free-field
-
-      IF ((INDEX(CARD,',') > 0) .OR. (INDEX(CARD,ACHAR(9)) > 0)) THEN
-         FREEFLD = 'YES'
+      IF (SCAN(CARD, ','//ACHAR(9)) == 0) THEN
+         DO I=1,10
+            K1S = 8*(I-1) + 1
+            LJCARD(I) = CARD(K1S:K1S+7)
+            IF ((I >= 2) .AND. (I <= 9)) LJCARD(I) = ADJUSTL(LJCARD(I))
+         ENDDO
       ELSE
-         FREEFLD = 'NO '
-      ENDIF
 
-! Process CARD
-
-      IF (FREEFLD == 'NO ') THEN                           ! Expand small field card to 16 cols/field and left justify
-
-         LCARD(1:) = ' '
-         DO I=1,10
-            K1S =  8*(I-1) + 1   ;   K2S = K1S + 7
-            K1L = 16*(I-1) + 1
-            LCARD(K1L:K1L+7) = CARD(K1S:K2S)
-         ENDDO
-
-         CALL MKJCARD ( SUBR_NAME, LCARD, LJCARD )         ! LJCARD are fields from LCARD (16 col fields)
-
-         DO I = 2,9                                        ! Left justify fields
-            IF (LJCARD(I)(1:) == ' ' .OR. LJCARD(I)(1:1) /= ' ') THEN
-               TJCARD(I) = LJCARD(I)
-            ELSE
-               DO J=1,JCARD_LEN
-                  IF (LJCARD(I)(J:J) /= ' ') THEN
-                     TJCARD(I)(1:) = LJCARD(I)(J:)
-                     EXIT
-                  ENDIF
-               ENDDO
-            ENDIF
-         ENDDO
-         DO I=2,9
-            LJCARD(I) = TJCARD(I)
-         ENDDO
-
-         CALL MKCARD ( LJCARD, CARD )
-
-      ELSE                                                 ! Convert free-field 'CARD' to fixed field 'TCARD'
-
-         DO I=1,10
-            TJCARD(I)(1:) = ' '
-         ENDDO
+         LJCARD = ' '
 
          I    = 0
          IFD  = 1
@@ -228,7 +174,7 @@ loop1:   DO
                   FATAL_ERR = FATAL_ERR + 1
                   EXIT loop1
                ELSE
-                  TJCARD(IFD)(JCT:JCT) = CARD(I:I)
+                  LJCARD(IFD)(JCT:JCT) = CARD(I:I)
                ENDIF
 
             ELSE
@@ -251,27 +197,18 @@ loop1:   DO
 
          ENDDO loop1
 
-         CALL MKCARD ( TJCARD, CARD )
-
       ENDIF
+
+      CALL MKCARD ( LJCARD, CARD )
 
 ! Check fields for any imbedded blanks and set error if any are found
 
-      CALL MKJCARD ( SUBR_NAME, CARD, JCARD )
       DO I=2,9
-         FOUND_DATA   = 'N'
+         K1L = LEN_TRIM(LJCARD(I))
          IMB_BLANK(I) = 'N'
-         DO J=JCARD_LEN,1,-1
-            IF (JCARD(I)(J:J) /= ' ') THEN
-               FOUND_DATA = 'Y'
-            ELSE
-               IF(FOUND_DATA == 'Y') THEN
-                  IMB_BLANK(I) = 'Y'
-               ELSE
-                  CYCLE
-               ENDIF
-            ENDIF
-         ENDDO
+         IF (K1L > 1) THEN
+            IF (INDEX(LJCARD(I)(1:K1L), ' ') > 0) IMB_BLANK(I) = 'Y'
+         ENDIF
       ENDDO
 
 
@@ -806,6 +743,7 @@ main: DO
       USE TIMDAT, ONLY                :  TSEC
 
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE TEXT_FIELD_UTILS, ONLY      :  TO_UPPER
 
       IMPLICIT NONE
 
@@ -815,6 +753,7 @@ main: DO
       CHARACTER( 4*BYTE), PARAMETER   :: END_CARD  = 'CEND'
 
       INTEGER(LONG)                   :: CHAR_COL          ! Column number on CARD where character CHAR is found
+      INTEGER(LONG)                   :: COMMENT_COL
       INTEGER(LONG)                   :: IERR      = 0     ! Error indicator.
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when reading a Case Control card from unit IN1
 
@@ -840,12 +779,16 @@ main: DO
             CYCLE
          ENDIF
 
+         COMMENT_COL = INDEX(CARD, '$')
+         IF (COMMENT_COL > 0) CARD(COMMENT_COL:) = ' '
+         CALL REPLACE_TABS_W_BLANKS ( CARD )
          CALL CSHIFT ( CARD, ' ', CARD1, CHAR_COL, IERR )
 
-         IF (CARD1(1:7) == 'RESTART'   ) THEN              ! No errors, so look for RESTART
+         IF (TO_UPPER(CARD1(1:7)) == 'RESTART') THEN
             RESTART = 'Y'
+            CALL SET_RESTART_FILENAME ( CARD1 )
 
-         ELSE IF (CARD1(1:4) == 'CEND' ) THEN              ! Check for CEND card
+         ELSE IF (TO_UPPER(CARD1(1:4)) == 'CEND') THEN
             EXIT
 
          ENDIF
@@ -862,6 +805,34 @@ main: DO
 ! **********************************************************************************************************************************
 
       END SUBROUTINE IS_THIS_A_RESTART
+
+
+      SUBROUTINE SET_RESTART_FILENAME ( CARD )
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE IOUNT1, ONLY                :  INFILE, LEN_INPUT_FNAME, LEN_RESTART_FNAME, RESTART_FILNAM, SC1
+      USE SCONTR, ONLY                :  FATAL_ERR
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
+
+      IMPLICIT NONE
+
+      CHARACTER(LEN=*), INTENT(IN)    :: CARD
+      INTEGER(LONG)                   :: NAME_LEN
+
+      NAME_LEN = LEN_TRIM(ADJUSTL(CARD(8:)))
+      IF (NAME_LEN == 0) THEN
+         LEN_RESTART_FNAME = LEN_INPUT_FNAME
+         RESTART_FILNAM = INFILE(1:LEN_INPUT_FNAME)
+      ELSE IF (NAME_LEN + 1 <= LEN(RESTART_FILNAM)) THEN
+         LEN_RESTART_FNAME = NAME_LEN + 1
+         RESTART_FILNAM = TRIM(ADJUSTL(CARD(8:))) // '.'
+      ELSE
+         WRITE(SC1,'(A)') ' *ERROR: RESTART FILE NAME IS TOO LONG.'
+         FATAL_ERR = FATAL_ERR + 1
+         CALL OUTA_HERE ( 'Y' )
+      ENDIF
+
+      END SUBROUTINE SET_RESTART_FILENAME
 
    END MODULE INPUT_FILE_MECHANICS
 

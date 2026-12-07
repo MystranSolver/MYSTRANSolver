@@ -81,6 +81,7 @@
       INTEGER(LONG)            :: DEMO_GRID_LIMIT     =  10      ! Max number of grids allowed in demo ver of the program
       INTEGER(LONG)            :: FATAL_ERR           =   0      ! Fatal err count from input (Exec & Case Control, Bulk Data)
       INTEGER(LONG)            :: WARN_ERR            =   0      ! Warn err count from input (Exec & Case Control, Bulk Data)
+      INTEGER(LONG)            :: SMP                 =   0      ! Solver thread count; 0 selects physical cores
 
       INTEGER(LONG)            :: INT_SC_NUM          =   0      ! Internal subcase number
       INTEGER(LONG)            :: INT_EIG_NUM         =   0      ! Per-subcase local eigenvector index (resets to 1 at each subcase)
@@ -211,6 +212,7 @@
       INTEGER(LONG)            :: NCTETRA10           =   0      ! Count of no. of CTETRA  elems with 10 nodes
       INTEGER(LONG)            :: NCTRIA3             =   0      ! Count of no. of CTRIA3  elems
       INTEGER(LONG)            :: NCTRIA3K            =   0      ! Count of no. of CTRIA3K elems
+      INTEGER(LONG)            :: NCTRIA6             =   0      ! Count of no. of CTRIA6  elems
       INTEGER(LONG)            :: NCUSER1             =   0      ! Count of no. of CUSER1  elems
       INTEGER(LONG)            :: NCUSERIN            =   0      ! Count of no. of CUSERIN elems
 
@@ -436,6 +438,11 @@
       INTEGER(LONG), PARAMETER :: DEDAT_T3_POFFS_KEY  =   7      ! Delta in EDAT for TRIA3 to get from EID to the offset key
       INTEGER(LONG), PARAMETER :: DEDAT_T3_SHELL_KEY  =   8      ! Delta in EDAT for TRIA3 to get from EID to the shell/pcomp key
       INTEGER(LONG), PARAMETER :: DEDAT_T3_THICK_KEY  =   9      ! Delta in EDAT for TRIA3 to get from EID to the thickness key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_MATANG_KEY =   8      ! Delta in EDAT for TRIA6 to get from EID to the matl angle key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_POFFS_KEY  =  10      ! Delta in EDAT for TRIA6 to get from EID to the offset key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_SHELL_KEY  =  11      ! Delta in EDAT for TRIA6 to get from EID to the shell/pcomp key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_THICK_KEY  =  12      ! Delta in EDAT for TRIA6 to get from EID to the thickness key
+      INTEGER(LONG), PARAMETER :: DEDAT_Q8_MATANG_KEY =  10      ! Delta in EDAT for QUAD8 to get from EID to the matl angle key
       INTEGER(LONG), PARAMETER :: DEDAT_Q8_POFFS_KEY  =  12      ! Delta in EDAT for QUAD8 to get from EID to the offset key
       INTEGER(LONG), PARAMETER :: DEDAT_Q8_SHELL_KEY  =  13      ! Delta in EDAT for QUAD8 to get from EID to the shell/pcomp key
       INTEGER(LONG), PARAMETER :: DEDAT_Q8_THICK_KEY  =  14      ! Delta in EDAT for QUAD8 to get from EID to the thickness key
@@ -467,6 +474,7 @@
       INTEGER(LONG), PARAMETER :: MEDAT_CTETRA4       =   6      ! No. terms that go into EDAT array for CTETRA elems with  4 nodes
       INTEGER(LONG), PARAMETER :: MEDAT_CTETRA10      =  12      ! No. terms that go into EDAT array for CTETRA elems with 10 nodes
       INTEGER(LONG), PARAMETER :: MEDAT_CTRIA         =  10      ! No. terms that go into EDAT array for CTRIA  elems
+      INTEGER(LONG), PARAMETER :: MEDAT_CTRIA6        =  13      ! No. terms that go into EDAT array for CTRIA6 elems
       INTEGER(LONG), PARAMETER :: MEDAT_CUSER1        =  11      ! No. terms that go into EDAT array for CUSER1 elems
       INTEGER(LONG), PARAMETER :: MEDAT0_CUSERIN      =   5      ! No. terms that go into EDAT array for USERIN not incl grids/comps
       INTEGER(LONG), PARAMETER :: MEDAT_PLOTEL        =   4      ! No. terms that go into EDAT array for PLOTEL elems
@@ -481,7 +489,7 @@
       INTEGER(LONG), PARAMETER :: MEOFIL              =   4      ! Max no. elem disk debug output files
       INTEGER(LONG), PARAMETER :: MEPROP              =  50      ! Max no. element properties that cab be stored in array EPROP
       INTEGER(LONG), PARAMETER :: MEPSIL              =   6      ! Max no. variables in EPSIL array
-      INTEGER(LONG), PARAMETER :: METYPE              =  23      ! Max number of element types
+      INTEGER(LONG), PARAMETER :: METYPE              =  24      ! Max number of element types
       INTEGER(LONG), PARAMETER :: MFIJ                =   5      ! Max number of disk files for WRT_FIJ (F21, F22, etc files)
       INTEGER(LONG), PARAMETER :: MGRID               =   6      ! No. cols allowed in dimensioning array GRID
       INTEGER(LONG), PARAMETER :: MGROUTS             =   6      ! No. of types of grid related outputs

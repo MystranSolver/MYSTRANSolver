@@ -7,11 +7,11 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  EIG_MSGLVL
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
       USE PARAMS, ONLY                :  SOLLIB
       USE ARPACK_UTIL
-      USE SUPERLU_ADAPTERS, ONLY       :  FBS_SUPRLU,                                  &
-     &                                   SYM_MAT_DECOMP_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY       :  FBS_SPARSE,                                  &
+     &                                   SYM_MAT_DECOMP_SPARSE
 
       USE DATE_TIME_UTILS, ONLY     : OURTIM
       USE SPARSE_FULL_MULTIPLICATION, ONLY: MATMULT_SFF
@@ -661,11 +661,11 @@ c        | and Call LAPACK routine dpbtrf to factor rfac|
 c        %----------------------------------------------%
 c
 
-         IF(SOLLIB(1:6) == 'SPARSE') THEN
+         IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             !todo not sure about MATIN_SET = 'L '
             SLU_INFO = 0
-            call SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME , 'KMSM',  'L ',
+            call SYM_MAT_DECOMP_SPARSE ( SUBR_NAME , 'KMSM',  'L ',
      &                                   n, NTERM_KMSMn, I_KMSMn,
      &                                   J_KMSMn,  KMSMn,  SLU_INFO )
 
@@ -707,11 +707,11 @@ c        | Construct and factor (A - sigma*M). |
 c        %-------------------------------------%
 c
 
-         IF(SOLLIB(1:6) == 'SPARSE') THEN
+         IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             !todo not sure about MATIN_SET = 'L '
             SLU_INFO = 0
-            call SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME , 'KMSM',  'L ',
+            call SYM_MAT_DECOMP_SPARSE ( SUBR_NAME , 'KMSM',  'L ',
      &                                   n, NTERM_KMSMn, I_KMSMn,
      &                                   J_KMSMn,  KMSMn,  SLU_INFO )
 
@@ -843,10 +843,10 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -903,10 +903,10 @@ c
             enddo
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -966,10 +966,10 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -1007,10 +1007,10 @@ c
 
             call dcopy(n, workd(ipntr(3)), 1, workd(ipntr(2)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 

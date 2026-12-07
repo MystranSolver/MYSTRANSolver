@@ -191,6 +191,7 @@
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'NEXTC0'
+      LOGICAL                         :: FIXED_FIELD
       CHARACTER(LEN=*), INTENT(INOUT) :: CARD              ! A MYSTRAN data card
       CHARACTER(LEN=JCARD_LEN)        :: JCARD(10)         ! 10 fields of characters of CARD
       CHARACTER(24*BYTE)              :: MESSAG            ! Message for output error purposes
@@ -262,9 +263,15 @@
 !xx   ENDIF
 
       IF (TCARD(1:1) /= '$') THEN
-         CALL FFIELD ( TCARD, IERR )
-         CALL MKJCARD ( SUBR_NAME, TCARD, JCARD )
-         NEWTAG = JCARD(1)
+         FIXED_FIELD = SCAN(TCARD, ','//ACHAR(9)) == 0
+         IF (FIXED_FIELD) THEN
+            NEWTAG = TCARD(1:8)
+         ELSE
+            CALL FFIELD ( TCARD, IERR )
+            CALL MKJCARD ( SUBR_NAME, TCARD, JCARD )
+            NEWTAG = JCARD(1)
+         ENDIF
+
          IF (NEWTAG == OLDTAG) THEN
             ICONT = 1
          ELSE IF ((OLDTAG(1:1) == '+') .AND. (NEWTAG(1:1) == ' ') .AND. (OLDTAG(2:8) == NEWTAG(2:8))) THEN
@@ -275,6 +282,7 @@
             BACKSPACE(IN1)
             RETURN
          ENDIF
+         IF (FIXED_FIELD) CALL FFIELD ( TCARD, IERR )
          CARD = TCARD
       ELSE
          BACKSPACE(IN1)

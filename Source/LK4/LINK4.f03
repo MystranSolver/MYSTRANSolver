@@ -87,6 +87,7 @@
       USE INVERSE_POWER, ONLY         :  EIG_INV_PWR
       USE LANCZOS, ONLY               :  EIG_LANCZOS_ARPACK, EIG_LANCZOS_ARPACK_ADAPTIVE
       USE EIGEN_SUPPORT, ONLY         :  CALC_GEN_MASS, RENORM_ON_MASS, EIG_SUMMARY
+      USE RUN_TIMING, ONLY            :  START_OPERATION_TIMING, END_OPERATION_TIMING, TIMING_EIGEN
 
       USE DATE_TIME_UTILS, ONLY       :  OURDAT, OURTIM, TIME_INIT
       USE TEMP_FILE_READERS, ONLY     :  READ_L1A, READ_L1M
@@ -494,6 +495,7 @@ m_lp: DO ITER = 1, N_MODES_ITER
          ENDIF
 
          ! Solve eigenvalue problem
+         CALL START_OPERATION_TIMING ( TIMING_EIGEN )
          IF ((EIG_METH(1:3) == 'GIV') .OR. (EIG_METH(1:4) == 'MGIV')) THEN
             CALL EIG_GIV_MGIV
 
@@ -516,6 +518,8 @@ m_lp: DO ITER = 1, N_MODES_ITER
             CALL OUTA_HERE ( 'Y' )                            ! Coding error, so quit
 
          ENDIF
+
+         CALL END_OPERATION_TIMING
 
          ! For BUCKLING (always single-iter) we can deallocate KLLD inline. For MODES we keep MLL alive across iterations
          ! and dealloc it after the loop, since each iteration's eigensolver needs MLL/MLLn for the eigenproblem.

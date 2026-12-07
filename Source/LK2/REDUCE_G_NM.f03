@@ -79,6 +79,7 @@
       USE FILE_LIFECYCLE, ONLY        :  FILERR, FILE_CLOSE, FILE_OPEN
       USE TEMP_FILE_WRITERS, ONLY     :  WRITE_DOF_TABLES
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
+      USE RUN_TIMING, ONLY            :  START_OPERATION_TIMING, END_OPERATION_TIMING, TIMING_REDUCTION
 
       IMPLICIT NONE
 
@@ -167,7 +168,9 @@
             MODNAM = '  SOLVE FOR GMN CONSTRAINT MATRIX'
             WRITE(SC1,2092) MODNAM,HOUR,MINUTE,SEC,SFRAC
 
+            CALL START_OPERATION_TIMING ( TIMING_REDUCTION )
             CALL SOLVE_GMN ( PART_VEC_G_NM, PART_VEC_M )   ! First, solve for GMN
+            CALL END_OPERATION_TIMING
       !xx   WRITE(SC1,  * )                                ! Advance 1 line for screen messages
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate RMG', CR13   ;   CALL DEALLOCATE_SPARSE_MAT ( 'RMG' )
 
@@ -2661,7 +2664,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
       USE SPARSE_FORMAT_CONVERSION, ONLY:  SPARSE_CRS_SPARSE_CCS, SPARSE_CRS_TO_FULL
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_GRID_AND_COMP
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, DEALLOCATE_SCR_MAT
-      USE SUPERLU_ADAPTERS, ONLY      :  FBS_SUPRLU, SYM_MAT_DECOMP_SUPRLU
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE, SYM_MAT_DECOMP_SPARSE
       USE FILE_LIFECYCLE, ONLY        :  FILE_CLOSE
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_COL
       USE SORTING, ONLY               :  SORT_INT2_REAL1
@@ -2900,7 +2903,8 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
       USE SPARSE_MATRICES, ONLY       :  I_RMN, J_RMN, RMN, I_RMM, J_RMM, RMM, I2_GMN, I_GMN, J_GMN, GMN
       USE SCRATCH_MATRICES, ONLY      :  I_CCS1, J_CCS1, CCS1
       USE FULL_MATRICES, ONLY         :  RMM_FULL
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
+      USE SPARSE_SOLVER_ADAPTERS, ONLY : FREE_SPARSE_FACTORS
 
 ! Interface module not needed for subr's DGETRF and DGETRS. These are "CONTAIN'ed" in module LAPACK_LIN_EQN_DPB, which
 ! is "USE'd" above
@@ -2931,7 +2935,6 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
 
       REAL(DOUBLE)                    :: BETA              ! Multiple for rhs for use in subr FBS
-      REAL(DOUBLE)                    :: DUM_COL(NDOFM)    ! Temp variable used in SuperLU
       REAL(DOUBLE)                    :: EPS1              ! A small number to compare real zero
       REAL(DOUBLE)                    :: GMN_COL(NDOFM)    ! A column of GMN solved for herein
       REAL(DOUBLE)                    :: RMN_COL(NDOFM)    ! A column of RMN. The solution for GMN_COL is from RMM*GMN_COL = RMN_COL
@@ -2983,14 +2986,14 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
          ENDIF
 
-      ELSE IF (SOLLIB == 'SPARSE  ') THEN
+      ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
             SLU_INFO = 0
             CALL ALLOCATE_SCR_CCS_MAT ( 'CCS1', NDOFM, NTERM_RMM, SUBR_NAME )
             CALL SPARSE_CRS_SPARSE_CCS ( NDOFM, NDOFM, NTERM_RMM, 'RMM', I_RMM, J_RMM, RMM, 'CCS1', J_CCS1, I_CCS1, CCS1, 'Y')
-            CALL SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME, 'RMM', 'M ', NDOFM, NTERM_RMM, J_CCS1, I_CCS1, CCS1, SLU_INFO )
+            CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'RMM', 'M ', NDOFM, NTERM_RMM, J_CCS1, I_CCS1, CCS1, SLU_INFO )
 
          ELSE
 
@@ -3070,11 +3073,11 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
                ENDIF
 
-            ELSE IF (SOLLIB == 'SPARSE  ') THEN
+            ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                   SLU_INFO = 0
-                  CALL FBS_SUPRLU ( SUBR_NAME, 'RMM', NDOFM, NTERM_RMM, J_CCS1, I_CCS1, CCS1, J, RMN_COL, SLU_INFO )
+                  CALL FBS_SPARSE ( SUBR_NAME, 'RMM', NDOFM, NTERM_RMM, J_CCS1, I_CCS1, CCS1, J, RMN_COL, SLU_INFO )
 
                ELSE
 
@@ -3113,20 +3116,16 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
       CALL DEALLOCATE_SCR_MAT ( 'CCS1' )
       CALL DEALLOCATE_FULL_MAT ( 'RMM_FULL' )
 
-FreeS:IF (SOLLIB == 'SPARSE  ') THEN                       ! Last, free the storage allocated inside SuperLU
+FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       ! Free the sparse factors.
 
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
-            DO J=1,NDOFM                                         ! Need a null col of loads when SuperLU is called to factor KLL
-               DUM_COL(J) = ZERO                                  ! (only because it appears in the calling list)
-            ENDDO
-
-            CALL C_FORTRAN_DGSSV( 3, NDOFM, NTERM_RMM, 1, RMM, I_RMM, J_RMM, DUM_COL, NDOFM, SLU_FACTORS, SLU_INFO )
+            CALL FREE_SPARSE_FACTORS
 
             IF (SLU_INFO .EQ. 0) THEN
-               WRITE (*,*) 'SUPERLU STORAGE FREED'
+               WRITE (*,*) 'SPARSE SOLVER STORAGE FREED'
             ELSE
-               WRITE(*,*) 'SUPERLU STORAGE NOT FREED. INFO FROM SUPERLU FREE STORAGE ROUTINE = ', SLU_INFO
+               WRITE(*,*) 'SPARSE SOLVER STORAGE NOT FREED. INFO = ', SLU_INFO
             ENDIF
 
          ENDIF

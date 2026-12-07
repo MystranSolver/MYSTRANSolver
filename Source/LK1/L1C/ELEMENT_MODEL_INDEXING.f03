@@ -187,7 +187,7 @@
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, IN4FIL_NUM, NUM_IN4_FILES
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, DEDAT_Q4_SHELL_KEY, DEDAT_T3_SHELL_KEY, DEDAT_Q8_SHELL_KEY, FATAL_ERR,      &
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, DEDAT_Q4_SHELL_KEY, DEDAT_T3_SHELL_KEY, DEDAT_Q8_SHELL_KEY, DEDAT_T6_SHELL_KEY, FATAL_ERR,      &
                                          MPCOMP0, MPCOMP_PLIES, NCMASS, NELE, NMATL, NPBAR, NPBEAM,                                &
                                          NPBUSH, NPCOMP, NPELAS, NPMASS, NPROD, npshear, NPSHEL, NPSOLID, NPUSER1, NPUSERIN
       USE TIMDAT, ONLY                :  TSEC
@@ -318,7 +318,8 @@
                FATAL_ERR = FATAL_ERR + 1
             ENDIF
                                                            ! Process property ID's for shell elements
-         ELSE IF ((ETYPE(I)(1:5) == 'QUAD4') .OR. (ETYPE(I)(1:5) == 'TRIA3') .OR. (ETYPE(I)(1:5) == 'QUAD8')) THEN
+         ELSE IF ((ETYPE(I)(1:5) == 'QUAD4') .OR. (ETYPE(I)(1:5) == 'TRIA3') .OR. (ETYPE(I)(1:5) == 'QUAD8') .OR.                &
+                  (ETYPE(I)(1:5) == 'TRIA6')) THEN
             PROPERTY_ID = EDAT(EPNTK+1)
             FOUND_PSHEL = 'N'
             DO J = 1,NPSHEL                                ! Search PSHEL to see if we find ID
@@ -334,6 +335,8 @@
                   EDAT(EPNTK+DEDAT_Q4_SHELL_KEY) = 1       !     flag for QUAD's using PSHELL is 1
                ELSE IF (ETYPE(I)(1:5) == 'TRIA3') THEN
                   EDAT(EPNTK+DEDAT_T3_SHELL_KEY) = 1       !     flag for TRIA's using PSHELL is 1
+               ELSE IF (ETYPE(I)(1:5) == 'TRIA6') THEN
+                  EDAT(EPNTK+DEDAT_T6_SHELL_KEY) = 1       !     flag for TRIA6's (1 = PSHELL, 2 = PCOMP)
                ELSE IF (ETYPE(I)(1:5) == 'QUAD8') THEN
                   EDAT(EPNTK+DEDAT_Q8_SHELL_KEY) = 1       !     flag for QUAD8's using PSHELL is 1
                ENDIF
@@ -353,6 +356,8 @@
                   EDAT(EPNTK+DEDAT_Q4_SHELL_KEY) = 2       !     flag for QUAD's using PCOMP is 2
                ELSE IF (ETYPE(I)(1:5) == 'TRIA3') THEN
                   EDAT(EPNTK+DEDAT_T3_SHELL_KEY) = 2       !     flag for TRIA's using PCOMP  is 2
+               ELSE IF (ETYPE(I)(1:5) == 'TRIA6') THEN
+                  EDAT(EPNTK+DEDAT_T6_SHELL_KEY) = 2       !     flag for TRIA6's (1 = PSHELL, 2 = PCOMP)
                ELSE IF (ETYPE(I)(1:5) == 'QUAD8') THEN
                   EDAT(EPNTK+DEDAT_Q8_SHELL_KEY) = 2       !     flag for QUAD8's using PCOMP  is 2
                ENDIF
@@ -712,13 +717,14 @@ j_do:    DO J=1,NPMASS
                                          MPSOLID, MPUSER1,MPUSERIN, MRMATLC, MRPBAR, MRPBEAM, MRPBUSH, MRPELAS, MRPROD, MPSHEAR,   &
                                          MRPSHEAR, MRPSHEL, MRPUSER1, NBAROFF, NBUSHOFF, NEDAT, NELE, NMATANGLE, NMATL, MPCOMP0,   &
                                          MRPCOMP0, MPCOMP_PLIES, MRPCOMP_PLIES, MUSERIN_MAT_NAMES, NPBAR, NPBEAM, NPBUSH, NPCOMP,  &
-                                         NPELAS, NPLATEOFF, NPLATETHICK, NPROD, NPSHEAR, NPSHEL, NPSOLID, NPUSER1, NPUSERIN, NVVEC
+                                         NPELAS, NPLATEOFF, NPLATETHICK, NPROD, NPSHEAR, NPSHEL, NPSOLID, NPUSER1, NPUSERIN, NVVEC, &
+                                         NGRID, MGRID_SNORM
       USE PARAMS, ONLY                :  CBMIN3, CBMIN4, IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  BAROFF, BUSHOFF, EDAT, EOFF, EPNT, ESORT1, ESORT2, ETYPE, MATANGLE, MATL, RMATL,PBAR,     &
                                          RPBAR, PBEAM, RPBEAM, PBUSH, RPBUSH, PCOMP, RPCOMP, PELAS, RPELAS, PROD, RPROD, PSHEAR,   &
                                          RPSHEAR, PSHEL, RPSHEL, PSOLID, PUSER1, RPUSER1, PUSERIN, PLATEOFF, PLATETHICK,           &
-                                         USERIN_MAT_NAMES, VVEC
+                                         USERIN_MAT_NAMES, VVEC, GRID_SNORM
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ELSAVE'
@@ -1001,7 +1007,15 @@ j_do:    DO J=1,NPMASS
          WRITE(L1G) MATANGLE(I)
       ENDDO
 
+! Write normalized grid surface normals
 
+      DATA_SET_NAME = 'GRID SURFACE NORMALS'
+      WRITE(L1G) DATA_SET_NAME
+      WRITE(L1G) NGRID
+      WRITE(L1G) MGRID_SNORM
+      DO I = 1,NGRID
+         WRITE(L1G) (GRID_SNORM(I,J),J=1,MGRID_SNORM)
+      ENDDO
 
       RETURN
 

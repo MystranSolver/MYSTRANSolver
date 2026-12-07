@@ -1649,13 +1649,13 @@
       END SUBROUTINE OPNERR
 
 
-      SUBROUTINE OUTA_HERE ( WRITE_TO_L1A )
+      SUBROUTINE OUTA_HERE ( WRITE_TO_L1A, STARTUP )
 
 ! Routine called when MYSTRAN has to stop due to some error. Writes the termination message and stops.
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
 
-      USE IOUNT1, ONLY                :  BUGOUT, F06FIL, SC1,                                                 &
+      USE IOUNT1, ONLY                :  BUGOUT, F06, F06FIL, SC1,                                                 &
                                          BUGSTAT, BUGSTAT_OLD, ERRSTAT, ERRSTAT_OLD,                          &
                                          OP2STAT, L1A, LINK1A, L1ASTAT
 
@@ -1664,20 +1664,34 @@
       USE PARAMS, ONLY                :  SUPWARN
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
+      USE RUN_TIMING, ONLY            :  FINISH_RUN_TIMING, WRITE_RUN_TIMING
 
       IMPLICIT NONE
 
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'OUTA_HERE'
       CHARACTER( 1*BYTE), INTENT(IN)  :: WRITE_TO_L1A      ! Y/N indicator of whether to call subr WRITE_L1A
+      LOGICAL, OPTIONAL, INTENT(IN)   :: STARTUP
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT status while deleting LINK1A
       LOGICAL                         :: L1A_OPEN          ! Whether LINK1A is currently open
       LOGICAL                         :: L1A_EXIST         ! Whether LINK1A exists on disk
+      LOGICAL                         :: F06_OPEN
 
 
 
 ! **********************************************************************************************************************************
 
+      CALL FINISH_RUN_TIMING ( .TRUE. )
+      CALL WRITE_RUN_TIMING ( SC1 )
+      INQUIRE ( UNIT=F06, OPENED=F06_OPEN )
+      IF (F06_OPEN .AND. F06 /= SC1) CALL WRITE_RUN_TIMING ( F06 )
+
+      IF (PRESENT(STARTUP)) THEN
+         IF (STARTUP) THEN
+            WRITE(SC1,'(A)') ' PROCESSING TERMINATED DUE TO FATAL ERRORS.'
+            STOP 1
+         ENDIF
+      ENDIF
 
 ! Write termination messages and close output files
 
@@ -1807,8 +1821,8 @@
                                          L3A_MSG, L4A_MSG, L4B_MSG, L4C_MSG, L4D_MSG, L5A_MSG, L5B_MSG, OP2_MSG, OU4_MSG
       USE SCONTR
       USE TIMDAT, ONLY                :  STIME, TSEC
-      USE PARAMS, ONLY                :  CBMIN3, CBMIN4, ELFORCEN, HEXAXIS, IORQ1B, IORQ1M, IORQ1S, IORQ2B, IORQ2T,&
-                                         MATSPARS, MIN4TRED, QUAD4TYP, QUADAXIS, SPARSTOR, TRIA3TYP
+      USE PARAMS, ONLY                :  CBMIN3, CBMIN4, COUPMASS, ELFORCEN, HEXAXIS, IORQ1B, IORQ1M, IORQ1S, IORQ2B, IORQ2T,&
+                                         K6ROT, MATSPARS, MIN4TRED, QUAD4TYP, QUADAXIS, SPARSTOR, TRIA3TYP, TRIA6TYP
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
 
@@ -2258,6 +2272,10 @@
       WRITE(L1A,193) CBMIN3  , 'PARAM CBMIN3   (needed for restart)'
       WRITE(L1A,193) CBMIN4  , 'PARAM CBMIN4   (needed for restart)'
       WRITE(L1A,191) TRIA3TYP, 'PARAM TRIA3TYP (needed for restart)'
+      WRITE(L1A,'(A)') 'MYSTRAN_L1A_SHELL_V3'
+      WRITE(L1A,192) COUPMASS, 'PARAM COUPMASS (needed for restart)'
+      WRITE(L1A,193) K6ROT  , 'PARAM K6ROT    (needed for restart)'
+      WRITE(L1A,191) TRIA6TYP, 'PARAM TRIA6TYP (needed for restart)'
 
 ! Write COMM
 

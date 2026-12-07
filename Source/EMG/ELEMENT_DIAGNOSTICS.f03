@@ -1150,6 +1150,7 @@
             WRITE(BUG,*)
 
             IF ((TYPE(1:4) == 'BUSH' ) .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:6) == 'USERIN') .OR.   &
+                (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8') .OR.                                                             &
                 (TYPE(1:4) == 'HEXA' ) .OR. (TYPE(1:5) == 'PENTA') .OR. (TYPE(1:5) == 'TETRA')) THEN
 
                DO K=1,NUM_STRESS_MATS

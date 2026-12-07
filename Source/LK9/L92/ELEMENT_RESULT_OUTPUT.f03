@@ -845,12 +845,12 @@ elems_2: DO J = 1,NELE
       DO I=1,METYPE
          DO J=1,NELE
             IF((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'QUAD8') .OR.                     &
-               (ETYPE(J)(1:5) == 'SHEAR') .OR. (ETYPE(J)(1:6) == 'USERIN')) THEN
+               (ETYPE(J)(1:5) == 'SHEAR') .OR. (ETYPE(J)(1:6) == 'USERIN') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                IF (ETYPE(J) == ELMTYP(I)) THEN
                   call is_elem_pcomp_props ( j )
                   if (pcomp_props == 'N') then
                      IF ((FORC_LOC == 'CORNER  ') .OR.                                                                             &
-                         (ETYPE(J)(1:5) == 'QUAD8')) THEN
+                         (ETYPE(J)(1:5) == 'QUAD8') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                         NUM_PTS(I) = NUM_SEi(I)
                      ELSE
                         NUM_PTS(I) = 1
@@ -893,12 +893,12 @@ elems_3: DO J = 1,NELE
                EID   = EDAT(EPNT(J))
                TYPE  = ETYPE(J)
                IF((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'QUAD8') .OR.                  &
-                  (ETYPE(J)(1:5) == 'SHEAR') .OR. (ETYPE(J)(1:6) == 'USERIN')) THEN
+                  (ETYPE(J)(1:5) == 'SHEAR') .OR. (ETYPE(J)(1:6) == 'USERIN') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                   IF (ETYPE(J) == ELMTYP(I)) THEN
                      ELOUT_ELFE = IAND(ELOUT(J,INT_SC_NUM),IBIT(ELOUT_ELFE_BIT))
                      IF (ELOUT_ELFE > 0) THEN
                         IF((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'QUAD8') .OR.         &
-                           (ETYPE(J)(1:5) == 'SHEAR')) THEN
+                           (ETYPE(J)(1:5) == 'SHEAR') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                            OPT(4) = 'Y'
                         ENDIF
                         DO K=0,MBUG-1
@@ -922,9 +922,17 @@ elems_3: DO J = 1,NELE
                         STRESS_OUT(:,1) = STRESS_RAW(:,1)  ! Set STRAIN_OUT for NUM_PTS(I) = 1
 
                         IF ((FORC_LOC == 'CORNER  ') .OR.                                                                          &
-                            (ETYPE(J)(1:5) == 'QUAD8')) THEN
+                            (ETYPE(J)(1:5) == 'QUAD8') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
 
-                           IF (TYPE(1:5) == 'QUAD4') THEN
+                           IF (TYPE(1:5) == 'TRIA6') THEN  ! Evaluated directly at the centroid and corners, element system
+
+                              STRESS_OUT(:,1:NUM_PTS(I)) = STRESS_RAW(:,1:NUM_PTS(I))
+
+                              ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                              ! output system), for stresses, strains and element forces alike.
+                              STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
+
+                           ELSE IF (TYPE(1:5) == 'QUAD4') THEN
 
                                                            ! Extrapolate stress to corners
                               CALL POLYNOM_FIT_STRE_STRN ( STRESS_RAW, 9, NUM_PTS(I), STRESS_OUT, STRESS_OUT_PCT_ERR,              &
@@ -932,20 +940,16 @@ elems_3: DO J = 1,NELE
 
                            ELSEIF (ETYPE(J)(1:5) == 'QUAD8') THEN
 
-                                                           ! Extrapolate stress to corners
-                              CALL POLYNOM_FIT_STRE_STRN ( STRESS_RAW, 9, NUM_PTS(I), STRESS_OUT, STRESS_OUT_PCT_ERR,              &
-                                STRESS_OUT_ERR_INDEX, PCT_ERR_MAX )
-
-                                                           ! Transfrom stress to element coordinate system
-                              DO M=2,NUM_PTS(I)
+                                                           ! Evaluated directly at the centroid and corners in the local system
+                                                           ! of each point; rotate to the element (output) system there.
+                              DO M=1,NUM_PTS(I)
+                                 STRESS_OUT(:,M) = STRESS_RAW(:,M)
                                  CALL PLANE_COORD_TRANS_21( SHELL_STR_ANGLE( M ), TEL, '')
                                  CALL TRANSFORM_SHELL_STR( TEL, STRESS_OUT(:,M), ONE)
                               ENDDO
-
-                                                           ! Center stress is the average of corner stress in element coordinates.
-                                                           ! In MSC, the center force and moment resultants are the average but
-                                                           ! this is equivalent.
-                              STRESS_OUT(:,1) = (STRESS_OUT(:,2) + STRESS_OUT(:,3) + STRESS_OUT(:,4) + STRESS_OUT(:,5)) / FOUR
+                              ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                              ! output system), for stresses, strains and element forces alike.
+                              STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                            ENDIF
 
@@ -1561,7 +1565,7 @@ elems_1: DO J = 1,NELE
                       (ETYPE(J)(1:4) == 'HEXA') .OR.                                                                               &
                       (ETYPE(J)(1:5) == 'PENTA') .OR.                                                                              &
                       (ETYPE(J)(1:5) == 'TETRA') .OR.                                                                              &
-                      (ETYPE(J)(1:5) == 'QUAD8')) THEN
+                      (ETYPE(J)(1:5) == 'QUAD8') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                      NUM_PTS(I) = NUM_SEi(I)
                   ELSE
                      NUM_PTS(I) = 1
@@ -1616,25 +1620,28 @@ elems_5: DO J = 1,NELE
                       (TYPE(1:4) == 'HEXA') .OR.                                                                                   &
                       (TYPE(1:5) == 'PENTA') .OR.                                                                                  &
                       (TYPE(1:5) == 'TETRA') .OR.                                                                                  &
-                      (TYPE(1:5) == 'QUAD8')) THEN
+                      (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
 
-                     IF (TYPE(1:5) == 'QUAD4') THEN
+                     IF (TYPE(1:5) == 'TRIA6') THEN        ! Evaluated directly at the centroid and corners, element system
+                        STRESS_OUT(:,1:NUM_PTS(I)) = STRESS_RAW(:,1:NUM_PTS(I))
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
+
+                     ELSE IF (TYPE(1:5) == 'QUAD4') THEN
                         CALL POLYNOM_FIT_STRE_STRN ( STRESS_RAW, 9, NUM_PTS(I), STRESS_OUT, STRESS_OUT_PCT_ERR,                    &
                                                      STRESS_OUT_ERR_INDEX, PCT_ERR_MAX )
 
-                     ELSE IF (TYPE(1:5) == 'QUAD8') THEN
-                        CALL POLYNOM_FIT_STRE_STRN ( STRESS_RAW, 9, NUM_PTS(I), STRESS_OUT, STRESS_OUT_PCT_ERR,                    &
-                                                     STRESS_OUT_ERR_INDEX, PCT_ERR_MAX )
-
-                                                           ! Transform stress from the cartesian local coordinate system to
-                                                           ! the element coordinate system
-                        DO M=2,NUM_PTS(I)
+                     ELSE IF (TYPE(1:5) == 'QUAD8') THEN   ! Evaluated directly at the centroid and corners in the local system
+                                                           ! of each point; rotate to the element (output) system there.
+                        DO M=1,NUM_PTS(I)
+                           STRESS_OUT(:,M) = STRESS_RAW(:,M)
                            CALL PLANE_COORD_TRANS_21( SHELL_STR_ANGLE( M ), TEL, '')
                            CALL TRANSFORM_SHELL_STR( TEL, STRESS_OUT(:,M), ONE)
                         ENDDO
-                                                           ! Center stress is the average of corner stress in element coordinates.
-                                                           ! This is how MSC does it.
-                        STRESS_OUT(:,1) = (STRESS_OUT(:,2) + STRESS_OUT(:,3) + STRESS_OUT(:,4) + STRESS_OUT(:,5)) / FOUR
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                      ELSE IF ((TYPE(1:4) == 'HEXA') .OR.                                                                           &
                               (TYPE(1:5) == 'PENTA') .OR.                                                                          &
@@ -1659,7 +1666,8 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
 
                         CALL GET_STRESS_ITEM_DATA
 
-                        IF ((TYPE == 'BAR     ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'SHEAR   ')) THEN
+                        IF ((TYPE == 'BAR     ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'SHEAR   ') .OR.      &
+                            (TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
                            DO L=1,2
                               DO K=1,NUM_OTM_ENTRIES
                                  OT4_EROW = OT4_EROW + 1
@@ -1711,6 +1719,10 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
                            POLY_FIT_ERR(NUM_OGEL_ROWS)       = STRESS_OUT_PCT_ERR(M)
                            POLY_FIT_ERR_INDEX(NUM_OGEL_ROWS) = STRESS_OUT_ERR_INDEX(M)
                         ENDIF
+                     ENDIF
+                     IF ((TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN   ! No extrapolation, so no fit error
+                        POLY_FIT_ERR(NUM_OGEL_ROWS)       = ZERO
+                        POLY_FIT_ERR_INDEX(NUM_OGEL_ROWS) = 1
                      ENDIF
                      DO K=1,ELGP
                         GID_OUT_ARRAY(NUM_OGEL_ROWS,K+1) = AGRID(K)
@@ -2367,7 +2379,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
          STRESS_ITEM( 8) = 'MS-Tension          '  ;  STRESS_ITEM(17) = 'MS-Compression      '
          STRESS_ITEM( 9) = 'Torsional Stress    '  ;  STRESS_ITEM(18) = 'MS-Torsion          '
 
-      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
          NUM_OTM_ENTRIES = 10
          STRESS_ITEM( 1) = 'Fibre Dist      -Z1 '  ;  STRESS_ITEM(11) = 'Fibre Dist      +Z1 '
          STRESS_ITEM( 2) = 'Normal X Stress -Z1 '  ;  STRESS_ITEM(12) = 'Normal X Stress +Z1 '
@@ -2533,7 +2545,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
       DO I=1,METYPE                                        ! Only count requests for elem types that can have strain output
          IF((ELMTYP(I)(1:5) == 'TRIA3') .OR. (ELMTYP(I)(1:5) == 'QUAD4') .OR. (ELMTYP(I)(1:5) == 'SHEAR') .OR.                     &
             (ELMTYP(I)(1:4) == 'HEXA' ) .OR. (ELMTYP(I)(1:5) == 'PENTA') .OR. (ELMTYP(I)(1:5) == 'TETRA') .OR.                     &
-            (ELMTYP(I)(1:4) == 'BUSH' ) .OR. (ELMTYP(I)(1:5) == 'QUAD8')) THEN
+            (ELMTYP(I)(1:4) == 'BUSH' ) .OR. (ELMTYP(I)(1:5) == 'QUAD8') .OR. (ELMTYP(I)(1:5) == 'TRIA6')) THEN
             DO J=1,NELE
                CALL IS_ELEM_PCOMP_PROPS ( J )
                IF (PCOMP_PROPS == 'N') THEN
@@ -2543,7 +2555,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
                       (ETYPE(J)(1:4) == 'HEXA') .OR.                                                                               &
                       (ETYPE(J)(1:5) == 'PENTA') .OR.                                                                              &
                       (ETYPE(J)(1:5) == 'TETRA') .OR.                                                                              &
-                      (ETYPE(J)(1:5) == 'QUAD8')) THEN
+                      (ETYPE(J)(1:5) == 'QUAD8') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                         NUM_PTS(I) = NUM_SEi(I)
                      ELSE
                         NUM_PTS(I) = 1
@@ -2599,26 +2611,28 @@ elems_7: DO J = 1,NELE
                       (TYPE(1:4) == 'HEXA') .OR.                                                                                   &
                       (TYPE(1:5) == 'PENTA') .OR.                                                                                  &
                       (TYPE(1:5) == 'TETRA') .OR.                                                                                  &
-                      (TYPE(1:5) == 'QUAD8')) THEN
+                      (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
 
-                     IF (TYPE(1:5) == 'QUAD4') THEN
+                     IF (TYPE(1:5) == 'TRIA6') THEN        ! Evaluated directly at the centroid and corners, element system
+                        STRAIN_OUT(:,1:NUM_PTS(I)) = STRAIN_RAW(:,1:NUM_PTS(I))
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRAIN_OUT(:,1) = SUM(STRAIN_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
+
+                     ELSE IF (TYPE(1:5) == 'QUAD4') THEN
                         CALL POLYNOM_FIT_STRE_STRN ( STRAIN_RAW, 9, NUM_PTS(I), STRAIN_OUT, STRAIN_OUT_PCT_ERR,                    &
                                                      STRAIN_OUT_ERR_INDEX, PCT_ERR_MAX )
 
-                     ELSE IF (TYPE(1:5) == 'QUAD8') THEN
-                        CALL POLYNOM_FIT_STRE_STRN ( STRAIN_RAW, 9, NUM_PTS(I), STRAIN_OUT, STRAIN_OUT_PCT_ERR,                    &
-                                                     STRAIN_OUT_ERR_INDEX, PCT_ERR_MAX )
-
-                                                           ! Transform strain from the cartesian local coordinate system to
-                                                           ! the element coordinate system
+                     ELSE IF (TYPE(1:5) == 'QUAD8') THEN   ! Evaluated directly at the centroid and corners in the local system
+                                                           ! of each point; rotate to the element (output) system there.
                         DO M=1,NUM_PTS(I)
+                           STRAIN_OUT(:,M) = STRAIN_RAW(:,M)
                            CALL PLANE_COORD_TRANS_21( SHELL_STR_ANGLE( M ), TEL, '')
                            CALL TRANSFORM_SHELL_STR( TEL, STRAIN_OUT(:,M), TWO)
                         ENDDO
-
-                                                           ! Center strain is the average of corner strain in element coordinates.
-                                                           ! This is how MSC does it.
-                        STRAIN_OUT(:,1) = (STRAIN_OUT(:,2) + STRAIN_OUT(:,3) + STRAIN_OUT(:,4) + STRAIN_OUT(:,5)) / FOUR
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRAIN_OUT(:,1) = SUM(STRAIN_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                      ELSE IF ((TYPE(1:4) == 'HEXA') .OR.                                                                           &
                               (TYPE(1:5) == 'PENTA') .OR.                                                                          &
@@ -2642,7 +2656,8 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
 
                         CALL GET_STRAIN_ITEM_DATA
 
-                        IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'SHEAR   ')) THEN
+                        IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'SHEAR   ') .OR. (TYPE == 'TRIA6   ') .OR.  &
+                            (TYPE == 'QUAD8   ')) THEN
                            DO L=1,2
                               DO K=1,NUM_OTM_ENTRIES
                                  OT4_EROW = OT4_EROW + 1
@@ -2694,6 +2709,10 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
                            POLY_FIT_ERR(NUM_OGEL_ROWS)       = STRAIN_OUT_PCT_ERR(M)
                            POLY_FIT_ERR_INDEX(NUM_OGEL_ROWS) = STRAIN_OUT_ERR_INDEX(M)
                         ENDIF
+                     ENDIF
+                     IF ((TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN   ! No extrapolation, so no fit error
+                        POLY_FIT_ERR(NUM_OGEL_ROWS)       = ZERO
+                        POLY_FIT_ERR_INDEX(NUM_OGEL_ROWS) = 1
                      ENDIF
                      DO K=1,ELGP
                         GID_OUT_ARRAY(NUM_OGEL_ROWS,K+1) = AGRID(K)
@@ -3147,7 +3166,7 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
          STRAIN_ITEM( 3) = 'Torsional Strain    '
          STRAIN_ITEM( 4) = 'MS - Torsion        '
 
-      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4')) THEN
+      ELSE IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'TRIA6') .OR. (TYPE(1:5) == 'QUAD8')) THEN
          NUM_OTM_ENTRIES = 10
          STRAIN_ITEM( 1) = 'Fibre Dist      -Z1 '  ;  STRAIN_ITEM(11) = 'Fibre Dist      +Z1 '
          STRAIN_ITEM( 2) = 'Normal X Strain -Z1 '  ;  STRAIN_ITEM(12) = 'Normal X Strain +Z1 '

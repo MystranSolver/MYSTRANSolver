@@ -1166,6 +1166,15 @@ stfpnt0:          DO                                       ! so, run this loop u
          CALL DEALLOCATE_TEMPLATE
       ENDIF
 
+! Set LTERM to the number of terms actually in the matrix BEFORE STF3 is reallocated below, so that it is reallocated with the
+! exact amount of memory it needs (subr ALLOCATE_STF_ARRAYS sizes STF3 from LTERM_KGG, or LTERM_KGGD)
+
+      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
+         LTERM_KGGD = MAX(NTERM,1)
+      ELSE
+         LTERM_KGG  = MAX(NTERM,1)
+      ENDIF
+
 ! Open a scratch file that will be used to write array STF3 so that we can deallocate them and then reallocate them with the exact
 ! amount of memory they need (so we do have wasted memory going into subr SPARSE_KGG)
 
@@ -1179,23 +1188,25 @@ stfpnt0:          DO                                       ! so, run this loop u
       ENDIF
       REWIND (SCR(1))
 
-      DO I=1,NTERM
-         WRITE(SCR(1)) STF3(I)
-      ENDDO
+      WRITE(SCR(1)) STF3(1:NTERM)                          ! One record with all of the terms
       CALL DEALLOCATE_STF_ARRAYS ( 'STF3' )
 
       CALL ALLOCATE_STF_ARRAYS ( 'STF3', SUBR_NAME )
+      IF (SIZE(STF3) < NTERM) THEN
+         WRITE(ERR,1624) SUBR_NAME, 'STIFFNESS', 'LTERM', SIZE(STF3)
+         WRITE(F06,1624) SUBR_NAME, 'STIFFNESS', 'LTERM', SIZE(STF3)
+         FATAL_ERR = FATAL_ERR + 1
+         CALL OUTA_HERE ( 'Y' )
+      ENDIF
 
       REWIND (SCR(1))
-      DO I=1,NTERM
-         READ(SCR(1),IOSTAT=IOCHK) STF3(I)
-         IF (IOCHK /= 0) THEN
-            REC_NO = J
-            CALL READERR ( IOCHK, SCRFIL, 'SCR FILE WITH STF3', REC_NO, OUNT )
-            CALL FILE_CLOSE ( SCR(1), SCRFIL, 'DELETE' )
-            CALL OUTA_HERE ( 'Y' )                         ! Error reading scratch file, so quit
-         ENDIF
-      ENDDO
+      READ(SCR(1),IOSTAT=IOCHK) STF3(1:NTERM)
+      IF (IOCHK /= 0) THEN
+         REC_NO = 1
+         CALL READERR ( IOCHK, SCRFIL, 'SCR FILE WITH STF3', REC_NO, OUNT )
+         CALL FILE_CLOSE ( SCR(1), SCRFIL, 'DELETE' )
+         CALL OUTA_HERE ( 'Y' )                            ! Error reading scratch file, so quit
+      ENDIF
       CALL FILE_CLOSE (SCR(1), SCRFIL, 'DELETE' )
 
 ! Reset LTERM and NTERM to appropriate values
@@ -1896,7 +1907,7 @@ deb_17:        IF (DEBUG(17) > 0) THEN
       USE DOF_NUMBERING, ONLY         :  TDOF_COL_NUM, TDOF_PROC
       USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM, GET_GRID_NUM_COMPS
       USE SORTING, ONLY               :  SORT_INT1_REAL1
-      USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS
+      USE MATRIX_FILE_IO, ONLY        :  MATRIX_TERM_STREAM, MATRIX_TERMS_BEGIN, MATRIX_TERMS_PUT, MATRIX_TERMS_END, WRITE_SPARSE_CRS
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  AUTOSPC_SUMMARY_MSGS
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
@@ -1904,6 +1915,7 @@ deb_17:        IF (DEBUG(17) > 0) THEN
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'SPARSE_KGG'
+      TYPE(MATRIX_TERM_STREAM)       :: STREAM
       CHARACTER(  7*BYTE)             :: ASPC_SUM_MSG1      ! Message to be printed out in the AUTOSPC summary table
       CHARACTER(100*BYTE)             :: ASPC_SUM_MSG2      ! Message to be printed out in the AUTOSPC summary table
       CHARACTER( 13*BYTE)             :: ASPC_SUM_MSG3      ! Message to be printed out in the AUTOSPC summary table
@@ -2006,6 +2018,7 @@ deb_17:        IF (DEBUG(17) > 0) THEN
       OUNT(2) = F06
       CALL FILE_OPEN ( L1L, LINK1L, OUNT, 'REPLACE', L1L_MSG, 'WRITE_STIME', 'UNFORMATTED', 'WRITE', 'REWIND', 'Y', 'N' )
       WRITE(L1L) NTERM_KGG
+      CALL MATRIX_TERMS_BEGIN ( STREAM, L1L, NTERM_KGG )
 
 ! Open SPC to write SPC1 records if KGG_SINGULARITY_PROC finds singularities
 
@@ -2090,7 +2103,7 @@ n_do:       DO N=1,NUM_NONZERO_IN_ROW                      ! Formulate the K-th 
 
 j_do3:      DO J=1,NUM_NONZERO_IN_ROW
                KTERM_KGG = KTERM_KGG + 1                    ! KTERM_KGG is a count on the no. records written
-               WRITE(L1L) KGG_ROW_NUM, RJ(J), RSTF(J)
+               CALL MATRIX_TERMS_PUT ( STREAM, KGG_ROW_NUM, RJ(J), RSTF(J) )
                J_KGG(KTERM_KGG) = RJ(J)
                  KGG(KTERM_KGG) = RSTF(J)
             ENDDO j_do3
@@ -2118,6 +2131,7 @@ j_do4:   DO J=1,NIND_GRDS_MPCS                           ! on MPC's since they m
          ENDIF
          CALL COUNTER_PROGRESS(I)
       ENDDO i_do
+      CALL MATRIX_TERMS_END ( STREAM )
       IF (DEBUG(17) > 0) THEN                              ! Write trailing seperator for DEBUG output
          WRITE(F06,9902)
       ENDIF

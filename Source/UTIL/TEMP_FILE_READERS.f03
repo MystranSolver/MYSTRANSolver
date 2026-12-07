@@ -86,8 +86,8 @@
                                          L3A_MSG, L4A_MSG, L4B_MSG, L4C_MSG, L4D_MSG, L5A_MSG, L5B_MSG, OP2_MSG, OU4_MSG, MAX_FIL
 
       USE SCONTR
-      USE PARAMS, ONLY                :  CBMIN3, CBMIN4, ELFORCEN, HEXAXIS, IORQ1B, IORQ1M, IORQ1S, IORQ2B, IORQ2T,&
-                                         MATSPARS, MIN4TRED, QUAD4TYP, QUADAXIS, SPARSTOR, TRIA3TYP
+      USE PARAMS, ONLY                :  CBMIN3, CBMIN4, COUPMASS, ELFORCEN, HEXAXIS, IORQ1B, IORQ1M, IORQ1S, IORQ2B, IORQ2T,&
+                                         K6ROT, MATSPARS, MIN4TRED, QUAD4TYP, QUADAXIS, SPARSTOR, TRIA3TYP, TRIA6TYP
 
 
       USE TIMDAT, ONLY                :  STIME, TSEC
@@ -106,6 +106,7 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'READ_L1A'
       CHARACTER(LEN=*), INTENT(IN)    :: CLOSE_STAT        ! STATUS when closing file LINK1A
       CHARACTER(80*BYTE)              :: MESSAG            ! File description. Used for error messaging
+      CHARACTER(32*BYTE)              :: SHELL_FORMAT
 
       INTEGER(LONG), PARAMETER        :: NUMIO      = 304  ! Number of terms in IOCHKI array
       INTEGER(LONG)                   :: I                 ! DO loop index
@@ -631,6 +632,34 @@
          ENDIF
       ENDDO
 
+      SHELL_FORMAT = ''
+      READ(L1A,'(A)',IOSTAT=IOCHKI(16)) SHELL_FORMAT
+      IF ((IOCHKI(16) /= 0) .OR. ((SHELL_FORMAT /= 'MYSTRAN_L1A_SHELL_V2') .AND. (SHELL_FORMAT /= 'MYSTRAN_L1A_SHELL_V3'))) THEN
+         WRITE(SC1,'(A)') ' *ERROR: INCOMPATIBLE LINK1A FORMAT. RUN THE ORIGINAL MODEL AGAIN BEFORE RESTARTING.'
+         CLOSE(L1A,STATUS='KEEP')
+         STOP 1                                             ! OUTA_HERE would delete the incompatible restart file.
+      ENDIF
+      IF (SHELL_FORMAT == 'MYSTRAN_L1A_SHELL_V3') THEN
+         READ(L1A,192,IOSTAT=IOCHKI(16)) COUPMASS
+         IF (IOCHKI(16) /= 0) THEN
+            WRITE(SC1,'(A)') ' *ERROR: INVALID COUPMASS IN LINK1A. RUN THE ORIGINAL MODEL AGAIN BEFORE RESTARTING.'
+            CLOSE(L1A,STATUS='KEEP')
+            STOP 1
+         ENDIF
+         READ(L1A,193,IOSTAT=IOCHKI(16)) K6ROT
+         IF (IOCHKI(16) /= 0) THEN
+            WRITE(SC1,'(A)') ' *ERROR: INVALID K6ROT IN LINK1A. RUN THE ORIGINAL MODEL AGAIN BEFORE RESTARTING.'
+            CLOSE(L1A,STATUS='KEEP')
+            STOP 1
+         ENDIF
+      ENDIF
+      READ(L1A,191,IOSTAT=IOCHKI(16)) TRIA6TYP
+      IF ((IOCHKI(16) /= 0) .OR. ((TRIA6TYP /= 'MITC6') .AND. (TRIA6TYP /= 'MITC6B'))) THEN
+         WRITE(SC1,'(A)') ' *ERROR: INVALID TRIA6TYP IN LINK1A. RUN THE ORIGINAL MODEL AGAIN BEFORE RESTARTING.'
+         CLOSE(L1A,STATUS='KEEP')
+         STOP 1
+      ENDIF
+
 ! Read COMM
 
       MESSAG = 'COMM                    '
@@ -1001,11 +1030,9 @@
       CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       IF (INT2 /= MTDOF  ) CALL DATA_SET_SIZE_ERROR ( LINK1C, NAME_Is, 'MTDOF', MTDOF, INT2 )
 
-      DO I=1,NDOFG
-         DO J=1,MTDOF
-            READ(L1C,IOSTAT=IOCHK) TDOFI(I,J)                                  ; REC_NO = REC_NO + 1
-            CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
-         ENDDO
+      DO I=1,NDOFG                                         ! One record per row of the table
+         READ(L1C,IOSTAT=IOCHK) TDOFI(I,1:MTDOF)                         ; REC_NO = REC_NO + 1
+         CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       ENDDO
 
 ! Read TDOF array
@@ -1025,11 +1052,9 @@
       CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       IF (INT2 /= MTDOF  ) CALL DATA_SET_SIZE_ERROR ( LINK1C, NAME_Is, 'MTDOF', MTDOF, INT2 )
 
-      DO I=1,NDOFG
-         DO J=1,MTDOF
-            READ(L1C,IOSTAT=IOCHK) TDOF(I,J)                                   ; REC_NO = REC_NO + 1
-            CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
-         ENDDO
+      DO I=1,NDOFG                                         ! One record per row of the table
+         READ(L1C,IOSTAT=IOCHK) TDOF(I,1:MTDOF)                          ; REC_NO = REC_NO + 1
+         CALL READ_CHK ( IOCHK, LINK1C, NAME_ShouldBe, REC_NO, OUNT )
       ENDDO
 
       CALL FILE_CLOSE ( L1C, LINK1C, 'KEEP' )

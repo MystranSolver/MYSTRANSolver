@@ -317,7 +317,9 @@
                                                            ! Change of curvature from uniform mid-surface scaling.
                                                            ! KAP_TH is zero for a flat element whose director is normal to it.
                                                            ! Through-thickness gradient (per unit TPRIME)
-               UNIT_PTE_G(1:6*ELGP) = UNIT_PTE_G(1:6*ELGP) + MATMUL( TRANSPOSE(BBI3), SHELL_DALP ) * INTFAC
+               UNIT_PTE_G(1:6*ELGP) = UNIT_PTE_G(1:6*ELGP) + MATMUL( TRANSPOSE(BMI3), SHELL_BALP ) * INTFAC                   &
+                                                           + MATMUL( TRANSPOSE(BBI3), SHELL_DALP ) * INTFAC
+                                                           ! (N = {B_alpha}g and M = {D_alpha}g for a gradient g)
 
                CALL THERM_CURV_AT_RS ( R, S, KAP_TH )
 
