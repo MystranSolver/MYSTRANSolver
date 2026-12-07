@@ -928,6 +928,10 @@ elems_3: DO J = 1,NELE
 
                               STRESS_OUT(:,1:NUM_PTS(I)) = STRESS_RAW(:,1:NUM_PTS(I))
 
+                              ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                              ! output system), for stresses, strains and element forces alike.
+                              STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
+
                            ELSE IF (TYPE(1:5) == 'QUAD4') THEN
 
                                                            ! Extrapolate stress to corners
@@ -943,6 +947,9 @@ elems_3: DO J = 1,NELE
                                  CALL PLANE_COORD_TRANS_21( SHELL_STR_ANGLE( M ), TEL, '')
                                  CALL TRANSFORM_SHELL_STR( TEL, STRESS_OUT(:,M), ONE)
                               ENDDO
+                              ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                              ! output system), for stresses, strains and element forces alike.
+                              STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                            ENDIF
 
@@ -1617,6 +1624,9 @@ elems_5: DO J = 1,NELE
 
                      IF (TYPE(1:5) == 'TRIA6') THEN        ! Evaluated directly at the centroid and corners, element system
                         STRESS_OUT(:,1:NUM_PTS(I)) = STRESS_RAW(:,1:NUM_PTS(I))
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                      ELSE IF (TYPE(1:5) == 'QUAD4') THEN
                         CALL POLYNOM_FIT_STRE_STRN ( STRESS_RAW, 9, NUM_PTS(I), STRESS_OUT, STRESS_OUT_PCT_ERR,                    &
@@ -1629,6 +1639,9 @@ elems_5: DO J = 1,NELE
                            CALL PLANE_COORD_TRANS_21( SHELL_STR_ANGLE( M ), TEL, '')
                            CALL TRANSFORM_SHELL_STR( TEL, STRESS_OUT(:,M), ONE)
                         ENDDO
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRESS_OUT(:,1) = SUM(STRESS_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                      ELSE IF ((TYPE(1:4) == 'HEXA') .OR.                                                                           &
                               (TYPE(1:5) == 'PENTA') .OR.                                                                          &
@@ -2602,6 +2615,9 @@ elems_7: DO J = 1,NELE
 
                      IF (TYPE(1:5) == 'TRIA6') THEN        ! Evaluated directly at the centroid and corners, element system
                         STRAIN_OUT(:,1:NUM_PTS(I)) = STRAIN_RAW(:,1:NUM_PTS(I))
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRAIN_OUT(:,1) = SUM(STRAIN_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                      ELSE IF (TYPE(1:5) == 'QUAD4') THEN
                         CALL POLYNOM_FIT_STRE_STRN ( STRAIN_RAW, 9, NUM_PTS(I), STRAIN_OUT, STRAIN_OUT_PCT_ERR,                    &
@@ -2614,6 +2630,9 @@ elems_7: DO J = 1,NELE
                            CALL PLANE_COORD_TRANS_21( SHELL_STR_ANGLE( M ), TEL, '')
                            CALL TRANSFORM_SHELL_STR( TEL, STRAIN_OUT(:,M), TWO)
                         ENDDO
+                        ! MSC convention: the CEN value is the plain average of the printed corner values (each corner in its own
+                        ! output system), for stresses, strains and element forces alike.
+                        STRAIN_OUT(:,1) = SUM(STRAIN_OUT(:,2:NUM_PTS(I)), DIM=2) / REAL(NUM_PTS(I)-1, DOUBLE)
 
                      ELSE IF ((TYPE(1:4) == 'HEXA') .OR.                                                                           &
                               (TYPE(1:5) == 'PENTA') .OR.                                                                          &
