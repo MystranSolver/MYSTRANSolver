@@ -2934,8 +2934,9 @@ do_i:    DO I=1,JCARD_LEN
 
          !WRITE(*,*) 'K6ROT = ', K6ROT
 
-! SNORM is the angle limit (deg) for automatic grid point normals on CQUAD4/CTRIA3, as in MSC Nastran (default 20). At each grid the
-! normal is generated if every CQUAD4/CTRIA3 corner normal there is within SNORM of it. SNORM <= 0 turns the feature off.
+! SNORM is the angle limit (deg) for automatic grid point normals on CQUAD4/CTRIA3, as in MSC Nastran (where the default is 20). At
+! each grid the normal is generated if every CQUAD4/CTRIA3 corner normal there is within SNORM of it. SNORM <= 0 (the MYSTRAN
+! default) turns the feature off, so normals are only generated when PARAM SNORM is given.
 
       ELSE IF (JCARD(2)(1:8) == 'SNORM   ') THEN
          PARNAM = 'SNORM   '

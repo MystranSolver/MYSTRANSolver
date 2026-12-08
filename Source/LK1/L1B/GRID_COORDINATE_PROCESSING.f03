@@ -2688,8 +2688,9 @@ i_do2:            DO I=1,NUM_SEQ_FILE_LINES
 !     that meet there (for a warped CQUAD4 the 4 corners have different normals; for a CTRIA3 all 3 are the facet normal).
 !  2) The grid point normal is the dominant eigenvector of SUM(n n') over those corner normals (a least squares best fit direction;
 !     it differs from the plain average when the normals are spread unevenly). Its sign is taken from the corner normals.
-!  3) The normal is generated only if every corner normal is within SNORM degrees of it (MSC default 20). Otherwise the grid keeps
-!     the element normals. PARAM,SNORM <= 0 turns the feature off.
+!  3) The normal is generated only if every corner normal is within SNORM degrees of it (MSC Nastran uses 20). Otherwise the grid
+!     keeps the element normals. PARAM,SNORM <= 0 (the MYSTRAN default) turns the feature off: normals are then only those from
+!     SNORM Bulk Data entries. PARAM,SNORMPRT still prints them.
 !  4) A grid with an SNORM Bulk Data entry keeps that entry (GRID_SNORM column 4 = 1). Generated normals have column 4 = 2.
 !     CQUAD4/CTRIA3 use both kinds in the same way: as the shell director and as the K6ROT drilling direction.
 !     CTRIA6/CQUAD8 neither contribute nor use either kind (in MSC Nastran SNORM applies to the linear shells only).
@@ -2722,75 +2723,80 @@ i_do2:            DO I=1,NUM_SEQ_FILE_LINES
       REAL(DOUBLE), ALLOCATABLE       :: CWORST(:)           ! Smallest |cos| between a corner normal and the grid normal
 
 ! **********************************************************************************************************************************
-      IF (SNORM_ANGLE <= ZERO) RETURN
+      NAUTO = 0
+      NREJ  = 0
+                                                           ! PARAM SNORM <= 0 (default): no normals are generated
+      IF (SNORM_ANGLE > ZERO) THEN
 
-      ALLOCATE ( SNN(NGRID,6), SREF(NGRID,3), CWORST(NGRID), NCORN(NGRID) )
-      SNN = ZERO  ;  SREF = ZERO  ;  CWORST = ONE  ;  NCORN = 0
+         ALLOCATE ( SNN(NGRID,6), SREF(NGRID,3), CWORST(NGRID), NCORN(NGRID) )
+         SNN = ZERO  ;  SREF = ZERO  ;  CWORST = ONE  ;  NCORN = 0
 
 ! Pass 1: SUM(n n') of the corner normals at each grid
 
-      DO I=1,NELE
-         CALL GET_ELEM_AGRID_BGRID ( I, 'N' )
-         IF ((TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'TRIA3')) CYCLE
-         DO K=1,ELGP
-            XC(K,1:3) = RGRID(BGRID(K),1:3)
+         DO I=1,NELE
+            CALL GET_ELEM_AGRID_BGRID ( I, 'N' )
+            IF ((TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'TRIA3')) CYCLE
+            DO K=1,ELGP
+               XC(K,1:3) = RGRID(BGRID(K),1:3)
+            ENDDO
+            DO K=1,ELGP
+               CALL CORNER_NORMAL ( K, CN )
+               IF (ALL(CN == ZERO)) CYCLE
+               G = BGRID(K)
+               SNN(G,1) = SNN(G,1) + CN(1)*CN(1)  ;  SNN(G,2) = SNN(G,2) + CN(2)*CN(2)  ;  SNN(G,3) = SNN(G,3) + CN(3)*CN(3)
+               SNN(G,4) = SNN(G,4) + CN(1)*CN(2)  ;  SNN(G,5) = SNN(G,5) + CN(1)*CN(3)  ;  SNN(G,6) = SNN(G,6) + CN(2)*CN(3)
+               IF (DOT_PRODUCT(SREF(G,:), CN) < ZERO) THEN    ! Orientation reference that is insensitive to flipped elements
+                  SREF(G,:) = SREF(G,:) - CN
+               ELSE
+                  SREF(G,:) = SREF(G,:) + CN
+               ENDIF
+               NCORN(G) = NCORN(G) + 1
+            ENDDO
          ENDDO
-         DO K=1,ELGP
-            CALL CORNER_NORMAL ( K, CN )
-            IF (ALL(CN == ZERO)) CYCLE
-            G = BGRID(K)
-            SNN(G,1) = SNN(G,1) + CN(1)*CN(1)  ;  SNN(G,2) = SNN(G,2) + CN(2)*CN(2)  ;  SNN(G,3) = SNN(G,3) + CN(3)*CN(3)
-            SNN(G,4) = SNN(G,4) + CN(1)*CN(2)  ;  SNN(G,5) = SNN(G,5) + CN(1)*CN(3)  ;  SNN(G,6) = SNN(G,6) + CN(2)*CN(3)
-            IF (DOT_PRODUCT(SREF(G,:), CN) < ZERO) THEN    ! Orientation reference that is insensitive to flipped elements
-               SREF(G,:) = SREF(G,:) - CN
-            ELSE
-               SREF(G,:) = SREF(G,:) + CN
-            ENDIF
-            NCORN(G) = NCORN(G) + 1
-         ENDDO
-      ENDDO
 
 ! Grid normals: dominant eigenvector of SUM(n n'), with the sign of the corner normals. SNORM entries are kept.
 
-      DO G=1,NGRID
-         IF (NINT(GRID_SNORM(G,4)) == 1) CYCLE
-         IF (NCORN(G) == 0) CYCLE
-         CALL DOMINANT_EIGENVECTOR ( SNN(G,:), EV )
-         IF (DOT_PRODUCT(EV, SREF(G,:)) < ZERO) EV = -EV
-         GRID_SNORM(G,1:3) = EV
-         GRID_SNORM(G,4)   = 2.0D0
-      ENDDO
+         DO G=1,NGRID
+            IF (NINT(GRID_SNORM(G,4)) == 1) CYCLE
+            IF (NCORN(G) == 0) CYCLE
+            CALL DOMINANT_EIGENVECTOR ( SNN(G,:), EV )
+            IF (DOT_PRODUCT(EV, SREF(G,:)) < ZERO) EV = -EV
+            GRID_SNORM(G,1:3) = EV
+            GRID_SNORM(G,4)   = 2.0D0
+         ENDDO
 
 ! Pass 2: angle limit. A grid where any corner normal is SNORM degrees or more from the grid normal gets no normal.
 
-      DO I=1,NELE
-         CALL GET_ELEM_AGRID_BGRID ( I, 'N' )
-         IF ((TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'TRIA3')) CYCLE
-         DO K=1,ELGP
-            XC(K,1:3) = RGRID(BGRID(K),1:3)
+         DO I=1,NELE
+            CALL GET_ELEM_AGRID_BGRID ( I, 'N' )
+            IF ((TYPE(1:5) /= 'QUAD4') .AND. (TYPE(1:5) /= 'TRIA3')) CYCLE
+            DO K=1,ELGP
+               XC(K,1:3) = RGRID(BGRID(K),1:3)
+            ENDDO
+            DO K=1,ELGP
+               G = BGRID(K)
+               IF (NINT(GRID_SNORM(G,4)) /= 2) CYCLE
+               CALL CORNER_NORMAL ( K, CN )
+               IF (ALL(CN == ZERO)) CYCLE
+               CWORST(G) = MIN( CWORST(G), ABS(DOT_PRODUCT(CN, GRID_SNORM(G,1:3))) )
+            ENDDO
          ENDDO
-         DO K=1,ELGP
-            G = BGRID(K)
-            IF (NINT(GRID_SNORM(G,4)) /= 2) CYCLE
-            CALL CORNER_NORMAL ( K, CN )
-            IF (ALL(CN == ZERO)) CYCLE
-            CWORST(G) = MIN( CWORST(G), ABS(DOT_PRODUCT(CN, GRID_SNORM(G,1:3))) )
-         ENDDO
-      ENDDO
 
-      CMIN  = COS( SNORM_ANGLE*CONV_DEG_RAD )
-      NAUTO = 0
-      NREJ  = 0
-      DO G=1,NGRID
-         IF (NINT(GRID_SNORM(G,4)) /= 2) CYCLE
-                                                           ! Strictly inside the limit (a 40 deg fold, 20.0 deg each way, gets no
-         IF (CWORST(G) <= CMIN + 1.0D-12) THEN             ! normal in MSC with the default SNORM = 20)
-            GRID_SNORM(G,:) = ZERO
-            NREJ = NREJ + 1
-         ELSE
-            NAUTO = NAUTO + 1
-         ENDIF
-      ENDDO
+         CMIN  = COS( SNORM_ANGLE*CONV_DEG_RAD )
+         DO G=1,NGRID
+            IF (NINT(GRID_SNORM(G,4)) /= 2) CYCLE
+                                                              ! Strictly inside the limit (a 40 deg fold, 20.0 deg each way, gets no
+            IF (CWORST(G) <= CMIN + 1.0D-12) THEN             ! normal in MSC with SNORM = 20)
+               GRID_SNORM(G,:) = ZERO
+               NREJ = NREJ + 1
+            ELSE
+               NAUTO = NAUTO + 1
+            ENDIF
+         ENDDO
+
+         DEALLOCATE ( SNN, SREF, CWORST, NCORN )
+
+      ENDIF
 
       IF (SNORMPRT > 0) THEN
          WRITE(F06,9001) SNORM_ANGLE, NAUTO, NREJ
@@ -2803,8 +2809,6 @@ i_do2:            DO I=1,NUM_SEQ_FILE_LINES
             ENDIF
          ENDDO
       ENDIF
-
-      DEALLOCATE ( SNN, SREF, CWORST, NCORN )
 
       RETURN
 
