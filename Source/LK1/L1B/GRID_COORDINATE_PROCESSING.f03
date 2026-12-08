@@ -2691,7 +2691,8 @@ i_do2:            DO I=1,NUM_SEQ_FILE_LINES
 !  3) The normal is generated only if every corner normal is within SNORM degrees of it (MSC default 20). Otherwise the grid keeps
 !     the element normals. PARAM,SNORM <= 0 turns the feature off.
 !  4) A grid with an SNORM Bulk Data entry keeps that entry (GRID_SNORM column 4 = 1). Generated normals have column 4 = 2.
-!     CTRIA6/CQUAD8 do not contribute (in MSC Nastran SNORM applies to the linear shells only).
+!     CQUAD4/CTRIA3 use both kinds in the same way: as the shell director and as the K6ROT drilling direction.
+!     CTRIA6/CQUAD8 neither contribute nor use either kind (in MSC Nastran SNORM applies to the linear shells only).
 
       USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
       USE IOUNT1, ONLY                :  F06
