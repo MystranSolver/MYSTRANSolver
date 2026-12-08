@@ -469,7 +469,10 @@
 
          MIDSURFACE_NORMAL(:,GP) = NORMAL
 
-         NORMAL = GRID_SNORM(BGRID(GP),:)
+         NORMAL = ZERO                                     ! Director from an SNORM Bulk Data entry (GRID_SNORM column 4 = 1)
+         IF (NINT(GRID_SNORM(BGRID(GP),4)) == 1)  NORMAL = GRID_SNORM(BGRID(GP),1:3)
+                                                           ! Generated normals (column 4 = 2) are not used as MITC4+ directors: in
+                                                           ! MSC Nastran CQUAD4 bending does not change with PARAM SNORM.
 
                                                            ! Use the midsurface normal unless SNORM exists and it's
                                                            ! a linear element.

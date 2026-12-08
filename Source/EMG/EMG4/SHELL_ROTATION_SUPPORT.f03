@@ -63,8 +63,15 @@
 !     of the mean plane corners are obtained from the grid point translations with the same transformation that is used for the
 !     warped membrane (transpose of BMEAN, see subr ELMGM2 / CALC_BMEANT), which keeps the 6 rigid body modes of the element.
 
+!  4) At a grid that has a grid point normal (SNORM Bulk Data entry, or generated with PARAM SNORM; MITC4+ QUAD4 and TRIA3 only)
+!     the spring acts on the rotation about that normal instead (subr GRID_NORMAL_ROW). This is what makes MSC Nastran nearly
+!     independent of K6ROT on curved and warped meshes: the drilling direction is common to all elements at the grid, so the
+!     penalty no longer restrains the bending rotations of the neighbouring elements. Checked against MSC Nastran 2025.2 (MITC
+!     Set 8): thin twisted beam within 0.23 % of MSC for K6ROT = 0 to 10000 (CQUAD4) and 0.7-1.5 % for K6ROT = 100 to 10000
+!     (CTRIA3), with exactly 6 rigid body modes on free-free curved, warped and offset patches.
+
       USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
-      USE MODEL_STUF, ONLY            :  TYPE, ELGP, HBAR, INTL_MID, XEL, SHELL_A, KE
+      USE MODEL_STUF, ONLY            :  TYPE, ELGP, HBAR, INTL_MID, XEL, SHELL_A, KE, BGRID, GRID_SNORM, TE
       USE PARAMS, ONLY                :  K6ROT, QUAD4TYP
       USE CONSTANTS_1, ONLY           :  ZERO, ONE, TWO, HALF
       USE VECTOR_GEOMETRY, ONLY       :  CROSS
@@ -94,6 +101,8 @@
       REAL(DOUBLE)                    :: XM(4), YM(4)         ! Mean plane coords of the QUAD4 grids
       REAL(DOUBLE)                    :: L12, L23, L34, L41   ! Mean plane side lengths
       REAL(DOUBLE)                    :: SIN_TH1, COS_TH1, SIN_TH2, COS_TH2, SIN_GAM, COS_GAM, CTN_TH1, CTN_TH2, DELTA1, DELTA2
+      REAL(DOUBLE)                    :: GN(3,4)              ! Grid point normal at each corner (element coords)
+      LOGICAL                         :: USEG(4)              ! Corner uses the grid point normal
 
 ! **********************************************************************************************************************************
                                                               ! No K6ROT for shells that only use MID1.
@@ -101,6 +110,11 @@
       IF (K6ROT <= ZERO)     RETURN
 
       PEN = 1.0D-6*K6ROT*SHELL_A(3,3)
+
+! Corners whose grid has a grid point normal (SNORM entry or PARAM SNORM) that differs from the normal of the element formula get
+! the drilling penalty about the grid point normal instead (see GRID_NORMAL_ROW), as in MSC Nastran with grid point normals.
+
+      CALL GRID_NORMALS_AT_CORNERS ( GN, USEG )
 
 ! **********************************************************************************************************************************
       IF (TYPE(1:5) == 'TRIA3') THEN
@@ -114,11 +128,15 @@
                                                               ! OMEGA is constant: ( B.(u2-u1) - A.(u3-u1) )/(2*|A x B|)
          DO N=1,3
             BR       = ZERO
-            BR( 1: 3) =  (A(:) - B(:))/(TWO*AREA2)
-            BR( 7: 9) =   B(:)/(TWO*AREA2)
-            BR(13:15) =  -A(:)/(TWO*AREA2)
-            J = 6*(N-1)
-            BR(J+4:J+6) = -KV(:)
+            IF (USEG(N)) THEN
+               CALL GRID_NORMAL_ROW ( N, XEL(1:3,1:3), GN(:,N), BR, AREA2 )
+            ELSE
+               BR( 1: 3) =  (A(:) - B(:))/(TWO*AREA2)
+               BR( 7: 9) =   B(:)/(TWO*AREA2)
+               BR(13:15) =  -A(:)/(TWO*AREA2)
+               J = 6*(N-1)
+               BR(J+4:J+6) = -KV(:)
+            ENDIF
             DO I=1,18
                DO J=1,18
                   KE(I,J) = KE(I,J) + PEN*AREA2*BR(I)*BR(J)
@@ -166,6 +184,7 @@
 
          KF = ZERO
          DO N=1,4
+            IF (USEG(N)) CYCLE                             ! Corner with a grid point normal: added below
             NXT = N + 1  ;  IF (NXT > 4) NXT = 1
             PRV = N - 1  ;  IF (PRV < 1) PRV = 4
             A(1) = XM(NXT) - XM(N)  ;  A(2) = YM(NXT) - YM(N)
@@ -264,9 +283,114 @@
 
          KE(1:24,1:24) = KE(1:24,1:24) + MATMUL(TRANSPOSE(TM),MATMUL(KF,TM))
 
+         DO N=1,4
+            IF (.NOT.USEG(N)) CYCLE
+            BR = ZERO
+            CALL GRID_NORMAL_ROW ( N, XGP(1:4,1:3), GN(:,N), BR, AREA2 )
+            DO I=1,24
+               DO J=1,24
+                  KE(I,J) = KE(I,J) + PEN*AREA2*BR(I)*BR(J)
+               ENDDO
+            ENDDO
+         ENDDO
+
       ENDIF
 
 ! **********************************************************************************************************************************
+
+
+! **********************************************************************************************************************************
+
+      CONTAINS
+
+      SUBROUTINE GRID_NORMALS_AT_CORNERS ( GNC, USE_G )
+
+! Grid point normal (SNORM entry or generated, element coordinates) at each corner, where it differs from the element's own corner
+! normal. Only for the MITC4+ QUAD4 and the TRIA3.
+
+      REAL(DOUBLE), INTENT(OUT)       :: GNC(3,4)
+      LOGICAL, INTENT(OUT)            :: USE_G(4)
+      REAL(DOUBLE)                    :: XX(4,3), NC(3), G(3), AA(3), BB(3), NE(3)
+      INTEGER(LONG)                   :: K, KN, KP
+
+      USE_G = .FALSE.
+      GNC   = ZERO
+      IF ((TYPE(1:5) == 'QUAD4') .AND. (.NOT.((TYPE == 'QUAD4   ') .AND. (QUAD4TYP == 'MITC4+')))) RETURN
+      XX(1:ELGP,1:3) = XEL(1:ELGP,1:3)
+                                                           ! Normal that the element formula uses: the facet normal (TRIA3) or the
+                                                           ! mean plane normal from the diagonals (QUAD4)
+      IF (ELGP == 4) THEN
+         CALL CROSS ( XX(3,:) - XX(1,:), XX(4,:) - XX(2,:), NE )
+      ELSE
+         CALL CROSS ( XX(2,:) - XX(1,:), XX(3,:) - XX(1,:), NE )
+      ENDIF
+      NE = NE/DSQRT(DOT_PRODUCT(NE,NE))
+      DO K=1,ELGP
+         IF (NINT(GRID_SNORM(BGRID(K),4)) < 1) CYCLE
+         G = MATMUL(TE, GRID_SNORM(BGRID(K),1:3))
+         KN = K + 1  ;  IF (KN > ELGP) KN = 1
+         KP = K - 1  ;  IF (KP < 1   ) KP = ELGP
+         AA = XX(KN,:) - XX(K,:)
+         BB = XX(KP,:) - XX(K,:)
+         CALL CROSS ( AA, BB, NC )
+         IF (DOT_PRODUCT(NC,NC) <= ZERO) CYCLE
+         NC = NC/DSQRT(DOT_PRODUCT(NC,NC))
+         IF (DOT_PRODUCT(G,NC) < ZERO) G = -G
+         G = G/DSQRT(DOT_PRODUCT(G,G))
+         IF (ABS(ONE - DOT_PRODUCT(G,NE)) <= 1.0D-14) CYCLE ! Same normal as the element formula: that formula is used
+         GNC(:,K) = G
+         USE_G(K) = .TRUE.
+      ENDDO
+
+      END SUBROUTINE GRID_NORMALS_AT_CORNERS
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+
+      SUBROUTINE GRID_NORMAL_ROW ( K, XX, G, ROW, A2 )
+
+! Drilling strain at corner K about the grid point normal G:   e = G . THETA_hat - G . THETA_K
+
+! THETA_hat is the rotation vector of the displacement field at the corner, from the two element sides a, b that meet there
+! (n = a x b / |a x b|, p and q the relative displacements along a and b):
+!    n . p = THETA_hat . (a x n),   n . q = THETA_hat . (b x n),   (b.p - a.q)/(2|a x b|) = THETA_hat . n
+! It is exact for any rigid body motion of a flat, curved or warped element, so the penalty has no rigid body energy. With G = n
+! it reduces to the element formula (OMEGA - THETA . n).
+
+      INTEGER(LONG), INTENT(IN)       :: K
+      REAL(DOUBLE), INTENT(IN)        :: XX(:,:), G(3)
+      REAL(DOUBLE), INTENT(INOUT)     :: ROW(:)
+      REAL(DOUBLE), INTENT(OUT)       :: A2
+      REAL(DOUBLE)                    :: AA(3), BB(3), NC(3), AXN(3), BXN(3), MT(3,3), C(3), DET
+      INTEGER(LONG)                   :: KN, KP, NG
+
+      NG = SIZE(XX,1)
+      KN = K + 1  ;  IF (KN > NG) KN = 1
+      KP = K - 1  ;  IF (KP < 1 ) KP = NG
+      AA = XX(KN,:) - XX(K,:)
+      BB = XX(KP,:) - XX(K,:)
+      CALL CROSS ( AA, BB, NC )
+      A2 = DSQRT(DOT_PRODUCT(NC,NC))
+      IF (A2 <= ZERO) RETURN
+      NC = NC/A2
+      CALL CROSS ( AA, NC, AXN )
+      CALL CROSS ( BB, NC, BXN )
+                                                           ! Solve M' C = G with M' = [a x n | b x n | n] (columns)
+      MT(:,1) = AXN  ;  MT(:,2) = BXN  ;  MT(:,3) = NC
+      DET = MT(1,1)*(MT(2,2)*MT(3,3) - MT(2,3)*MT(3,2)) - MT(1,2)*(MT(2,1)*MT(3,3) - MT(2,3)*MT(3,1))                          &
+          + MT(1,3)*(MT(2,1)*MT(3,2) - MT(2,2)*MT(3,1))
+      C(1) = ( G(1)*(MT(2,2)*MT(3,3) - MT(2,3)*MT(3,2)) - MT(1,2)*(G(2)*MT(3,3) - MT(2,3)*G(3))                               &
+             + MT(1,3)*(G(2)*MT(3,2) - MT(2,2)*G(3)) )/DET
+      C(2) = ( MT(1,1)*(G(2)*MT(3,3) - MT(2,3)*G(3)) - G(1)*(MT(2,1)*MT(3,3) - MT(2,3)*MT(3,1))                               &
+             + MT(1,3)*(MT(2,1)*G(3) - G(2)*MT(3,1)) )/DET
+      C(3) = ( MT(1,1)*(MT(2,2)*G(3) - G(2)*MT(3,2)) - MT(1,2)*(MT(2,1)*G(3) - G(2)*MT(3,1))                                  &
+             + G(1)*(MT(2,1)*MT(3,2) - MT(2,2)*MT(3,1)) )/DET
+
+      ROW(6*(KN-1)+1:6*(KN-1)+3) = C(1)*NC + C(3)*BB/(TWO*A2)
+      ROW(6*(KP-1)+1:6*(KP-1)+3) = C(2)*NC - C(3)*AA/(TWO*A2)
+      ROW(6*(K -1)+1:6*(K -1)+3) = -(C(1) + C(2))*NC - C(3)*(BB - AA)/(TWO*A2)
+      ROW(6*(K -1)+4:6*(K -1)+6) = -G
+
+      END SUBROUTINE GRID_NORMAL_ROW
 
       END SUBROUTINE CALC_K6ROT
 

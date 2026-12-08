@@ -503,7 +503,10 @@
 
       DO GP=1,ELGP
 
-         SNORM = GRID_SNORM(BGRID(GP),:)
+         SNORM = ZERO                                      ! Director from an SNORM Bulk Data entry (GRID_SNORM column 4 = 1)
+         IF (NINT(GRID_SNORM(BGRID(GP),4)) == 1)  SNORM = GRID_SNORM(BGRID(GP),1:3)
+                                                           ! Generated grid point normals (column 4 = 2) are not used as directors:
+                                                           ! that breaks the exact free thermal expansion that MSC's CTRIA3 keeps.
 
          IF (ANY(SNORM /= ZERO)) THEN                      ! Transform SNORM from basic to XEL element coordinates.
             CALL MATMULT_FFF ( TE, SNORM, 3, 3, 1, DIRECTOR(:,GP) )
