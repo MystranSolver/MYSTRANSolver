@@ -485,6 +485,10 @@
       REAL(DOUBLE)             :: WTMASS         =   ONE     ! Value from PARAM WTMASS Bulk Data card
 ! ----------------------------------------------------------------------------------------------------------------------------------
       REAL(DOUBLE)             :: K6ROT          = 100.0     ! Drilling penalty stiffness factor for CQUAD4/CTRIA3 (MSC Nastran default)
+      REAL(DOUBLE)             :: SNORM_ANGLE    =   0.0     ! PARAM SNORM: max angle (deg) between the CQUAD4/CTRIA3 corner normals
+                                                             ! at a grid and the grid point normal generated there (MSC uses 20).
+                                                             ! <= 0 (default) turns automatic grid point normals off.
+      INTEGER(LONG)            :: SNORMPRT       =     0     ! PARAM SNORMPRT: > 0 prints the grid point normals (SNORM) to F06
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  1*BYTE)      :: NOCOUNTS        =    'N'   ! 'Y' supresses the "counter" non-advance writes to stdout.
                                                              ! Good for debugging or when writing to a log file.

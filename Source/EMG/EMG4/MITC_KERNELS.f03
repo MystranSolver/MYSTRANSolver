@@ -469,13 +469,17 @@
 
          MIDSURFACE_NORMAL(:,GP) = NORMAL
 
-         NORMAL = GRID_SNORM(BGRID(GP),:)
+         NORMAL = ZERO                                     ! Director from the grid point normal: SNORM Bulk Data entry (GRID_SNORM
+         IF (NINT(GRID_SNORM(BGRID(GP),4)) >= 1)  NORMAL = GRID_SNORM(BGRID(GP),1:3)  ! column 4 = 1) or generated (column 4 = 2)
 
                                                            ! Use the midsurface normal unless SNORM exists and it's
                                                            ! a linear element.
          IF (ANY(NORMAL /= ZERO) .AND. (TYPE(1:5) == 'QUAD4')) THEN
                                                            ! Transform SNORM from basic to XEL element coordinates.
             CALL MATMULT_FFF(TE, NORMAL, 3, 3, 1, DIRECTOR(:,GP))
+            IF (DOT_PRODUCT(DIRECTOR(:,GP), MIDSURFACE_NORMAL(:,GP)) < ZERO) THEN
+               DIRECTOR(:,GP) = -DIRECTOR(:,GP)            ! Grid point normal may point either way
+            ENDIF
          ELSE
             DIRECTOR(:,GP) = MIDSURFACE_NORMAL(:,GP)
          ENDIF

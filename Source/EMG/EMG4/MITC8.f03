@@ -605,17 +605,15 @@
 
 ! Director vector and thickness at the 8 grids, stored in MITC_STUF (DIRECTOR, DIR_THICKNESS) along with the grid r, s (GP_RS).
 !
-! The director at a grid is the mid-surface normal there (g_r x g_s of the quadratic geometry at the grid) unless the grid has an
-! SNORM, in which case the SNORM is used as for the TRIA3, QUAD4 and TRIA6 and the thickness along the director is scaled so that the
-! normal thickness stays EPROP(1).
+! The director at a grid is the mid-surface normal there (g_r x g_s of the quadratic geometry at the grid). Grid point normals
+! (SNORM Bulk Data entries and those generated with PARAM SNORM) are not used: as in MSC Nastran, they apply to CQUAD4/CTRIA3 only.
 
       USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  FATAL_ERR
-      USE MODEL_STUF, ONLY            :  EPROP, BGRID, GRID_SNORM, TE, EID
+      USE MODEL_STUF, ONLY            :  EPROP, EID
       USE CONSTANTS_1, ONLY           :  ZERO, ONE
       USE MITC_STUF, ONLY             :  DIRECTOR, DIR_THICKNESS, GP_RS
-      USE FULL_MATRIX_ALGEBRA, ONLY   :  MATMULT_FFF
       USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
 
       IMPLICIT NONE
@@ -623,8 +621,6 @@
       INTEGER(LONG)                   :: GP                ! Element grid point number
 
       REAL(DOUBLE)                    :: NORMAL(3)         ! Mid-surface normal at a grid, element coordinates
-      REAL(DOUBLE)                    :: SNORM(3)          ! SNORM of a grid in basic coordinates
-      REAL(DOUBLE)                    :: THICKNESS_FACTOR
       REAL(DOUBLE)                    :: GMID(3,2)         ! g_r, g_s of the mid-surface
       REAL(DOUBLE), PARAMETER         :: RN(NG) = (/ -1.0D0, 1.0D0, 1.0D0, -1.0D0,  0.0D0, 1.0D0, 0.0D0, -1.0D0 /)
       REAL(DOUBLE), PARAMETER         :: SN(NG) = (/ -1.0D0, -1.0D0, 1.0D0, 1.0D0, -1.0D0, 0.0D0, 1.0D0,  0.0D0 /)
@@ -650,28 +646,8 @@
          ENDIF
          NORMAL = NORMAL / DSQRT(DOT_PRODUCT(NORMAL, NORMAL))
 
-         SNORM = GRID_SNORM(BGRID(GP),:)
-
-         IF (ANY(SNORM /= ZERO)) THEN                      ! Transform SNORM from basic to XEL element coordinates.
-            CALL MATMULT_FFF ( TE, SNORM, 3, 3, 1, DIRECTOR(:,GP) )
-            DIRECTOR(:,GP) = DIRECTOR(:,GP) / DSQRT(DOT_PRODUCT(DIRECTOR(:,GP), DIRECTOR(:,GP)))
-            IF (DOT_PRODUCT(DIRECTOR(:,GP), NORMAL) < ZERO) THEN
-               DIRECTOR(:,GP) = -DIRECTOR(:,GP)            ! SNORM may point either way
-            ENDIF
-         ELSE
-            DIRECTOR(:,GP) = NORMAL
-         ENDIF
-
-         THICKNESS_FACTOR = DOT_PRODUCT(DIRECTOR(:,GP), NORMAL)
-
-         IF (THICKNESS_FACTOR < 0.01D0) THEN
-            WRITE(ERR,*) ' *ERROR: SNORM IS TOO FAR FROM MIDSURFACE NORMAL'
-            WRITE(F06,*) ' *ERROR: SNORM IS TOO FAR FROM MIDSURFACE NORMAL'
-            FATAL_ERR = FATAL_ERR + 1
-            CALL OUTA_HERE ( 'Y' )
-         ENDIF
-
-         DIR_THICKNESS(GP) = EPROP(1) / THICKNESS_FACTOR
+         DIRECTOR(:,GP)    = NORMAL
+         DIR_THICKNESS(GP) = EPROP(1)
 
       ENDDO
 

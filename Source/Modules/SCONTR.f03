@@ -522,7 +522,7 @@
       INTEGER(LONG), PARAMETER :: MRGRID              =   3      ! No. cols allowed in dimensioning array RGRID
       INTEGER(LONG), PARAMETER :: MRMATLC             =  30      ! No. cols allowed in dimensioning array RMATL
       INTEGER(LONG), PARAMETER :: MRSNORM             =   3      ! No. cols allowed in dimensioning array RSNORM
-      INTEGER(LONG), PARAMETER :: MGRID_SNORM         =   3      ! No. cols allowed in dimensioning array GRID_SNORM
+      INTEGER(LONG), PARAMETER :: MGRID_SNORM         =   4      ! No. cols in GRID_SNORM: normal (basic) and source (0 none,1 SNORM entry,2 auto)
       INTEGER(LONG), PARAMETER :: MSNORM              =   2      ! No. cols allowed in dimensioning array SNORM
       INTEGER(LONG), PARAMETER :: MEMATR              = MRMATLC+2! No. rows allowed in dimensioning array EMAT
       INTEGER(LONG), PARAMETER :: MEMATC              =   4      ! No. cols allowed in dimensioning array EMAT

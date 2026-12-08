@@ -79,7 +79,7 @@
                                          SUPINFO         , SUPWARN         , NOCOUNTS                                            , &
                                          THRESHK         , THRESHK_LAP     , TINY            ,                                     &
                                          TSTM_DEF        , USR_JCT         , USR_LTERM_KGG   , USR_LTERM_MGG   ,                   &
-                                         WTMASS          , K6ROT,                                                                  &
+                                         WTMASS          , K6ROT,           SNORM_ANGLE,    SNORMPRT,                              &
                                          PRTNEU          , SPIENV6         , SPIENV7         , SPIENV8
 
       USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD
@@ -2933,6 +2933,38 @@ do_i:    DO I=1,JCARD_LEN
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
          !WRITE(*,*) 'K6ROT = ', K6ROT
+
+! SNORM is the angle limit (deg) for automatic grid point normals on CQUAD4/CTRIA3, as in MSC Nastran (where the default is 20). At
+! each grid the normal is generated if every CQUAD4/CTRIA3 corner normal there is within SNORM of it. SNORM <= 0 (the MYSTRAN
+! default) turns the feature off, so normals are only generated when PARAM SNORM is given.
+
+      ELSE IF (JCARD(2)(1:8) == 'SNORM   ') THEN
+         PARNAM = 'SNORM   '
+         CALL R8FLD ( JCARD(3), JF(3), R8PARM )
+         IF (IERRFL(3) == 'N') THEN
+            SNORM_ANGLE = R8PARM
+         ENDIF
+
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
+         CALL CRDERR ( CARD )
+
+! SNORMPRT > 0 prints the grid point normals used for CQUAD4/CTRIA3 (SNORM entries and automatic ones).
+
+      ELSE IF (JCARD(2)(1:8) == 'SNORMPRT') THEN
+         PARNAM = 'SNORMPRT'
+         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
+         IF (IERRFL(3) == 'N') THEN
+            IF (I4PARM >= 0) THEN
+               SNORMPRT = I4PARM
+            ELSE
+               SNORMPRT = 0
+            ENDIF
+         ENDIF
+
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
+         CALL CRDERR ( CARD )
 
 ! This guard is necessary since the SLU_SET_* subroutines are only present when
 ! linking against SuperLU_MT.

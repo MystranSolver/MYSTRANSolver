@@ -503,11 +503,15 @@
 
       DO GP=1,ELGP
 
-         SNORM = GRID_SNORM(BGRID(GP),:)
+         SNORM = ZERO                                      ! Director from the grid point normal: SNORM Bulk Data entry (GRID_SNORM
+         IF (NINT(GRID_SNORM(BGRID(GP),4)) >= 1)  SNORM = GRID_SNORM(BGRID(GP),1:3)   ! column 4 = 1) or generated (column 4 = 2)
 
          IF (ANY(SNORM /= ZERO)) THEN                      ! Transform SNORM from basic to XEL element coordinates.
             CALL MATMULT_FFF ( TE, SNORM, 3, 3, 1, DIRECTOR(:,GP) )
             DIRECTOR(:,GP) = DIRECTOR(:,GP) / DSQRT(DOT_PRODUCT(DIRECTOR(:,GP), DIRECTOR(:,GP)))
+            IF (DOT_PRODUCT(DIRECTOR(:,GP), NORMAL) < ZERO) THEN
+               DIRECTOR(:,GP) = -DIRECTOR(:,GP)            ! Grid point normal may point either way
+            ENDIF
          ELSE
             DIRECTOR(:,GP) = NORMAL
          ENDIF
