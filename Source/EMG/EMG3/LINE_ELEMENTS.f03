@@ -1668,8 +1668,10 @@
 ! usual static condensation. KE is not modified here. If the pin flags cannot be applied TPIN is returned as identity.
 
 ! Kpp is factored with Cholesky. The squared diagonal terms of the factor are the same pivots that would be obtained by condensing
-! the pin flagged DOF's out of KE one at a time, so they are checked against EPSIL(1) to detect a pin flagged DOF that has lost all
-! of its stiffness due to the other pin flags (e.g. torsion released at both ends).
+! the pin flagged DOF's out of KE one at a time, so they are checked to detect a pin flagged DOF that has lost all of its stiffness
+! due to the other pin flags (e.g. torsion released at both ends). The check is relative to the DOF's own diagonal stiffness in KE:
+! in exact arithmetic such a pivot is zero, but in floating point it is round-off of the order of machine precision times that
+! diagonal, so an absolute test would depend on the model units and on the LAPACK implementation.
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06
@@ -1696,6 +1698,9 @@
       REAL(DOUBLE)                    :: KPP(NUM_PFLAG_DOFS,NUM_PFLAG_DOFS)
                                                            ! Rows of KE for pin flagged DOF's with cols of pin flagged DOF's zero.
       REAL(DOUBLE)                    :: KPR(NUM_PFLAG_DOFS,ELDOF)          ! Kpp^-1*Kpr after DPOTRS
+      REAL(DOUBLE)                    :: KPP_DIAG(NUM_PFLAG_DOFS)           ! Diagonal of Kpp before it is factored
+                                                           ! Relative pivot tolerance for a pin flagged DOF with no stiffness left
+      REAL(DOUBLE), PARAMETER         :: PIVOT_RTOL = 1.0E-10_DOUBLE
 
       INTRINSIC DABS
 
@@ -1750,12 +1755,15 @@
          ENDDO
       ENDDO
 
-! Factor Kpp and check pivots
+! Factor Kpp and check pivots against the DOF's own diagonal stiffness (non-zero, checked above)
 
+      DO I=1,NUM_PFLAG_DOFS
+         KPP_DIAG(I) = KPP(I,I)
+      ENDDO
       CALL DPOTRF ( 'U', NUM_PFLAG_DOFS, KPP, NUM_PFLAG_DOFS, INFO )
       IF (INFO == 0) THEN
          DO I=1,NUM_PFLAG_DOFS
-            IF (KPP(I,I)*KPP(I,I) <= EPS1) THEN
+            IF (KPP(I,I)*KPP(I,I) <= PIVOT_RTOL*KPP_DIAG(I)) THEN
                INFO = I
                EXIT
             ENDIF
