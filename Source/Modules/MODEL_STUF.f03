@@ -1153,10 +1153,6 @@
 
       REAL(DOUBLE), ALLOCATABLE       :: BUSHOFF(:,:)        ! BAR/BEAM elem offsets (3 offsets at each of 2 grids)
 
-      REAL(DOUBLE)                    :: BUSH_DXA            ! Offset dist of BUSH elem from end A in elem Xe dir.
-      REAL(DOUBLE)                    :: BUSH_DXB            ! Offset dist of BUSH elem from end B in elem Xe dir.=L - DXA
-      REAL(DOUBLE)                    :: BUSH_DY             ! Offset distance of BUSH elem from  in elem Ye direction
-      REAL(DOUBLE)                    :: BUSH_DZ             ! Offset distance of BUSH elem from  in elem Ze direction
 
 !  BAROFF  = NBAROFF  x 3 real array of offsets for CBAR, CBEAM
 
