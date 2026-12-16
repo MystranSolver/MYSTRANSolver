@@ -278,6 +278,10 @@ elems_2: DO J = 1,NELE
                            DO K=1,6
                               EEF(K) = PEL(K+6)
                            ENDDO
+! PEL moments are at GB: move them to the BUSH, which is offset OFFDIS_L from GB
+                           EEF(4) = EEF(4) - OFFDIS_L(2,2)*PEL(9) + OFFDIS_L(2,3)*PEL(8)
+                           EEF(5) = EEF(5) - OFFDIS_L(2,3)*PEL(7) + OFFDIS_L(2,1)*PEL(9)
+                           EEF(6) = EEF(6) - OFFDIS_L(2,1)*PEL(8) + OFFDIS_L(2,2)*PEL(7)
 
                         ENDIF
 
@@ -523,6 +527,10 @@ elems_2: DO J = 1,NELE
                      DO K=1,6
                         EEF(K) = PEL(K+6)
                      ENDDO
+! PEL moments are at GB: move them to the BUSH, which is offset OFFDIS_L from GB
+                     EEF(4) = EEF(4) - OFFDIS_L(2,2)*PEL(9) + OFFDIS_L(2,3)*PEL(8)
+                     EEF(5) = EEF(5) - OFFDIS_L(2,3)*PEL(7) + OFFDIS_L(2,1)*PEL(9)
+                     EEF(6) = EEF(6) - OFFDIS_L(2,1)*PEL(8) + OFFDIS_L(2,2)*PEL(7)
 
                   ENDIF
 
