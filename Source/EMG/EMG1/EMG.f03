@@ -596,7 +596,7 @@
 
       SUBROUTINE EMG_INIT
 
-      USE SCONTR, ONLY                :  LSUB, MELDOF, MELGP, MDT, MPRESS, MAX_STRESS_POINTS
+      USE SCONTR, ONLY                :  LSUB, MELDOF, MELGP, MDT, MPRESS, MAX_STRESS_POINTS, NSUB
       USE MODEL_STUF, ONLY            :  AGRID, BE1, BE2, BE3, BGRID, DOFPIN, DT, ELAS_COMP, FCONV, KE, KED, ME,                   &
                                          OFFDIS, OFFSET, PEB, PEG, PEL, PPE, PRESS, PTE, SE1, SE2, SE3, STE1, STE2, STE3,          &
                                          UEB, UEG, UEL, UGG, XEB, XEL
@@ -605,8 +605,15 @@
       INTEGER(LONG)                   :: II,JJ,KK
       LOGICAL, SAVE                   :: ME_CLEAN = .FALSE., KED_CLEAN = .FALSE.
       LOGICAL                         :: ZERO_ME, ZERO_KED
+      INTEGER(LONG)                   :: NZ                ! Subcase columns of the load arrays to zero
 
 ! **********************************************************************************************************************************
+! The load arrays (DT, PPE, PRESS, PTE, STE1-3) have LSUB subcase columns, but the element routines use only the first NSUB
+! (thermal: NTSUB <= NSUB). In eigenvalue runs LSUB is the eigenvector count (10240 for EIGRL without ND), so zeroing all of
+! them cost several MB per element call. Zero only the columns in use.
+
+      NZ = MAX(NSUB, 1)
+
       ZERO_ME  = .NOT.(ME_CLEAN  .AND. OPT(1) == 'N')
       ZERO_KED = .NOT.(KED_CLEAN .AND. OPT(6) == 'N')
       ME_CLEAN  = OPT(1) == 'N'
@@ -638,7 +645,7 @@
       ENDIF
                                                            !  7
       IF (ALLOCATED(DT)) THEN
-         DT = 0
+         DT(:,1:MIN(NZ,SIZE(DT,2))) = 0
       ENDIF
                                                            !  8
       IF (ALLOCATED(KE)) THEN
@@ -674,15 +681,15 @@
       ENDIF
                                                            ! 16
       IF (ALLOCATED(PPE)) THEN
-               PPE = ZERO
+               PPE(:,1:MIN(NZ,SIZE(PPE,2))) = ZERO
       ENDIF
                                                            ! 17
       IF (ALLOCATED(PRESS)) THEN
-               PRESS = ZERO
+               PRESS(:,1:MIN(NZ,SIZE(PRESS,2))) = ZERO
       ENDIF
                                                            ! 18
       IF (ALLOCATED(PTE)) THEN
-         PTE = ZERO
+         PTE(:,1:MIN(NZ,SIZE(PTE,2))) = ZERO
       ENDIF
                                                            ! 19
       IF (ALLOCATED(SE1)) THEN
@@ -698,15 +705,15 @@
       ENDIF
                                                            ! 22
       IF (ALLOCATED(STE1)) THEN
-         STE1 = ZERO
+         STE1(:,1:MIN(NZ,SIZE(STE1,2)),:) = ZERO
       ENDIF
                                                            ! 23
       IF (ALLOCATED(STE2)) THEN
-         STE2 = ZERO
+         STE2(:,1:MIN(NZ,SIZE(STE2,2)),:) = ZERO
       ENDIF
                                                            ! 24
       IF (ALLOCATED(STE3)) THEN
-         STE3 = ZERO
+         STE3(:,1:MIN(NZ,SIZE(STE3,2)),:) = ZERO
       ENDIF
                                                            ! 25
       IF (ALLOCATED(UEB)) THEN
