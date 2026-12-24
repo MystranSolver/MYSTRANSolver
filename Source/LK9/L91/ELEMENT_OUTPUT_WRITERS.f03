@@ -1330,17 +1330,20 @@ headr:IF (IHDR == 'Y') THEN
             WRITE(ISCR) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CID_OUT(I), LOC_OUT(I), NODE_WORD,           &
                      !grid_id
                      (GID_OUT_ARRAY(I,J),                                                                &
-                     !    oxx                     txy                    s1       a1 a2 a3 = x cosines of principals 1,2,3
+                     ! MSC/NX store the principals in the order they print them, A = largest, B = smallest, C = middle, each
+                     ! with its direction. OGEL(:,9:11) and DCOS3(1:3,:,:) hold largest, middle, smallest, so the second and
+                     ! third are swapped here.
+                     !    oxx                     txy                    s1 (A)   a1 a2 a3 = x cosines of principals A, B, C
                      REAL(OGEL(I+J-1,1),4),  REAL(OGEL(I+J-1,4),4), REAL(OGEL(I+J-1,9), 4),                &
-                     REAL(DCOS3(1,1,I+J-1),4), REAL(DCOS3(2,1,I+J-1),4), REAL(DCOS3(3,1,I+J-1),4),            &
+                     REAL(DCOS3(1,1,I+J-1),4), REAL(DCOS3(3,1,I+J-1),4), REAL(DCOS3(2,1,I+J-1),4),            &
                      !    p (MSC: -(sxx+syy+szz)/3)  ovm
                      -REAL(OGEL(I+J-1,12),4), REAL(OGEL(I+J-1,7),4),                                     &
-                      !   syy                     tyz                    s2       b1 b2 b3 = y cosines of principals 1,2,3
-                     REAL(OGEL(I+J-1,2),4),  REAL(OGEL(I+J-1,5),4), REAL(OGEL(I+J-1,10),4),                &
-                     REAL(DCOS3(1,2,I+J-1),4), REAL(DCOS3(2,2,I+J-1),4), REAL(DCOS3(3,2,I+J-1),4),            &
-                      !   szz                     txz                    s3       c1 c2 c3 = z cosines of principals 1,2,3
-                     REAL(OGEL(I+J-1,3),4),  REAL(OGEL(I+J-1,6),4), REAL(OGEL(I+J-1,11),4),                &
-                     REAL(DCOS3(1,3,I+J-1),4), REAL(DCOS3(2,3,I+J-1),4), REAL(DCOS3(3,3,I+J-1),4),            &
+                      !   syy                     tyz                    s2 (B)   b1 b2 b3 = y cosines of principals A, B, C
+                     REAL(OGEL(I+J-1,2),4),  REAL(OGEL(I+J-1,5),4), REAL(OGEL(I+J-1,11),4),                &
+                     REAL(DCOS3(1,2,I+J-1),4), REAL(DCOS3(3,2,I+J-1),4), REAL(DCOS3(2,2,I+J-1),4),            &
+                      !   szz                     txz                    s3 (C)   c1 c2 c3 = z cosines of principals A, B, C
+                     REAL(OGEL(I+J-1,3),4),  REAL(OGEL(I+J-1,6),4), REAL(OGEL(I+J-1,10),4),                &
+                     REAL(DCOS3(1,3,I+J-1),4), REAL(DCOS3(3,3,I+J-1),4), REAL(DCOS3(2,3,I+J-1),4),            &
                      J=1,NNODES), I=1,NUM,NNODES)
             DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
             CALL SOLID_STAGE_CLOSE ( ELEMENT_TYPE, NUM_WIDE, NUM/NNODES, ISUBCASE, DEVICE_CODE, STRESS_CODE,                       &
@@ -2443,17 +2446,20 @@ headr:IF (IHDR == 'Y') THEN
             WRITE(ISCR) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CID_OUT(I), LOC_OUT(I), NODE_WORD,           &
                      !grid_id
                      (GID_OUT_ARRAY(I,J),                                                                &
-                     !    oxx                     txy                    s1       a1 a2 a3 = x cosines of principals 1,2,3
+                     ! MSC/NX store the principals in the order they print them, A = largest, B = smallest, C = middle, each
+                     ! with its direction. OGEL(:,9:11) and DCOS3(1:3,:,:) hold largest, middle, smallest, so the second and
+                     ! third are swapped here.
+                     !    oxx                     txy                    s1 (A)   a1 a2 a3 = x cosines of principals A, B, C
                      REAL(OGEL(I+J-1,1),4),  REAL(OGEL(I+J-1,4),4), REAL(OGEL(I+J-1,9), 4),                &
-                     REAL(DCOS3(1,1,I+J-1),4), REAL(DCOS3(2,1,I+J-1),4), REAL(DCOS3(3,1,I+J-1),4),            &
+                     REAL(DCOS3(1,1,I+J-1),4), REAL(DCOS3(3,1,I+J-1),4), REAL(DCOS3(2,1,I+J-1),4),            &
                      !    p (MSC: -(sxx+syy+szz)/3)  ovm
                      -REAL(OGEL(I+J-1,12),4), REAL(OGEL(I+J-1,7),4),                                     &
-                      !   syy                     tyz                    s2       b1 b2 b3 = y cosines of principals 1,2,3
-                     REAL(OGEL(I+J-1,2),4),  REAL(OGEL(I+J-1,5),4), REAL(OGEL(I+J-1,10),4),                &
-                     REAL(DCOS3(1,2,I+J-1),4), REAL(DCOS3(2,2,I+J-1),4), REAL(DCOS3(3,2,I+J-1),4),            &
-                      !   szz                     txz                    s3       c1 c2 c3 = z cosines of principals 1,2,3
-                     REAL(OGEL(I+J-1,3),4),  REAL(OGEL(I+J-1,6),4), REAL(OGEL(I+J-1,11),4),                &
-                     REAL(DCOS3(1,3,I+J-1),4), REAL(DCOS3(2,3,I+J-1),4), REAL(DCOS3(3,3,I+J-1),4),            &
+                      !   syy                     tyz                    s2 (B)   b1 b2 b3 = y cosines of principals A, B, C
+                     REAL(OGEL(I+J-1,2),4),  REAL(OGEL(I+J-1,5),4), REAL(OGEL(I+J-1,11),4),                &
+                     REAL(DCOS3(1,2,I+J-1),4), REAL(DCOS3(3,2,I+J-1),4), REAL(DCOS3(2,2,I+J-1),4),            &
+                      !   szz                     txz                    s3 (C)   c1 c2 c3 = z cosines of principals A, B, C
+                     REAL(OGEL(I+J-1,3),4),  REAL(OGEL(I+J-1,6),4), REAL(OGEL(I+J-1,10),4),                &
+                     REAL(DCOS3(1,3,I+J-1),4), REAL(DCOS3(3,3,I+J-1),4), REAL(DCOS3(2,3,I+J-1),4),            &
                      J=1,NNODES), I=1,NUM,NNODES)
             DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
             CALL SOLID_STAGE_CLOSE ( ELEMENT_TYPE, NUM_WIDE, NUM/NNODES, ISUBCASE, DEVICE_CODE, STRESS_CODE,                       &
