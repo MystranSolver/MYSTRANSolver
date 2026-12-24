@@ -93,8 +93,8 @@ c
       real(double)
      &                 d(*), resid(*), v(ldv,*), z(ldz,*),
      &                 rfac(lda,*), workd(*), workl(*)
-      integer nev_user
-      real(double) eig_old(n)
+      integer nev_user, numout
+      real(double) eig_old(n), eig_pc(n)
 
       integer iter, iter_old
 
@@ -135,6 +135,7 @@ c
       enddo
 
       nev_user = nev
+      numout = 0
 
 c     %----------------------------------------------------------------%
 c     | Set type of the problem to be solved.                          |
@@ -226,6 +227,7 @@ c     |  M A I N   L O O P (reverse communication) |
 c     %--------------------------------------------%
 c
       iter_old          = 0
+      iter              = 0
       dsaupd_loop_count = 0
       write(sc1, * )
   90  continue
@@ -236,10 +238,10 @@ c
      &                    eig_lap_mat_type(1:3)
       ENDIF
 c
-      iter = 0
       call dsaupd ( ido, bmat, n, which, nev, tol, resid, ncv,
      &              v, ldv, iparam, ipntr, workd, workl, lworkl,
-     &              info, nev_user, sigma, eig_old, iter, piters )
+     &              info, nev_user, sigma, eig_old, iter, piters,
+     &              eig_pc, numout )
 c
       if (iter > iter_old) then
          dsaupd_loop_count = 1

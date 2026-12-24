@@ -28,7 +28,7 @@
 
 ! Variables used in nonlinear analyses
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
 
       IMPLICIT NONE
 
@@ -44,5 +44,7 @@
       INTEGER(LONG)                   :: NL_MAXITER        = 25  ! Max number of iterations per load step
       INTEGER(LONG)                   :: NL_NUM_LOAD_STEPS = 1   ! Number of load steps
       INTEGER(LONG), ALLOCATABLE      :: NL_SID(:)               ! Set ID on the NLPARM entry
+      REAL(DOUBLE), ALLOCATABLE       :: UG_NORM(:,:)            ! Norm of UG_COL vector
+      REAL(DOUBLE), ALLOCATABLE       :: PERCENT_CHANGE(:,:)     ! Used to test convergence of UG_NORM
 
       END MODULE NONLINEAR_PARAMS

@@ -734,6 +734,8 @@
             WL = ZERO
             WU = ZERO
          END IF
+         WLU = WL
+         WUL = WU
       END IF
 
       M = 0

@@ -404,7 +404,7 @@
                DELTA = DEDAT_T3_THICK_KEY
             ELSE IF (TYPE(1:5) == 'QUAD8') THEN
                DELTA = DEDAT_Q8_THICK_KEY
-            ELSE IF (TYPE == 'TRIA6   ') THEN
+            ELSE
                DELTA = DEDAT_T6_THICK_KEY
             ENDIF
 

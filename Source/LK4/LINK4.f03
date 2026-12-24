@@ -353,14 +353,11 @@
 
       ! For multi-iter MODES solves we need to preserve KLL across iterations because EIG_LANCZOS_ARPACK destructively
       ! deallocates KLL mid-solve. Snapshot the CSR triple once here; restore at the head of iterations 2+.
+      NTERM_KLL_BAK = NTERM_KLL
       IF (N_MODES_ITER > 1) THEN
-         NTERM_KLL_BAK = NTERM_KLL
-         ALLOCATE(I_KLL_BAK(NDOFL+1))
-         ALLOCATE(J_KLL_BAK(NTERM_KLL))
-         ALLOCATE(KLL_BAK(NTERM_KLL))
-         I_KLL_BAK = I_KLL
-         J_KLL_BAK = J_KLL
-         KLL_BAK   = KLL
+         ALLOCATE(I_KLL_BAK, SOURCE=I_KLL)
+         ALLOCATE(J_KLL_BAK, SOURCE=J_KLL)
+         ALLOCATE(KLL_BAK, SOURCE=KLL)
       ENDIF
 
       ! Modes-subcase solver loop
@@ -368,13 +365,29 @@ m_lp: DO ITER = 1, N_MODES_ITER
 
          ! Restore KLL from shadow at the start of iterations 2+ (EIG_LANCZOS_ARPACK deallocated it during iter 1)
          IF (ITER > 1) THEN
+            IF (.NOT.ALLOCATED(I_KLL_BAK) .OR. .NOT.ALLOCATED(J_KLL_BAK) .OR. .NOT.ALLOCATED(KLL_BAK)) THEN
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,*) ' *ERROR  9991: MISSING KLL SNAPSHOT IN ', SUBR_NAME
+               WRITE(F06,*) ' *ERROR  9991: MISSING KLL SNAPSHOT IN ', SUBR_NAME
+               CALL OUTA_HERE ( 'Y' )
+               RETURN
+            ENDIF
             NTERM_KLL = NTERM_KLL_BAK
-            IF (.NOT. ALLOCATED(I_KLL)) ALLOCATE(I_KLL(NDOFL+1))
-            IF (.NOT. ALLOCATED(J_KLL)) ALLOCATE(J_KLL(NTERM_KLL))
-            IF (.NOT. ALLOCATED(KLL))   ALLOCATE(KLL(NTERM_KLL))
-            I_KLL = I_KLL_BAK
-            J_KLL = J_KLL_BAK
-            KLL   = KLL_BAK
+            IF (ALLOCATED(I_KLL)) THEN
+               IF (SIZE(I_KLL) /= SIZE(I_KLL_BAK)) DEALLOCATE(I_KLL)
+            ENDIF
+            IF (ALLOCATED(J_KLL)) THEN
+               IF (SIZE(J_KLL) /= SIZE(J_KLL_BAK)) DEALLOCATE(J_KLL)
+            ENDIF
+            IF (ALLOCATED(KLL)) THEN
+               IF (SIZE(KLL) /= SIZE(KLL_BAK)) DEALLOCATE(KLL)
+            ENDIF
+            IF (.NOT. ALLOCATED(I_KLL)) ALLOCATE(I_KLL(SIZE(I_KLL_BAK)))
+            IF (.NOT. ALLOCATED(J_KLL)) ALLOCATE(J_KLL(SIZE(J_KLL_BAK)))
+            IF (.NOT. ALLOCATED(KLL))   ALLOCATE(KLL(SIZE(KLL_BAK)))
+            I_KLL(:) = I_KLL_BAK
+            J_KLL(:) = J_KLL_BAK
+            KLL(:)   = KLL_BAK
          ENDIF
 
          ! For SOL 105 multi-buckling-subcase, iter>1 needs KLLD/KLLDn rebuilt (the inline KLLD/KLLDn deallocs at the end of

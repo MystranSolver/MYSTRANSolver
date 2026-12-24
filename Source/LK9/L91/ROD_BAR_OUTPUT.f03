@@ -30,9 +30,29 @@
 
    PRIVATE
 
-   PUBLIC :: WRITE_ROD, WRITE_BAR, ROD_MARGIN, BAR_MARGIN, IS_CONROD_EID
+   PUBLIC :: WRITE_ROD, WRITE_BAR, ROD_MARGIN, BAR_MARGIN, BAR_SECTION_RESULTS, IS_CONROD_EID
 
    CONTAINS
+
+      SUBROUTINE BAR_SECTION_RESULTS ( VALUES, Z, END_A, END_B, MAX_A, MAX_B, MIN_A, MIN_B )
+
+      USE PENTIUM_II_KIND, ONLY : DOUBLE
+      IMPLICIT NONE
+
+      REAL(DOUBLE), INTENT(IN)  :: VALUES(:), Z(:)
+      REAL(DOUBLE), INTENT(OUT) :: END_A(4), END_B(4), MAX_A, MAX_B, MIN_A, MIN_B
+      INTEGER :: I
+
+      DO I=1,4
+         END_A(I) = -(Z(2*I-1)*VALUES(2) + Z(2*I)*VALUES(3))
+         END_B(I) = -(Z(2*I-1)*VALUES(4) + Z(2*I)*VALUES(5))
+      ENDDO
+      MAX_A = VALUES(1) + DMAX1(END_A(1),END_A(2),END_A(3),END_A(4))
+      MAX_B = VALUES(1) + DMAX1(END_B(1),END_B(2),END_B(3),END_B(4))
+      MIN_A = VALUES(1) + DMIN1(END_A(1),END_A(2),END_A(3),END_A(4))
+      MIN_B = VALUES(1) + DMIN1(END_B(1),END_B(2),END_B(3),END_B(4))
+
+      END SUBROUTINE BAR_SECTION_RESULTS
 
 !==================================================================================================
       FUNCTION IS_CONROD_EID ( EID )

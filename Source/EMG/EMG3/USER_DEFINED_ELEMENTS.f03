@@ -237,6 +237,7 @@
             ENDIF
          ENDDO
       ENDDO
+      ELDOF_INDEX = 6*USERIN_NUM_ACT_GRDS
       DO I=1,USERIN_NUM_SPOINTS                           ! Get IN4_COL_MAP for elem DOF's due to SPOINT's
          K = K + 1
          ELDOF_INDEX = ELDOF_INDEX + 1

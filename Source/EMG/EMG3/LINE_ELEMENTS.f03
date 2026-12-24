@@ -121,7 +121,14 @@
          FCONV(1) = AREA
 
       ELSE IF (TYPE == 'BEAM    ') THEN
-
+         CALL BEAM
+         RETURN
+      ELSE
+         FATAL_ERR = FATAL_ERR + 1
+         NUM_EMG_FATAL_ERRS = NUM_EMG_FATAL_ERRS + 1
+         WRITE(ERR,*) ' *ERROR  9991: UNSUPPORTED ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+         WRITE(F06,*) ' *ERROR  9991: UNSUPPORTED ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+         RETURN
       ENDIF
 
 ! Need to set some values for materials here since subr for material properties not called for these 1D elements
@@ -173,10 +180,6 @@
          IF      (TYPE == 'ROD     ') THEN
 
             CALL ROD1 ( OPT, ELEM_LEN_AB, AREA, JTOR, ZS(1), E, G, ALPHA, TREF )
-
-         ELSE IF (TYPE == 'BEAM    ') THEN                 ! General beam
-
-            CALL BEAM
 
          ENDIF
 

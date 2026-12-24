@@ -110,6 +110,8 @@
       REAL(DOUBLE)                    :: TBAR              ! Average elem temperature
       REAL(DOUBLE)                    :: UNIT_PTE(6*ELGP)  ! Thermal load vector for unit temperature change.
       REAL(DOUBLE)                    :: UNIT_PTE_G(6*ELGP)! Thermal load vector for unit through-thickness temperature gradient.
+      REAL(DOUBLE)                    :: THERM_B_KAP(3), THERM_D_KAP(3)
+      REAL(DOUBLE)                    :: THERM_MEM(6*ELGP), THERM_BEND(6*ELGP)
       REAL(DOUBLE)                    :: UNIT_PPE(6*ELGP)  ! Pressure load vector for unit pressure.
       REAL(DOUBLE)                    :: PSH(ELGP)
       REAL(DOUBLE)                    :: DPSHG(2,ELGP)     ! Derivatives of shape functions with respect to R and S.
@@ -310,22 +312,25 @@
                DETJ = SQRT(DOT_PRODUCT(DUM4, DUM4))
                INTFAC = DETJ*HH_IJ(I)*HH_IJ(J)
 
-               UNIT_PTE(1:6*ELGP) = UNIT_PTE(1:6*ELGP)                                                                             &
-                                   + MATMUL( TRANSPOSE(BMI3), SHELL_AALP ) * INTFAC                                                &
-                                   + MATMUL( TRANSPOSE(BBI3), SHELL_BALP ) * INTFAC
+               THERM_MEM(:) = MATMUL( TRANSPOSE(BMI3), SHELL_AALP )
+               THERM_BEND(:) = MATMUL( TRANSPOSE(BBI3), SHELL_BALP )
+               UNIT_PTE(:) = UNIT_PTE(:) + THERM_MEM(:) * INTFAC + THERM_BEND(:) * INTFAC
 
                                                            ! Change of curvature from uniform mid-surface scaling.
                                                            ! KAP_TH is zero for a flat element whose director is normal to it.
                                                            ! Through-thickness gradient (per unit TPRIME)
-               UNIT_PTE_G(1:6*ELGP) = UNIT_PTE_G(1:6*ELGP) + MATMUL( TRANSPOSE(BMI3), SHELL_BALP ) * INTFAC                   &
-                                                           + MATMUL( TRANSPOSE(BBI3), SHELL_DALP ) * INTFAC
+               THERM_MEM(:) = MATMUL( TRANSPOSE(BMI3), SHELL_BALP )
+               THERM_BEND(:) = MATMUL( TRANSPOSE(BBI3), SHELL_DALP )
+               UNIT_PTE_G(:) = UNIT_PTE_G(:) + THERM_MEM(:) * INTFAC + THERM_BEND(:) * INTFAC
                                                            ! (N = {B_alpha}g and M = {D_alpha}g for a gradient g)
 
                CALL THERM_CURV_AT_RS ( R, S, KAP_TH )
 
-               UNIT_PTE(1:6*ELGP) = UNIT_PTE(1:6*ELGP)                                                                             &
-                                   + MATMUL( TRANSPOSE(BMI3), MATMUL( SHELL_B, KAP_TH ) ) * INTFAC                                 &
-                                   + MATMUL( TRANSPOSE(BBI3), MATMUL( SHELL_D, KAP_TH ) ) * INTFAC
+               THERM_B_KAP = MATMUL( SHELL_B, KAP_TH )
+               THERM_D_KAP = MATMUL( SHELL_D, KAP_TH )
+               THERM_MEM(:) = MATMUL( TRANSPOSE(BMI3), THERM_B_KAP )
+               THERM_BEND(:) = MATMUL( TRANSPOSE(BBI3), THERM_D_KAP )
+               UNIT_PTE(:) = UNIT_PTE(:) + THERM_MEM(:) * INTFAC + THERM_BEND(:) * INTFAC
 
             ENDDO
          ENDDO

@@ -1188,6 +1188,12 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 
          MATL_AXES_ROTATE = THETAM
 
+      ELSE
+         FATAL_ERR = FATAL_ERR + 1
+         WRITE(ERR,*) ' *ERROR  9991: UNSUPPORTED ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+         WRITE(F06,*) ' *ERROR  9991: UNSUPPORTED ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+         CALL OUTA_HERE ( 'Y' )
+         RETURN
       ENDIF
 
       RADIANS_ROT = RADIANS_ROT + MATL_AXES_ROTATE
@@ -1960,13 +1966,14 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 ! Gets shell element number of plies (1 unless elem uses PCOMP props) given the element's internal ID
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
-      USE IOUNT1, ONLY                :  f06
+      USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, DEDAT_Q4_SHELL_KEY, DEDAT_T3_SHELL_KEY, DEDAT_T6_SHELL_KEY, NPCOMP, FATAL_ERR, &
                                          DEDAT_Q8_SHELL_KEY
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  EDAT, EID, EPNT, ETYPE, INTL_PID, NUM_PLIES, PCOMP, TYPE
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
 
       IMPLICIT NONE
 
@@ -1984,7 +1991,8 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
 ! **********************************************************************************************************************************
       NUM_PLIES = 1
 
-      IF ((TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4') .OR. (ETYPE(INT_ELEM_ID)(1:5) == 'TRIA6') .OR.                        &
+      IF ((ETYPE(INT_ELEM_ID)(1:5) == 'TRIA3') .OR. (ETYPE(INT_ELEM_ID)(1:5) == 'QUAD4') .OR.                                    &
+          (ETYPE(INT_ELEM_ID)(1:5) == 'TRIA6') .OR.                                                                               &
           (ETYPE(INT_ELEM_ID)(1:5) == 'QUAD8')) THEN
 
          EPNTK    = EPNT(INT_ELEM_ID)
@@ -2002,6 +2010,12 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
              I1 = DEDAT_T6_SHELL_KEY
          ELSE IF (TYPE == 'QUAD8   ') THEN
              I1 = DEDAT_Q8_SHELL_KEY
+         ELSE
+             FATAL_ERR = FATAL_ERR + 1
+             WRITE(ERR,*) ' *ERROR  9991: UNSUPPORTED ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+             WRITE(F06,*) ' *ERROR  9991: UNSUPPORTED ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+             CALL OUTA_HERE ( 'Y' )
+             RETURN
          ENDIF
 
          IF (EDAT(EPNTK+I1) == 2) THEN

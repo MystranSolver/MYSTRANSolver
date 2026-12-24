@@ -109,12 +109,12 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
-      USE MODEL_STUF, ONLY            :  STRAIN, TYPE, ZS
+      USE MODEL_STUF, ONLY            :  STRAIN, STRESS, TYPE, ZS
       USE LINK9_STUFF, ONLY           :  MSPRNT, OGEL
       USE FEMAP_ARRAYS, ONLY          :  FEMAP_EL_VECS
       USE PARAMS, ONLY                :  PRTNEU
 
-      USE ROD_BAR_OUTPUT, ONLY        :  ROD_MARGIN
+      USE ROD_BAR_OUTPUT, ONLY        :  ROD_MARGIN, BAR_MARGIN, BAR_SECTION_RESULTS
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
 
       IMPLICIT NONE
@@ -140,6 +140,7 @@
       REAL(DOUBLE)                    :: SA,ST              ! Strains input to subrs that calc margins of safety
       REAL(DOUBLE)                    :: SAMAX,SAMIN        ! Max & min strains from points "C", "D", "E" and "F" at end-a of CBAR
       REAL(DOUBLE)                    :: SBMAX,SBMIN        ! Max & min strains from points "C", "D", "E" and "F" at end-b of CBAR
+      REAL(DOUBLE)                    :: STRESS_A(4), STRESS_B(4), STRESS_MAX_A, STRESS_MAX_B, STRESS_MIN_A, STRESS_MIN_B
       LOGICAL                         :: WRITE_NEU
 
       INTRINSIC DMAX1,DMIN1
@@ -175,6 +176,9 @@
          SBMIN = SA + DMIN1(SB1,SB2,SB3,SB4)
          ICOL = 1
          IF (WRITE_OGEL == 'Y') THEN
+            CALL BAR_SECTION_RESULTS ( STRESS, ZS, STRESS_A, STRESS_B, STRESS_MAX_A, STRESS_MAX_B, STRESS_MIN_A, STRESS_MIN_B )
+            CALL BAR_MARGIN ( ICOL, STRESS_MAX_A, STRESS_MAX_B, STRESS_MIN_A, STRESS_MIN_B, STRESS(6),                        &
+                              MS1, MS2, MS3, MSP1, MSP2, MSP3 )
             NUM1 = NUM1 + 1
             IF (NUM1 > SIZE_ALLOCATED) THEN
                WRITE(ERR,9200) SUBR_NAME,SIZE_ALLOCATED

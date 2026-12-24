@@ -85,7 +85,7 @@
       USE TIMDAT, ONLY                :  HOUR, MINUTE, SEC, SFRAC, YEAR, MONTH, DAY, STIME,                                        &
                                          START_HOUR, START_MINUTE, START_SEC, START_SFRAC, START_YEAR, START_MONTH, START_DAY
 
-      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP, NL_ITER_NUM, NL_MAXITER, NL_NORM, NL_NUM_LOAD_STEPS
+      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP, NL_ITER_NUM, NL_MAXITER, NL_NORM, NL_NUM_LOAD_STEPS, UG_NORM, PERCENT_CHANGE
 
       USE PARAMS, ONLY                :  EPSIL, RELINK3, SUPWARN
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -136,8 +136,6 @@
       INTEGER(LONG)                   :: OUNT(2)            ! File units to write messages to
 
       REAL(DOUBLE)                    :: EPS1               ! Small number with which to compare to 0
-      REAL(DOUBLE) , ALLOCATABLE      :: PERCENT_CHANGE(:,:)! Used to test convergence of UG_NORM
-      REAL(DOUBLE) , ALLOCATABLE      :: UG_NORM(:,:)       ! Norm of UG_COL vector
       CHARACTER(LEN=LEN(INFILE))      :: DECK_NAME
       CHARACTER(LEN=:), ALLOCATABLE   :: CLI_ERROR
       INTEGER(LONG)                   :: CLI_ACTION

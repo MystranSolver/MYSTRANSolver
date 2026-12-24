@@ -580,8 +580,9 @@
 ! Prints elem related data (controlled by Case Control ELDATA requests and situational variable WRT_BUG(i) ).
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  WRT_ERR, BUG
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, ELDT_BUG_DAT1_BIT, ELDT_BUG_DAT2_BIT, ELDT_BUG_ME_BIT, ELDT_BUG_P_T_BIT,    &
+      USE IOUNT1, ONLY                :  WRT_ERR, BUG, ERR, F06
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, ELDT_BUG_DAT1_BIT, ELDT_BUG_DAT2_BIT, ELDT_BUG_ME_BIT,            &
+                                         ELDT_BUG_P_T_BIT,                                                                          &
                                          ELDT_BUG_SE_BIT, ELDT_BUG_KE_BIT, ELDT_BUG_U_P_BIT, MBUG, MDT, MELGP, METYPE,             &
                                          MEMATR, MEMATC, MEPROP, MPRESS, NSUB, NTSUB, SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
@@ -596,6 +597,7 @@
                                          SUBLOD, ULT_STRE, ULT_STRN
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
       USE DOF_ARRAY_INDEXING, ONLY    :  GET_GRID_NUM_COMPS
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
 
       IMPLICIT NONE
 
@@ -1058,11 +1060,19 @@
                WRITE(BUG,*)
             ENDIF
 
+            NUM_STRESS_MATS = -1
             DO I=1,METYPE
                IF (TYPE == ELMTYP(I)) THEN
                   NUM_STRESS_MATS = NUM_SEi(I)
                ENDIF
             ENDDO
+            IF (NUM_STRESS_MATS < 0) THEN
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,*) ' *ERROR  9991: UNKNOWN ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+               WRITE(F06,*) ' *ERROR  9991: UNKNOWN ELEMENT TYPE IN ', SUBR_NAME, ': ', TYPE
+               CALL OUTA_HERE ( 'Y' )
+               RETURN
+            ENDIF
             WRITE(BUG,*) '  This element has ',NUM_STRESS_MATS,' stress recovery points. The first is at the center of the element.'
             WRITE(BUG,*) '  Subsequent stress recovery points are at the element corners or at a mesh of Gauss points.'
             WRITE(BUG,*)

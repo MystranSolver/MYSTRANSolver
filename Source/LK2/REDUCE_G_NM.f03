@@ -649,6 +649,7 @@
             WRITE(F06,*) ' *ERROR: ALLOCATING N_SET_TDOFI_ROW IN ', SUBR_NAME
             FATAL_ERR = FATAL_ERR + 1
             CALL OUTA_HERE ( 'Y' )
+            RETURN
          ENDIF
          N_SET_TDOFI_ROW = 0
          DO J=1,NDOFG
@@ -671,6 +672,7 @@
       NUM_N_SET_ROWS_NULL = 0
 !xx   WRITE(SC1, * )                                       ! Advance 1 line for screen messages
       CALL COUNTER_INIT('       Proc N-set DOF ', NDOFN)
+      IF (ALLOCATED(N_SET_TDOFI_ROW)) THEN
 i_do: DO I=1,NDOFN
          IF (I_KNN(I+1) == I_KNN(I)) THEN                  ! If true, row i is null
             J = N_SET_TDOFI_ROW(I)
@@ -710,6 +712,13 @@ i_do: DO I=1,NDOFN
          ENDIF
          CALL COUNTER_PROGRESS(I)
       ENDDO i_do
+      ELSE IF (NDOFN > 0) THEN
+         FATAL_ERR = FATAL_ERR + 1
+         WRITE(ERR,*) ' *ERROR  9991: N_SET_TDOFI_ROW NOT ALLOCATED IN ', SUBR_NAME
+         WRITE(F06,*) ' *ERROR  9991: N_SET_TDOFI_ROW NOT ALLOCATED IN ', SUBR_NAME
+         CALL OUTA_HERE ( 'Y' )
+         RETURN
+      ENDIF
       WRITE(SC1,*) CR13
 
 ! Close SPC file

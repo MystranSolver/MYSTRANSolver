@@ -1105,7 +1105,8 @@
 
       DO K=1,4                                             ! Corner tensors: compatible
          CALL MITC8_TO_DIRECTIONS ( DS1(:,K), DS2(:,K), EL(:,1), EL(:,2), M )
-         BL = BL + H(K)*MATMUL( M, EV(:,:,K) )
+         SAMP(:,:) = MATMUL( M, EV(:,:,K) )
+         BL(:,:) = BL(:,:) + H(K)*SAMP(:,:)
       ENDDO
 
       DO MID=5,8                                           ! Mid-side tensors
@@ -1128,7 +1129,9 @@
          CALL MITC8_TO_DIRECTIONS ( DS1(:,C1) , DS2(:,C1) , B1, B2, MC1 )
          CALL MITC8_TO_DIRECTIONS ( DS1(:,C2) , DS2(:,C2) , B1, B2, MC2 )
          CALL MITC8_TO_DIRECTIONS ( DS1(:,MID), DS2(:,MID), B1, B2, MM  )
-         AVG = HALF*( MATMUL( MC1, EV(:,:,C1) ) + MATMUL( MC2, EV(:,:,C2) ) )
+         DIR(:,:) = MATMUL( MC1, EV(:,:,C1) )
+         CMP(:,:) = MATMUL( MC2, EV(:,:,C2) )
+         AVG(:,:) = HALF*( DIR(:,:) + CMP(:,:) )
          DIR = MATMUL( MM, EV(:,:,MID) )
          CMP = AVG
          IF (KEEP_SS) THEN

@@ -1304,6 +1304,7 @@ userin:        IF ((WHICH(1:8) == 'OA MODEL') .OR. (WHICH(1:6) == 'USERIN')) THE
          WRITE(ERR,1409) SUBR_NAME, REF_PT_TXT
          WRITE(F06,1409) SUBR_NAME, REF_PT_TXT
          CALL OUTA_HERE ( 'Y' )
+         RETURN
 
       ENDIF
 

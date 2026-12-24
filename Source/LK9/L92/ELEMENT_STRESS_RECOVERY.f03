@@ -116,7 +116,7 @@
       USE FEMAP_ARRAYS, ONLY          :  FEMAP_EL_VECS
       USE PARAMS, ONLY                :  PRTNEU
 
-      USE ROD_BAR_OUTPUT, ONLY        :  BAR_MARGIN
+      USE ROD_BAR_OUTPUT, ONLY        :  BAR_MARGIN, BAR_SECTION_RESULTS
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
       USE ROD_BAR_OUTPUT, ONLY        :  ROD_MARGIN
 
@@ -133,10 +133,7 @@
       INTEGER(LONG)                   :: ICOL               ! An input to subr MARGIN, called by this subr
 
 
-      REAL(DOUBLE)                    :: C1,C2              ! Coords of point "C" on cross-section of a CBAR where stress is calc'd
-      REAL(DOUBLE)                    :: D1,D2              ! Coords of point "D" on cross-section of a CBAR where stress is calc'd
-      REAL(DOUBLE)                    :: E1,E2              ! Coords of point "E" on cross-section of a CBAR where stress is calc'd
-      REAL(DOUBLE)                    :: F1,F2              ! Coords of point "F" on cross-section of a CBAR where stress is calc'd
+      REAL(DOUBLE)                    :: END_A(4), END_B(4)
       REAL(DOUBLE)                    :: MS1,MS2,MS3        ! Margins of safety calc'd by subr MARGIN
       REAL(DOUBLE)                    :: SA1,SA2,SA3,SA4    ! Stresses at points "C", "D", "E" and "F" at end-a of a CBAR
       REAL(DOUBLE)                    :: SB1,SB2,SB3,SB4    ! Stresses at points "C", "D", "E" and "F" at end-b of a CBAR
@@ -154,28 +151,17 @@
 ! Calc engineering stresses from array STRESS and put into array OGEL
 
       IF      (TYPE == 'BAR     ') THEN                    ! BAR1 elements
-         C1 = ZS(1)
-         C2 = ZS(2)
-         D1 = ZS(3)
-         D2 = ZS(4)
-         E1 = ZS(5)
-         E2 = ZS(6)
-         F1 = ZS(7)
-         F2 = ZS(8)
          SA    =   STRESS(1)
-         SA1   = -(C1*STRESS(2) + C2*STRESS(3))
-         SA2   = -(D1*STRESS(2) + D2*STRESS(3))
-         SA3   = -(E1*STRESS(2) + E2*STRESS(3))
-         SA4   = -(F1*STRESS(2) + F2*STRESS(3))
-         SB1   = -(C1*STRESS(4) + C2*STRESS(5))
-         SB2   = -(D1*STRESS(4) + D2*STRESS(5))
-         SB3   = -(E1*STRESS(4) + E2*STRESS(5))
-         SB4   = -(F1*STRESS(4) + F2*STRESS(5))
          ST    =   STRESS(6)
-         SAMAX = SA + DMAX1(SA1,SA2,SA3,SA4)
-         SBMAX = SA + DMAX1(SB1,SB2,SB3,SB4)
-         SAMIN = SA + DMIN1(SA1,SA2,SA3,SA4)
-         SBMIN = SA + DMIN1(SB1,SB2,SB3,SB4)
+         CALL BAR_SECTION_RESULTS ( STRESS, ZS, END_A, END_B, SAMAX, SBMAX, SAMIN, SBMIN )
+         SA1 = END_A(1)
+         SA2 = END_A(2)
+         SA3 = END_A(3)
+         SA4 = END_A(4)
+         SB1 = END_B(1)
+         SB2 = END_B(2)
+         SB3 = END_B(3)
+         SB4 = END_B(4)
          ICOL = 1
          CALL BAR_MARGIN ( ICOL, SAMAX, SBMAX, SAMIN, SBMIN, ST, MS1, MS2, MS3, MSP1, MSP2, MSP3 )
          IF (WRITE_OGEL == 'Y') THEN

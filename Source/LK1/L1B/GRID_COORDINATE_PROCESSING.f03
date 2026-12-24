@@ -545,12 +545,20 @@ doi32:DO I=1,NCORD
             CID = RID_ARRAY(1,RID_ARRAY_COL)               ! Coord sys for which we are getting the transformation to its RID
             RID = RID_ARRAY(2,RID_ARRAY_COL)               ! The  reference system, RID, for CID
 
+            ICID = 0
             DO J=1,NCORD                                   ! Find the internal coord sys ID for CID
                IF (CORD(J,2) == CID) THEN
                   ICID = J
                   EXIT
                ENDIF
             ENDDO
+            IF (ICID == 0) THEN
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,1321) SUBR_NAME, 'CID in the Phase 5 calcs', CID
+               WRITE(F06,1321) SUBR_NAME, 'CID in the Phase 5 calcs', CID
+               CALL OUTA_HERE ( 'Y' )
+               RETURN
+            ENDIF
 
             DO J=1,3
                VK(J) = RCORD(ICID,3+J) - RCORD(ICID,J)     ! Vector in z dir of CID expressed in it's ref system
@@ -559,35 +567,34 @@ doi32:DO I=1,NCORD
             MAGVK = DSQRT( VK(1)*VK(1) + VK(2)*VK(2) + VK(3)*VK(3) )
             MAGVI = DSQRT( VI(1)*VI(1) + VI(2)*VI(2) + VI(3)*VI(3) )
 
-            IF (MAGVK < EPS1) THEN                         ! If MAGVK = 0 then points A and B on the coord card are too close.
+            IF (.NOT.(MAGVK >= EPS1)) THEN                 ! If MAGVK = 0 then points A and B on the coord card are too close.
                WRITE(ERR,1306) CORD(ICID,2)
                WRITE(F06,1306) CORD(ICID,2)
                IERROR = IERROR + 1
                FATAL_ERR = FATAL_ERR + 1
             ENDIF
 
-            IF (MAGVI < EPS1) THEN                         ! If MAGVI = 0 then points A and C on the coord card are too close.
+            IF (.NOT.(MAGVI >= EPS1)) THEN                 ! If MAGVI = 0 then points A and C on the coord card are too close.
                WRITE(ERR,1307) CORD(ICID,2)
                WRITE(F06,1307) CORD(ICID,2)
                IERROR = IERROR + 1
                FATAL_ERR = FATAL_ERR + 1
             ENDIF
 
+            IF (IERROR > 0) CYCLE
             DO J=1,3                                       ! Unit vector in z direction is KVEC
                KVEC(J) = VK(J)/MAGVK
                RCORD(ICID,9+J) = KVEC(J)
             ENDDO
 
-            IF ((MAGVK >= EPS1) .AND. (MAGVI >= EPS1)) THEN! Calc unit vector in y dir if vectors VK, VI are not null
-               CALL CROSS ( KVEC, VI, VJ )
-               MAGVJ = DSQRT(VJ(1)*VJ(1)+VJ(2)*VJ(2)+VJ(3)*VJ(3))
+            CALL CROSS ( KVEC, VI, VJ )
+            MAGVJ = DSQRT(VJ(1)*VJ(1)+VJ(2)*VJ(2)+VJ(3)*VJ(3))
 
-               IF (MAGVJ < EPS1) THEN                      ! If MAGVJ = 0 then vec from pt A to pt B is || to vec from pts A to C
-                  WRITE(ERR,1308) CORD(ICID,2)
-                  WRITE(F06,1308) CORD(ICID,2)
-                  IERROR = IERROR + 1
-                  FATAL_ERR = FATAL_ERR + 1
-               ENDIF
+            IF (.NOT.(MAGVJ >= EPS1)) THEN                 ! If MAGVJ = 0 then vec from pt A to pt B is || to vec from pts A to C
+               WRITE(ERR,1308) CORD(ICID,2)
+               WRITE(F06,1308) CORD(ICID,2)
+               IERROR = IERROR + 1
+               FATAL_ERR = FATAL_ERR + 1
             ENDIF
 
             IF (IERROR > 0) CYCLE
@@ -679,6 +686,8 @@ main: DO                                                   ! Until all RID's are
          IF (ALL_RIDS_0 == 'N') THEN                       ! From above search we found at least 1 coord sys whose RID /= 0
                                                            ! The following loops (J, K) search through the coord system list to find
                                                            ! a sys that has RID = 0. When found, it sets this sys CID to be CID_RID0
+            CID_RID0 = 0
+            ICID_RID0 = 0
 jloop1:     DO J =1,NCORD                                  ! The inner loop then searches for a sys that uses this CID as its RID.
                                                            ! When found, it exits the outer loop, does the coord transformation, and
                CORD_TYPE = CORD(J,1)                       ! resets the RID on this system to 0
@@ -1093,12 +1102,20 @@ big_loop:   DO J=1,NCORD                                   ! Find a CORD1 with a
          DO I=1,NCORD
             DO J=3,5
                IF (CORD(I,J) /= 0) THEN
+                  ICID = 0
                   DO K=1,NCORD
                      IF (CORD(K,2) == CORD(I,J)) ICID = K
                   ENDDO
-               ENDIF
-               IF (TRANS_DONE(ICID) == 'Y') THEN
-                  CORD(I,J) = 0
+                  IF (ICID == 0) THEN
+                     FATAL_ERR = FATAL_ERR + 1
+                     WRITE(ERR,1321) SUBR_NAME, 'coordinate ID in the Phase 8 calcs', CORD(I,J)
+                     WRITE(F06,1321) SUBR_NAME, 'coordinate ID in the Phase 8 calcs', CORD(I,J)
+                     CALL OUTA_HERE ( 'Y' )
+                     RETURN
+                  ENDIF
+                  IF (TRANS_DONE(ICID) == 'Y') THEN
+                     CORD(I,J) = 0
+                  ENDIF
                ENDIF
             ENDDO
          ENDDO
