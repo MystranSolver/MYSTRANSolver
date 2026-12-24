@@ -15,20 +15,15 @@ you're doing).
 First, download and install MSYS2 from the
 [official site](https://www.msys2.org/).
 
-Open the MSYS2 terminal and run the following commands:
+Open the "MSYS2 UCRT64" shell and run the following commands:
 
   1. **`pacman -Syu`**
 This updates repository information and installed packages, and might require
 you close and reopen MSYS2 terminals.
-  1. **`pacman -S mingw-w64-x86_64-gcc-fortran mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-openblas git`**
+  2. **`pacman -S mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-openblas git`**
 This installs the required compilers (the GNU C and Fortran compilers), CMake
 itself, the Ninja build tool, OpenBLAS (the recommended BLAS/LAPACK
 provider), and `git`.
-  1. **`export PATH="/mingw64/bin:$PATH"`**
-This makes the MinGW toolchain programs (such as `make` and the compilers)
-visible so CMake can find them more easily. Note that this command's effects
-are lost when you reopen the terminal, so you might want to append it to your
-`~/.bashrc` to save time.
 
 ### Steps for Linux (any)
 
@@ -78,19 +73,18 @@ straightforward.
 
 ### Steps for Windows (any)
 
-  1. Open the MSYS2 shell.
-  2. Re-run step #3 of the previous section if needed.
-  3. Fetch the source code if you haven't already. If you're using Git, you can
+  1. Open the "MSYS2 UCRT64" terminal.
+  2. Fetch the source code if you haven't already. If you're using Git, you can
   clone the repo with
   **`git clone https://github.com/MYSTRANsolver/MYSTRAN.git`**.
-  4. Move the terminal to the MYSTRAN folder. If you've just run `git clone`,
+  3. Move the terminal to the MYSTRAN folder. If you've just run `git clone`,
      just do a **`cd MYSTRAN`**.
-  5. Generate the build scripts by running **`cmake -G Ninja .`**.
-  6. Compile with **`cmake --build .`**. If you have an N-core processor,
+  4. Generate the build scripts by running **`cmake -G Ninja .`**.
+  5. Compile with **`cmake --build .`**. If you have an N-core processor,
   running **`cmake --build . -jN`** will probably be much faster (Ninja already
   parallelizes by default, but `-jN` lets you cap it). You can find the number
   of cores/threads with the `nproc` command.
-  7. The executable will reside at **`Binaries/mystran.exe`**.
+  6. The executable will reside at **`Binaries/mystran.exe`**.
 
 ### Steps for Linux (any)
 
@@ -235,10 +229,6 @@ Try running the commands `ninja`, `gcc`, and `gfortran`. If any of these comes
 up as a "command not found", make sure they've been installed. If you're
 **sure** they are, they might not be in the PATH.
 
-Windows users, have a look at step #3 of the setup. Linux users, check out your
-distro documentation, because whatever's happening should not be happening at
-all.
-
 ---
 
 ### "CMake complains about `ARCHIVE_EXTRACT`!"
@@ -254,7 +244,7 @@ distro ships CMake 3.17 or older. Bad luck there. Here's what you can do:
   1. Enable a testing/unstable package channel (not all distros have one)
   2. Install the latest CMake [manually](https://cmake.org/install/)
   (might piss off your package manager)
-  1. Download and extract `libf2c.zip` yourself, and comment out the
+  3. Download and extract `libf2c.zip` yourself, and comment out the
   `ARCHIVE_EXTRACT` stuff in `CMakeLists.txt`.
 
 ---
@@ -282,9 +272,9 @@ option:
     bundled Reference-LAPACK submodule (`submodules/lapack/`), which
     provides both BLAS and LAPACK.
 
-Windows builds require static BLAS/LAPACK archives. The MSYS2 MinGW64
+Windows builds require static BLAS/LAPACK archives. The MSYS2 UCRT64
 OpenBLAS package can be installed with
-`pacman -S mingw-w64-x86_64-openblas`. CMake checks for import archives
+`pacman -S mingw-w64-ucrt-x86_64-openblas`. CMake checks for import archives
 as well as static linkability: a `.a` extension alone does not guarantee
 that a library is static. If no usable static libraries are found, `AUTO`
 warns and uses the embedded fallback; `SYSTEM` fails instead. When supplying

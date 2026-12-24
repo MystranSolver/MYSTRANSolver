@@ -424,7 +424,7 @@ if(MYSTRAN_BLAS_LAPACK STREQUAL "SYSTEM" AND NOT _MYSTRAN_HAVE_SYSTEM_BLAS_LAPAC
     "MYSTRAN_BLAS_LAPACK=SYSTEM was requested but a system BLAS+LAPACK "
     "could not be located.\n"
     "Install OpenBLAS (Debian/Ubuntu: 'libopenblas-dev'; "
-    "MSYS2/MinGW64: 'mingw-w64-x86_64-openblas') or set TPL_BLAS_LIBRARIES "
+    "MSYS2 UCRT64: 'mingw-w64-ucrt-x86_64-openblas') or set TPL_BLAS_LIBRARIES "
     "manually. Use -DMYSTRAN_BLAS_LAPACK=EMBEDDED to build the bundled "
     "Reference-LAPACK submodule instead.\n${_MYSTRAN_STATIC_FAILURE}")
 endif()
@@ -528,10 +528,23 @@ if(WIN32 AND (USE_SUPERLU_MT OR MYSTRAN_ENABLE_LDLT))
   set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
   set(OpenMP_C_FLAGS "-fopenmp" CACHE STRING "" FORCE)
   set(OpenMP_C_LIB_NAMES "gomp" CACHE STRING "" FORCE)
-  find_library(GOMP_STATIC_LIB NAMES libgomp.a gomp PATHS /mingw64/lib NO_DEFAULT_PATH)
-  if(GOMP_STATIC_LIB)
-    set(OpenMP_gomp_LIBRARY "${GOMP_STATIC_LIB}" CACHE FILEPATH "" FORCE)
+  execute_process(
+    COMMAND "${CMAKE_C_COMPILER}" -print-file-name=libgomp.a
+    RESULT_VARIABLE _MYSTRAN_GOMP_RESULT
+    OUTPUT_VARIABLE _MYSTRAN_GOMP_ARCHIVE
+    ERROR_VARIABLE _MYSTRAN_GOMP_ERROR
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  file(TO_CMAKE_PATH "${_MYSTRAN_GOMP_ARCHIVE}" _MYSTRAN_GOMP_ARCHIVE)
+  if(NOT "${_MYSTRAN_GOMP_RESULT}" STREQUAL "0" OR
+     NOT IS_ABSOLUTE "${_MYSTRAN_GOMP_ARCHIVE}" OR
+     NOT EXISTS "${_MYSTRAN_GOMP_ARCHIVE}" OR
+     IS_DIRECTORY "${_MYSTRAN_GOMP_ARCHIVE}")
+    message(FATAL_ERROR
+      "Could not locate the static OpenMP runtime libgomp.a using ${CMAKE_C_COMPILER}. "
+      "Compiler result: ${_MYSTRAN_GOMP_RESULT}; output: ${_MYSTRAN_GOMP_ARCHIVE}; "
+      "error: ${_MYSTRAN_GOMP_ERROR}")
   endif()
+  set(OpenMP_gomp_LIBRARY "${_MYSTRAN_GOMP_ARCHIVE}" CACHE FILEPATH "" FORCE)
   if(USE_SUPERLU_MT)
     find_package(OpenMP REQUIRED)
   else()
