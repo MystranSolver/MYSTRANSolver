@@ -2431,19 +2431,26 @@
          PARNAM = 'SETLKTK '
          CALL I4FLD ( JCARD(3), JF(3), I4PARM )
          IF (IERRFL(3) == 'N') THEN
-            IF ((I4PARM == 0) .OR. (I4PARM == 1) .OR. (I4PARM == 2) .OR. (I4PARM == 3) .OR. (I4PARM == 4)) THEN
+            IF (I4PARM == 3) THEN
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,101) CARD
+               WRITE(ERR,1998)
+               WRITE(F06,1998)
+               CALL OUTA_HERE ( 'Y' )
+               RETURN
+            ELSE IF ((I4PARM == 0) .OR. (I4PARM == 1) .OR. (I4PARM == 2) .OR. (I4PARM == 4)) THEN
                SETLKTK = I4PARM
-            ELSE                                           ! If not 0,1,2,3,4 leave SETLKTK = default value
+            ELSE                                           ! If not 0,1,2,4 leave SETLKTK = default value
                WARN_ERR = WARN_ERR + 1
                WRITE(ERR,101) CARD
-               WRITE(ERR,1172) PARNAM,'0,1,2,3 OR 4',I4PARM,SETLKTM
+               WRITE(ERR,1172) PARNAM,'0,1,2 OR 4',I4PARM,SETLKTM
                IF (SUPWARN == 'N') THEN
                   IF (ECHO == 'NONE  ') THEN
                      WRITE(F06,101) CARD
                   ENDIF
-                  WRITE(F06,1172) PARNAM,'0,1,2,3 OR 4',I4PARM,SETLKTM
+                  WRITE(F06,1172) PARNAM,'0,1,2 OR 4',I4PARM,SETLKTM
                ENDIF
-            ENDIF                                          ! If 0,1,2,3 see if user wants to pause to input value at execution time
+            ENDIF                                          ! If 0,1,2 see if user wants to pause to input value at execution time
             IF (SETLKTK /= 4) THEN
                CHRPARM(1:) = ' '
                PARNAM = 'ESP0_PAUSE'
@@ -3008,6 +3015,8 @@ do_i:    DO I=1,JCARD_LEN
  1200 FORMAT(' *ERROR  1200: PARAMETER NAMED ',A,' MUST BE ',A,' BUT INPUT VALUE IS: ',A)
 
  1201 FORMAT(' *ERROR  1200: PARAM GRIDSEQ = BANDIT IS NO LONGER SUPPORTED; USE GRID OR INPUT.')
+
+ 1998 FORMAT(' *ERROR  1998: PARAM SETLKTK = 3 IS NOT SUPPORTED; USE 0 FOR A CONSERVATIVE STIFFNESS STORAGE ESTIMATE.')
 
  1196 FORMAT(' *WARNING    : PARAMETER NAMED ',A,' MUST BE >= ',I2,' AND <= ',I2,' BUT INPUT VALUE IS: ',A,'. DEFAULT VALUE = ',   &
                              I8,' WILL BE USED')

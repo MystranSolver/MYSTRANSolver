@@ -44,14 +44,14 @@
 ! processing in subr ESP0, LTERM will be set to be either LTERM_KGG or LTERM_LGGD, depending on which matrix is being processed
 
 ! Bulk Data PARAM card SETLKTK is used to control how LTERM is estimated. Field 3 of the B.D. PARAM SETLKTK card can
-! be either 0, 1, 2 or 3:
+! be 0, 1, 2 or 4:
 
 ! If field 3 of PARAM SETLKTK is 0: then the estimate of LTERM is based
 !    on full elem KE matrices unconnected (i.e. connected DOF's recounted). If the value in field 3 of the PARAM SETLKTK
 !    card is PAUSE then LINK1 is PAUSE'd after subr ESP0 so user can change the estimate of LTERM
 
 ! SETLKTK values 1 and 2 use the same estimate as 0 because BANDIT is no longer available.
-! SETLKTK = 3 uses actual element stiffness matrices; 4 uses the user-supplied estimate.
+! SETLKTK = 3 is rejected; 4 uses the user-supplied estimate.
 
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
