@@ -195,7 +195,7 @@
       REAL(DOUBLE) , INTENT(IN)       :: A(NTERM_A)        ! Real nonzero values in input  matrix A
       REAL(DOUBLE) , INTENT(OUT)      :: B(NTERM_B)        ! Real nonzero values in output matrix B
 
-      CHARACTER(LEN=LEN(NAME_A)+7+LEN("Calculating : row")) :: COUNTER_TEMPLATE
+      CHARACTER(LEN=LEN(NAME_B)+7+LEN("Calculating : row")) :: COUNTER_TEMPLATE
 
 
 

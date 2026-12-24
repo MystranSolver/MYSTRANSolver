@@ -312,16 +312,18 @@ read_l1j:DO                                                ! Now calc sparse arr
 
       ENDIF
 
-      IRMG_OLD    = 0
-      I_RMG(1) = 1
-      DO K = 1,NTERM_RMG
-         IRMG = I2_RMG(K)
-         DO I=IRMG_OLD+1,IRMG
-            I_RMG(I+1) = I_RMG(I)
+      IF (NDOFM > 0) THEN                                  ! RMG arrays are not allocated when there are no M-set DOF's
+         IRMG_OLD    = 0
+         I_RMG(1) = 1
+         DO K = 1,NTERM_RMG
+            IRMG = I2_RMG(K)
+            DO I=IRMG_OLD+1,IRMG
+               I_RMG(I+1) = I_RMG(I)
+            ENDDO
+            IRMG_OLD = IRMG
+            I_RMG(IRMG+1) = I_RMG(IRMG+1) + 1
          ENDDO
-         IRMG_OLD = IRMG
-         I_RMG(IRMG+1) = I_RMG(IRMG+1) + 1
-      ENDDO
+      ENDIF
 
 
 

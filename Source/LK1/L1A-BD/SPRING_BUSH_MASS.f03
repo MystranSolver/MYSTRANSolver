@@ -213,6 +213,7 @@
       CALL R8FLD ( JCARD(9), JF(9), R8INP )
 
       CALL BD_IMBEDDED_BLANK ( JCARD,2,3,4,5,6,7,8,9 )  ! Make sure that there are no imbedded blanks in fields 2-9
+      IF (ANY(IERRFL == 'Y')) IERR = 1                  ! CRDERR resets IERRFL, so note any field errors first
       CALL CRDERR ( CARD )
       IF (IERR > 0) THEN
          RETURN
@@ -426,6 +427,7 @@
 
       CALL BD_IMBEDDED_BLANK ( JCARD,2,3,4,5,0,0,0,0 )  ! Make sure that there are no imbedded blanks in fields 2-5
       CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,6,7,8,9 )! Issue warning if fields 6, 7, 8, 9 not blank
+      IF (ANY(IERRFL == 'Y')) IERR = 1                  ! CRDERR resets IERRFL, so note any field errors first
       CALL CRDERR ( CARD )
       IF (IERR > 0) THEN
          RETURN

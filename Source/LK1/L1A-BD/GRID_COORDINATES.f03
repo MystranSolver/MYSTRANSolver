@@ -885,7 +885,7 @@
             ENDIF
          ENDIF
 
-         IF ((JERR == 0) .AND. (IERRFL(2) == 'N') .AND. (IERRFL(5) == 'N')) THEN
+         IF ((JERR == 0) .AND. (IERRFL(2) == 'N') .AND. (IERRFL(4) == 'N')) THEN
             DO J=1,SPOINT2-SPOINT1+1
                DELTA_SPOINT = DELTA_SPOINT + 1
             ENDDO
@@ -1016,9 +1016,12 @@
 
          CALL BD_IMBEDDED_BLANK ( JCARD,2,0,4,0,0,0,0,0 )  ! Make sure that there are no imbedded blanks in fields 2, 4
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,5,6,7,8,9 )! Issue warning if fields 5, 6, 7, 8, 9 not blank
+         IF ((IERRFL(2) == 'Y') .OR. (IERRFL(4) == 'Y')) THEN ! CRDERR resets IERRFL, so note errors in fields 2, 4 first
+            JERR = JERR + 1
+         ENDIF
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
-         IF ((JERR == 0) .AND. (IERRFL(2) == 'N') .AND. (IERRFL(4) == 'N')) THEN
+         IF (JERR == 0) THEN
             DO J=1,SPOINT2-SPOINT1+1
                NGRID = NGRID + 1
                GRID(NGRID,1) = SPOINT1 + J - 1

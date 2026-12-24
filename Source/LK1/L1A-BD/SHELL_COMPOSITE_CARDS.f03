@@ -1993,7 +1993,7 @@
 ! Make sure there is at least 1 continuation entry and, if so, that MID1 = PCOMP(NPCOMP,MPCOMP0+1)
 ! and T1 = RPCOMP(NPCOMP,MRPCOMP0+1) are specified
 
-      IF (CONT_NUM >= 1) THEN
+      IF ((CONT_NUM >= 1) .AND. (PCOMP_PLIES0 >= 1)) THEN  ! A blank continuation defines no ply, so there is no ply data to check
 
          IF (PCOMP(NPCOMP,MPCOMP0+1) == 0) THEN
             FATAL_ERR = FATAL_ERR + 1

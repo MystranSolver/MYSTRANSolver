@@ -80,7 +80,7 @@ SUBROUTINE COUNTER_INIT(PREFIX, TOTAL)
    ! Set the timestamp and the prefix
    CALL UNIX_TIME(COUNTER_STARTED)
    COUNTER_PREFIX = PREFIX
-   WRITE(COUNTER_FMT, "(A, I0, A)") "(I", CEILING(LOG10(REAL(TOTAL))), ")"
+   WRITE(COUNTER_FMT, "(A, I0, A)") "(I", MAX(1, CEILING(LOG10(REAL(MAX(TOTAL, 1))))), ")"   ! TOTAL can be 0
 
    ! Call the progress subroutine and force printing
    CALL COUNTER_PROGRESS(0)
@@ -131,7 +131,11 @@ SUBROUTINE COUNTER_PROGRESS(NEW_VALUE_OR_NEGATIVE)
    END IF
 
    ! Compute the new percentage
-   NEW_PERC = FLOOR(100.0 * NEW_VALUE / COUNTER_TOTAL)
+   IF (COUNTER_TOTAL > 0) THEN
+      NEW_PERC = FLOOR(100.0 * NEW_VALUE / COUNTER_TOTAL)
+   ELSE                                                    ! Nothing to count (e.g. a matrix with 0 rows)
+      NEW_PERC = 100
+   END IF
 
    FORCED_PRINT = NEW_VALUE == 0 .OR. NEW_VALUE == COUNTER_TOTAL
    PERC_CHANGED = NEW_PERC /= COUNTER_PERC

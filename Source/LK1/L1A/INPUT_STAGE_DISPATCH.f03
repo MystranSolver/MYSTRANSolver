@@ -671,7 +671,7 @@ bdf:  DO
          ELSE IF (CARD(1:5) == 'PBUSH'   )  THEN
             CALL BD_PBUSH   ( CARD, LARGE_FLD_INP )
 
-         ELSE IF (CARD(1:5) == 'PCOMP'   )  THEN
+         ELSE IF ((CARD(1:5) == 'PCOMP') .AND. (CARD(1:6) /= 'PCOMP1'))  THEN
             CALL BD_PCOMP   ( CARD, LARGE_FLD_INP )
 
          ELSE IF (CARD(1:6) == 'PCOMP1'  )  THEN
@@ -1626,7 +1626,7 @@ j_do2:            DO J=2,LMPCADDC
 
          ELSE IF((CARD(1:6) == 'CORD1C'  ) .OR. (CARD(1:6) == 'CORD1R'  ) .OR. (CARD(1:6) == 'CORD1S'  )) THEN
             LCORD = LCORD + 1
-            IF (CARD(41:48) /= '        ') LCORD = LCORD + 1
+            IF (CARD(81:96) /= ' ') LCORD = LCORD + 1    ! Field 6 of the 16 col/field CARD: a 2nd coord system on this entry
 
          ELSE IF((CARD(1:6) == 'CORD2C'  ) .OR. (CARD(1:6) == 'CORD2R'  ) .OR. (CARD(1:6) == 'CORD2S'  )) THEN
             LCORD = LCORD + 1
@@ -1742,7 +1742,7 @@ j_do2:            DO J=2,LMPCADDC
          ELSE IF (CARD(1:5) == 'PBUSH'   )  THEN
             LPBUSH = LPBUSH + 1
 
-         ELSE IF (CARD(1:5) == 'PCOMP'   )  THEN
+         ELSE IF ((CARD(1:5) == 'PCOMP') .AND. (CARD(1:6) /= 'PCOMP1'))  THEN
             LPCOMP = LPCOMP + 1
             CALL BD_PCOMP0 ( CARD, LARGE_FLD_INP, IPLIES )
             IF (IPLIES > LPCOMP_PLIES) THEN
@@ -2985,6 +2985,9 @@ inner:         DO
                      SOL_NAME(1:LEN(SOL_NAME)) = ' '
                      SOL_NAME(1:8)  =  'DIFFEREN'
                      SOL_INT        = 4
+                     WRITE(ERR,9990)                       ! No LINK completes this solution (LINK3 rejects it), so stop here
+                     WRITE(F06,9990)
+                     FATAL_ERR = FATAL_ERR + 1
 
                   ELSE IF ((TOKEN(1) == 'BUCKLING') .OR. (TOKEN(1) == 'SEBUCKL')) THEN
                      SOL_NAME(1:LEN(SOL_NAME)) = ' '
@@ -3032,6 +3035,9 @@ inner:         DO
                   ELSE IF ((SOL_INT == 4 ) .OR. (SOL_INT == 104)) THEN
                      SOL_NAME(1:LEN(SOL_NAME)) = ' '
                      SOL_NAME(1:8) = 'DIFFEREN'
+                     WRITE(ERR,9990)                       ! No LINK completes this solution (LINK3 rejects it), so stop here
+                     WRITE(F06,9990)
+                     FATAL_ERR = FATAL_ERR + 1
                   ELSE IF ((SOL_INT == 5 ) .OR. (SOL_INT == 105)) THEN
                      SOL_NAME(1:LEN(SOL_NAME)) = ' '
                      SOL_NAME(1:8) = 'BUCKLING'
@@ -3143,6 +3149,8 @@ inner:         DO
   998 FORMAT(' PROCESSING TERMINATED DUE TO ABOVE ',I8,' ERRORS')
 
   999 FORMAT(' *ERROR   999: INCORRECT SOLUTION IN EXEC CONTROL. SHOULD BE ',A,' BUT IS SOL = ',I8)
+
+ 9990 FORMAT(' *ERROR   999: INCORRECT SOLUTION IN EXEC CONTROL. SOL 4 (DIFFEREN) IS NOT AN AVAILABLE SOLUTION')
 
  1010 FORMAT(' *ERROR  1010: ERROR READING FOLLOWING ',A,' ENTRY. ENTRY IGNORED')
 

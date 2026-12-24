@@ -1246,9 +1246,12 @@ j_do: DO JVEC=1,NUM_SOLNS
                                                            ! Deallocate data in file LINK1G (except ETYPE, EDAT, EPNT
       CALL DEALLOCATE_MODEL_STUF ( 'ESORT1' )
       CALL DEALLOCATE_MODEL_STUF ( 'ESORT2' )
-                                                           ! Deallocate data in file LINK1K      ! Deallocate data in file LINK1Q
-      CALL DEALLOCATE_MODEL_STUF ( 'PPNT, PDATA, PTYPE' )
-      CALL DEALLOCATE_MODEL_STUF ( 'PLOAD4_3D_DATA' )
+                                                           ! Deallocate data in file LINK1Q. Keep it after the 1st BUCKLING
+                                                           ! step: LINK1 calls EPTL again in step 2 and needs these arrays
+      IF (.NOT.((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 1))) THEN
+         CALL DEALLOCATE_MODEL_STUF ( 'PPNT, PDATA, PTYPE' )
+         CALL DEALLOCATE_MODEL_STUF ( 'PLOAD4_3D_DATA' )
+      ENDIF
 
       CALL DEALLOCATE_MODEL_STUF ( 'GROUT, ELOUT' )
 

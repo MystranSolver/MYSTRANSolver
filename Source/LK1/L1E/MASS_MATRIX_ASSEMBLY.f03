@@ -1365,7 +1365,7 @@ j_do3:      DO J = 1,NUM
                                         'MGG' , NTERM_MGG )
 
          CALL ALLOCATE_L1_MGG ( 'I2_MGG', SUBR_NAME )
-         CALL ALLOCATE_SPARSE_MAT ( 'MGG', NDOFG, NDOFG, SUBR_NAME )
+         CALL ALLOCATE_SPARSE_MAT ( 'MGG', NDOFG, NTERM_MGG, SUBR_NAME )
 
          CALL MATADD_SSS ( NDOFG, 'CRS1', NTERM_CRS1, I_CRS1, J_CRS1, CRS1, WTMASS, 'MGGS', NTERM_MGGS, I_MGGS, J_MGGS, MGGS,      &
                            WTMASS, 'MGG', NTERM_MGG, I_MGG, J_MGG, MGG )

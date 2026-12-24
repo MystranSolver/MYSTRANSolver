@@ -980,6 +980,13 @@ k_do221:    DO K = 1,NSID                                  ! There is a match; w
             ENDIF
                                                            ! Get GRID_ID_ROW_NUM, we checked it's existence earlier
             CALL GET_ARRAY_ROW_NUM ( 'GRID_ID', SUBR_NAME, NGRID, GRID_ID, SPOINT, GRID_ID_ROW_NUM )
+            IF (GRID_ID_ROW_NUM == -1) THEN                ! Point on SLOAD is not a defined GRID or SPOINT
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,1822) 'POINT ', SPOINT, 'SLOAD SID ', SETID
+               WRITE(F06,1822) 'POINT ', SPOINT, 'SLOAD SID ', SETID
+               CALL FILE_CLOSE ( L1W, LINK1W, L1WSTAT )
+               CALL OUTA_HERE ( 'Y' )
+            ENDIF
 
             IF (DABS(FMAG) < EPS1) THEN
                WARN_ERR = WARN_ERR + 1
@@ -1021,6 +1028,8 @@ k_do221:    DO K = 1,NSID                                  ! There is a match; w
 
 
  1513 FORMAT(' *WARNING    : ',A8,1X,I8,' HAS ZERO FORCE MAGNITUDE')
+
+ 1822 FORMAT(' *ERROR  1822: ',A,I8,' ON ',A,I8,' IS UNDEFINED')
 
 ! **********************************************************************************************************************************
 

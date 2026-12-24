@@ -517,7 +517,7 @@
                      ENDIF
                   ENDDO
 
-                  CALL BD_IMBEDDED_BLANK ( JCARD,0,3,0,5,0,5,0,0 ) ! Make sure no imbed blanks in fields 3,5,7 (2,4,6 can be IDOF's)
+                  CALL BD_IMBEDDED_BLANK ( JCARD,0,3,0,5,0,7,0,0 ) ! Make sure no imbed blanks in fields 3,5,7 (2,4,6 can be IDOF's)
                   CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,0,0,0,9 )
                   CALL CRDERR ( CARD )
 
@@ -552,8 +552,11 @@
          DO I=1,NUM_IDOF_FLDS
             DO J=1,JCARD_LEN
                IF (CHR_IDOF(I)(J:J) /= ' ') THEN
-                  READ (CHR_IDOF(I)(J:J),'(I8)') INT1
-                  IF (DOF_NOS(INT1) == 0) THEN
+                  INT1 = INDEX('123456', CHR_IDOF(I)(J:J))   ! DOF number, or 0 if the character is not one of 1-6
+                  IF (INT1 == 0) THEN
+                     FATAL_ERR = FATAL_ERR + 1
+                     IDOF_ERR  = IDOF_ERR + 1
+                  ELSE IF (DOF_NOS(INT1) == 0) THEN
                      DOF_NOS(INT1) = INT1
                   ELSE
                      FATAL_ERR = FATAL_ERR + 1
