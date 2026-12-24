@@ -606,7 +606,7 @@ headr:IF (IHDR == 'Y') THEN
 
 ! BUSH >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
  1601 FORMAT(16X,A,' Element      Force         Force         Force        Moment        Moment        Moment'                     &
-          ,/,16X,A,'    ID         XE            YE            ZE            XE            YE            ZE')
+          ,/,16X,A,'    ID         X             Y             Z             X             Y             Z')
 
  1602 FORMAT(16X,A,I8,6(1ES14.6))
 
@@ -1783,8 +1783,8 @@ headr:IF (IHDR == 'Y') THEN
              1X,'*for output set')
 
 ! BUSH >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
- 1801 FORMAT(20X,A,'Element    Strain-1      Strain-2      Strain-3      Strain-4      Strain-5      Strain-6'                     &
-          ,/,20X,A,'   ID')
+ 1801 FORMAT(20X,A,'Element      Strain        Strain        Strain        Strain        Strain        Strain'                     &
+          ,/,20X,A,'   ID          TX            TY            TZ            RX            RY            RZ')
 
  1802 FORMAT(19X,I8,6(1ES14.6))
 
@@ -2903,8 +2903,8 @@ headr:IF (IHDR == 'Y') THEN
              1X,'*for output set')
 
 ! BUSH >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
- 1801 FORMAT(20X,A,'Element   Stress-1      Stress-2      Stress-3      Stress-4      Stress-5      Stress-6'                      &
-          ,/,20X,A,'   ID')
+ 1801 FORMAT(20X,A,'Element      Stress        Stress        Stress        Stress        Stress        Stress'                     &
+          ,/,20X,A,'   ID          TX            TY            TZ            RX            RY            RZ')
 
  1802 FORMAT(19X,I8,8(1ES14.6))
 
