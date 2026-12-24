@@ -744,7 +744,7 @@ i_do1:DO I=1,NGRID
 
          GRID_NUM = GRID_ID(INV_GRID_SEQ(I))               ! GRID_NUM's are in TDOFI order (internal DOF order)
          CALL MGG_CONM2_PROC ( I, GRID_NUM, MGG_CONM2, MGG_CONM2_NONZERO )
-         CALL GET_GRID_NUM_COMPS ( I, NUM_COMPS, SUBR_NAME )
+         CALL GET_GRID_NUM_COMPS ( INV_GRID_SEQ(I), NUM_COMPS, SUBR_NAME ) ! GRID rows are in ID order, I is in DOF order
 
 ! Filter the CONM2 terms (which may contain roundoff from coordinate transformations), then add the artificial mass terms
 ! (PARAM ART_MASS). Artificial mass is user-specified and not transformed, so it is only subject to the exact zero test below.
@@ -782,8 +782,7 @@ i_do1:DO I=1,NGRID
                         MGGC(KTERM_MGGC) = MGG_CONM2(J,K)
                   ENDIF
                ENDDO
-!xx            IJ = 6*(I-1) + J
-               IJ = NUM_COMPS*(I-1) + J
+               IJ = IROW_START + J - 1                     ! G-set row; earlier SPOINTs have 1 DOF
                I_MGGC(IJ+1) = I_MGGC(IJ) + DELTA_KTERM_MGGC
             ENDDO
 
