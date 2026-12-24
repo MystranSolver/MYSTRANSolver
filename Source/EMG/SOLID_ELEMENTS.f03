@@ -650,15 +650,36 @@
 
                      IF (DEBUG(186) > 0) CALL PRESS_LOAD_DEBUG ( '2' )
 
+                     SELECT CASE (FACE_NUM)
+                     CASE (1)
+                        PSIGN = ONE
+                        IDELT = 1
+                     CASE (2)
+                        PSIGN = -ONE
+                        IDELT = 1
+                     CASE (3)
+                        PSIGN = ONE
+                        IDELT = 2
+                     CASE (4)
+                        PSIGN = -ONE
+                        IDELT = 2
+                     CASE (5)
+                        PSIGN = ONE
+                        IDELT = 3
+                     CASE (6)
+                        PSIGN = -ONE
+                        IDELT = 3
+                     CASE DEFAULT
+                        FATAL_ERR = FATAL_ERR + 1
+                        WRITE(ERR,1922) SUBR_NAME, FACE_NUM
+                        WRITE(F06,1922) SUBR_NAME, FACE_NUM
+                        CALL OUTA_HERE ( 'Y' )
+                        RETURN
+                     END SELECT
+
                      CALL CALC_FACE_AREA
 
                      DO K=1,4
-                        IF (FACE_NUM == 1) PSIGN =  ONE   ;   IF (FACE_NUM == 1) IDELT = 1
-                        IF (FACE_NUM == 2) PSIGN = -ONE   ;   IF (FACE_NUM == 2) IDELT = 1
-                        IF (FACE_NUM == 3) PSIGN =  ONE   ;   IF (FACE_NUM == 3) IDELT = 2
-                        IF (FACE_NUM == 4) PSIGN = -ONE   ;   IF (FACE_NUM == 4) IDELT = 2
-                        IF (FACE_NUM == 5) PSIGN =  ONE   ;   IF (FACE_NUM == 5) IDELT = 3
-                        IF (FACE_NUM == 6) PSIGN = -ONE   ;   IF (FACE_NUM == 6) IDELT = 3
                         IDOF = 6*(FACE_NODES(FACE_NUM,K) - 1) + IDELT
                         PPE(IDOF,J) = PPE(IDOF,J) + PSIGN*QUARTER*FACE_AREA*PRESS(3,J)
                      ENDDO
@@ -760,6 +781,8 @@
 ! **********************************************************************************************************************************
  1921 FORMAT(' *ERROR  1921: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' ELEMENT ID READ FROM DATA SET PLOAD4_3D_DATA WAS ',I8,' BUT SUBR IS WORKING ON ELEMENT ',I8)
+
+ 1922 FORMAT(' *ERROR  1922: PROGRAMMING ERROR IN SUBROUTINE ',A,': INVALID FACE NUMBER ',I8)
 
  1925 FORMAT(' *ERROR  1925: ELEMENT ',I8,', TYPE ',A,', HAS ZERO OR NEGATIVE ',A,' = ',1ES9.1)
 

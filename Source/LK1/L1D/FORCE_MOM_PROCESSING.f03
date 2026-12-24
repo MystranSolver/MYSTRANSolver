@@ -359,6 +359,7 @@ k_do221:    DO K = 1,NSID                                  ! There is a match; w
                CALL FILE_CLOSE ( SCR(1), SCRFIL, 'DELETE' )
                FATAL_ERR = FATAL_ERR + 1
                CALL OUTA_HERE ( 'Y' )                      ! Coding error (not FORCE or MOMENT), so quit
+               RETURN
             ENDIF
                                                            ! Get GRID_ID_ROW_NUM, we checked it's existence earlier
             CALL GET_ARRAY_ROW_NUM ( 'GRID_ID', SUBR_NAME, NGRID, GRID_ID, AGRID, GRID_ID_ROW_NUM )

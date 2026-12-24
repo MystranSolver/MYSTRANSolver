@@ -113,6 +113,9 @@ For single-configuration generators such as Ninja, the default build type is
 for example `-DCMAKE_BUILD_TYPE=Release` or `-DCMAKE_BUILD_TYPE=Debug`, when
 configuring. An existing build directory retains its configured build type.
 
+GNU Fortran runtime checks are not enabled by default, including in Debug
+builds. A warning-free build does not guarantee that runtime errors are absent.
+
 ---
 
 ### CPU architecture and tuning

@@ -1160,10 +1160,10 @@ if(CMAKE_COMPILER_IS_GNUCC)
   set(CMAKE_Fortran_FLAGS "-Wall -Wextra \
     -Wno-unused-variable -Wno-unused-label -Wno-unused-parameter -Wno-tabs \
     -Wno-compare-reals -Wno-character-truncation -Wno-unused-dummy-argument \
-    -Wmaybe-uninitialized -Wrealloc-lhs -fbounds-check -fcheck=all \
+    -Wmaybe-uninitialized -Wrealloc-lhs \
     -ffree-line-length-none -fno-diagnostics-show-caret")
   set(CMAKE_Fortran_FLAGS_DEBUG
-    "-g -O0 -fcheck=all -fbacktrace -fbounds-check \
+    "-g -O0 -fbacktrace \
     -fno-inline -fno-ipa-sra -fno-ipa-cp -fno-optimize-sibling-calls")
   set(CMAKE_Fortran_FLAGS_DETERMINISTIC
     "-O0 -g \

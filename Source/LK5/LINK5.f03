@@ -429,6 +429,7 @@ i_do:       DO I=1,NDOFG
 
       ENDIF
 
+      EIGNORM2_ERR = 1
       IF ((EIGNORM2 == 'Y') .AND. (NVEC > 0)) THEN
          CALL READ_EIGNORM2
       ENDIF

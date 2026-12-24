@@ -849,6 +849,7 @@ big_loop:   DO J=1,NCORD                                   ! Find a CORD1 with a
                ICIDA = -99                                 ! Get the internal coord ID's for the ref systems on this CORD1
                ICIDB = -99
                ICIDC = -99
+               ICID = J
                DO K=1,NCORD
 
                   IF (CORD(K,2) == CID ) THEN
@@ -992,34 +993,34 @@ big_loop:   DO J=1,NCORD                                   ! Find a CORD1 with a
                MAGVK = DSQRT( VK(1)*VK(1) + VK(2)*VK(2) + VK(3)*VK(3) )
                MAGVI = DSQRT( VI(1)*VI(1) + VI(2)*VI(2) + VI(3)*VI(3) )
 
-               IF (MAGVK < EPS1) THEN
+               IF (.NOT.(MAGVK >= EPS1)) THEN
                   WRITE(ERR,1306) CORD(J,2)
                   WRITE(F06,1306) CORD(J,2)
                   IERROR = IERROR + 1
                   FATAL_ERR = FATAL_ERR + 1
                ENDIF
 
-               IF (MAGVI < EPS1) THEN
+               IF (.NOT.(MAGVI >= EPS1)) THEN
                   WRITE(ERR,1307) CORD(J,2)
                   WRITE(F06,1307) CORD(J,2)
                   IERROR = IERROR + 1
                   FATAL_ERR = FATAL_ERR + 1
                ENDIF
 
+               IF (IERROR > 0) CYCLE main7
+
                DO K = 1,3                                  ! Unit vector in basic coord z direction for z axis of CID is KVEC
                   KVEC(K) = VK(K)/MAGVK
                ENDDO
 
-               IF ((MAGVK >= EPS1) .AND. (MAGVI >= EPS1)) THEN! Calc unit vector in y dir if vectors VK, VI are not null
-                  CALL CROSS ( KVEC, VI, VJ )
-                  MAGVJ = DSQRT(VJ(1)*VJ(1)+VJ(2)*VJ(2)+VJ(3)*VJ(3))
+               CALL CROSS ( KVEC, VI, VJ )
+               MAGVJ = DSQRT(VJ(1)*VJ(1)+VJ(2)*VJ(2)+VJ(3)*VJ(3))
 
-                  IF (MAGVJ < EPS1) THEN
-                     WRITE(ERR,1308) CORD(J,2)
-                     WRITE(F06,1308) CORD(J,2)
-                     IERROR = IERROR + 1
-                     FATAL_ERR = FATAL_ERR + 1
-                  ENDIF
+               IF (MAGVJ < EPS1) THEN
+                  WRITE(ERR,1308) CORD(J,2)
+                  WRITE(F06,1308) CORD(J,2)
+                  IERROR = IERROR + 1
+                  FATAL_ERR = FATAL_ERR + 1
                ENDIF
 
                IF (IERROR > 0) CYCLE main7
