@@ -955,6 +955,16 @@ headr:IF (IHDR == 'Y') THEN
       INTEGER(LONG)                   :: IS_FIBER_DISTANCE
       CHARACTER(139*BYTE)             :: CLINE_BUF        ! Pre-assembled CENTER line for solid strains (matches FORMAT 1303)
       CHARACTER(139*BYTE)             :: GLINE_BUF        ! Pre-assembled GRD    line for solid strains (matches FORMAT 1306)
+      INTEGER(LONG)                   :: F06_NODES        ! Number of element nodes printed on the solid element line
+      REAL(DOUBLE)                    :: F06_DC(3,3)      ! Direction cosines of the principal directions of a solid point
+      REAL(DOUBLE)                    :: F06_STR(6)       ! The six components at a solid point, tensor shear
+      REAL(DOUBLE)                    :: F06_LAST         ! Last column of a solid row: von Mises or octahedral shear
+      CHARACTER(132*BYTE)             :: F06_LINE(3)      ! The three lines of one solid location
+      CHARACTER(1*BYTE), PARAMETER    :: F06_CN(3) = (/'X' ,'Y' ,'Z' /)   ! Labels of the normal components
+      CHARACTER(2*BYTE), PARAMETER    :: F06_SN(3) = (/'XY','YZ','ZX'/)   ! Labels of the shear components
+      CHARACTER(1*BYTE), PARAMETER    :: F06_PN(3) = (/'A' ,'B' ,'C' /)   ! Labels of the principal values
+      CHARACTER(2*BYTE), PARAMETER    :: F06_LN(3) = (/'LX','LY','LZ'/)   ! Labels of the direction cosine rows
+      INTEGER(LONG), PARAMETER        :: F06_PORD(3) = (/1, 3, 2/)        ! Principal (1 largest, 3 smallest) shown as A, B, C
       CHARACTER( 6*BYTE)              :: FIBER_HDR_1
       CHARACTER( 9*BYTE)              :: FIBER_HDR_2
       CHARACTER( 6*BYTE)              :: OPT_HDR_1
@@ -1206,9 +1216,9 @@ headr:IF (IHDR == 'Y') THEN
                WRITE(F06,1201) FILL(1:1), FILL(1:1)
             ELSE IF((TYPE(1:4) == 'HEXA') .OR. (TYPE(1:5) == 'PENTA') .OR. (TYPE(1:5) == 'TETRA')) THEN
                IF (STRN_OPT == 'VONMISES') THEN
-                  WRITE(F06,1301) FILL(1: 1), FILL(1: 1)
+                  WRITE(F06,1301)
                ELSE
-                  WRITE(F06,1302) FILL(1: 1), FILL(1: 1)
+                  WRITE(F06,1302)
                ENDIF
             ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
                WRITE(F06,1400) FIBER_HDR_1, ' Strains', ' Strains', OPT_HDR_1, FIBER_HDR_2, OPT_HDR_2
@@ -1349,31 +1359,56 @@ headr:IF (IHDR == 'Y') THEN
                NCOLS = 8
             ENDIF
 
-            ! Pre-fill the fixed-text positions of the line buffers; variable fields (EID/GID and the
-            ! per-point values) are overwritten in the loop below. Layouts:
-            !   CLINE_BUF: FORMAT 1303 = (1X,I8,2X,'CENTER  ',8X,8(1ES14.6))
-            !   GLINE_BUF: FORMAT 1306 = (1X,A,10X,'GRD',I8,5X,8(1ES14.6)) with A = FILL(1:0) (empty)
-            CLINE_BUF = ' '
-            CLINE_BUF(12:19) = 'CENTER  '
-            GLINE_BUF = ' '
-            GLINE_BUF(12:14) = 'GRD'
+            ! MSC/NX layout. For each element: a line with the element ID, the output coordinate system, GRID or GAUS and the
+            ! number of element nodes; then three lines for the centre and for each corner.
+            F06_NODES = 8
+            IF (TYPE(1:5) == 'TETRA'  ) F06_NODES = 4
+            IF (TYPE(1:5) == 'PENTA'  ) F06_NODES = 6
+            IF (TYPE(1:6) == 'HEXA20' ) F06_NODES = 20
+            IF (TYPE(1:7) == 'TETRA10') F06_NODES = 10
+            IF (TYPE(1:7) == 'PENTA15') F06_NODES = 15
             K = 0
             DO I=1,NUM,NUM_PTS
-               K = K + 1
-               ! Center
-               CALL FMT_I8_RJ ( EID_OUT_ARRAY(I,1), CLINE_BUF(2:9) )
-               DO J=1,NCOLS
-                  CALL FMT_ES14_6 ( OGEL(K,J), CLINE_BUF(28 + (J-1)*14 : 27 + J*14) )
-               ENDDO
-               WRITE(F06,'(A)') CLINE_BUF(1 : 27 + NCOLS*14)
-               ! Corner
-               DO L=1,NUM_PTS-1
+               WRITE(F06,1311) EID_OUT_ARRAY(I,1), SOLID_OUTPUT_CID ( EID_OUT_ARRAY(I,1) ),                                        &
+                               SOLID_OUTPUT_LOC ( EID_OUT_ARRAY(I,1) ), F06_NODES
+               DO L=0,NUM_PTS-1
                   K = K + 1
-                  CALL FMT_I8_RJ ( GID_OUT_ARRAY(I,L+1), GLINE_BUF(15:22) )
-                  DO J=1,NCOLS
-                     CALL FMT_ES14_6 ( OGEL(K,J), GLINE_BUF(28 + (J-1)*14 : 27 + J*14) )
+                  F06_STR(1:3) = OGEL(K,1:3)
+                  F06_STR(4:6) = HALF*OGEL(K,4:6)                 ! OGEL holds engineering shear strain; the principal
+                                                                  ! directions need tensor shear strain
+                  CALL PRINCIPAL_3D_DIRECTIONS ( F06_STR, F06_DC )
+                  IF (STRN_OPT == 'VONMISES') THEN
+                     F06_LAST = OGEL(K,7)                    ! von Mises
+                  ELSE
+                     F06_LAST = OGEL(K,8)                    ! Octahedral shear
+                  ENDIF
+                  ! MSC/NX print the principals as A = largest, B = smallest, C = middle. OGEL(K,9:11) and the rows of F06_DC
+                  ! hold them as largest, middle, smallest, so line J (A, B, C) takes principal F06_PORD(J). OGEL(K,12) is the
+                  ! mean (= -pressure). The reals go through FMT_ES14_6, as the rest of this table always has.
+                  F06_LINE(1) = ' '
+                  F06_LINE(2) = ' '
+                  F06_LINE(3) = ' '
+                  F06_LINE(1)(1:1) = '0'
+                  IF (L == 0) THEN
+                     F06_LINE(1)(18:23) = 'CENTER'
+                  ELSE
+                     CALL FMT_I8_RJ ( GID_OUT_ARRAY(I,L+1), F06_LINE(1)(16:23) )
+                  ENDIF
+                  DO J=1,3
+                     F06_LINE(J)(26:26) = F06_CN(J)
+                     CALL FMT_ES14_6 ( OGEL(K,J)  , F06_LINE(J)(28:41) )
+                     F06_LINE(J)(44:45) = F06_SN(J)
+                     CALL FMT_ES14_6 ( OGEL(K,J+3), F06_LINE(J)(47:60) )
+                     F06_LINE(J)(64:64) = F06_PN(J)
+                     CALL FMT_ES14_6 ( OGEL(K,8+F06_PORD(J)), F06_LINE(J)(66:79) )
+                     F06_LINE(J)(82:83) = F06_LN(J)        ! Component along axis J of the directions of A, B and C
+                     WRITE(F06_LINE(J)(84:98),'(3F5.2)') F06_DC(F06_PORD(1),J), F06_DC(F06_PORD(2),J), F06_DC(F06_PORD(3),J)
                   ENDDO
-                  WRITE(F06,'(A)') GLINE_BUF(1 : 27 + NCOLS*14)
+                  CALL FMT_ES14_6 ( -OGEL(K,12), F06_LINE(1)(100:113) )
+                  CALL FMT_ES14_6 ( F06_LAST   , F06_LINE(1)(116:129) )
+                  WRITE(F06,'(A)') F06_LINE(1)(1:129)
+                  WRITE(F06,'(A)') F06_LINE(2)(1:98)
+                  WRITE(F06,'(A)') F06_LINE(3)(1:98)
                ENDDO
             ENDDO
 
@@ -1654,13 +1689,20 @@ headr:IF (IHDR == 'Y') THEN
  1103 FORMAT(5(A,I8,1ES14.6))
 
 ! 3D Elems >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
- 1301 FORMAT(1X,A,'  Elem  Location            Epsilon-xx    Epsilon-yy    Epsilon-zz     Gamma-xy      Gamma-yz      Gamma-zx  ', &
-             '   von Mises'                                                                                                        &
-          ,/,1X,A,'   ID')
+! Solid element headings and rows in the MSC/NX layout: three lines per location (centre, then each corner) with the
+! components, principal values, direction cosines of the principal directions, mean pressure and von Mises (or
+! octahedral shear). Column 1 holds the '0' carriage control that MSC/NX print at the start of each element and location.
 
- 1302 FORMAT(1X,A,'  Elem  Location            Epsilon-xx    Epsilon-yy    Epsilon-zz     Gamma-xy      Gamma-yz      Gamma-zx  ', &
-             '      Octahedral Strain'                                                                                             &
-          ,/,1X,A,'   ID',109X,'Direct        Shear')
+ 1301 FORMAT('0                CORNER        ------CENTER AND CORNER POINT  STRAINS---------       DIR.  COSINES       MEAN'                               &
+          ,/,'  ELEMENT-ID    GRID-ID        NORMAL              SHEAR             PRINCIPAL       -A-  -B-  -C-     PRESSURE',                                 &
+              '       VON MISES')
+
+ 1302 FORMAT('0                CORNER        ------CENTER AND CORNER POINT  STRAINS---------       DIR.  COSINES       MEAN',                              &
+              '         OCTAHEDRAL'                                                                                               &
+          ,/,'  ELEMENT-ID    GRID-ID        NORMAL              SHEAR             PRINCIPAL       -A-  -B-  -C-     PRESSURE',                                 &
+              '         SHEAR')
+
+ 1311 FORMAT('0',I10,I12,A4,' CS',I3,' GP')
 
  1303 FORMAT(1X,I8,2X,'CENTER  ',8X,8(1ES14.6))
 
@@ -2058,6 +2100,16 @@ headr:IF (IHDR == 'Y') THEN
       CHARACTER(4*BYTE)               :: CEN_WORD         ! the word "CEN/" (we need to cast the length)
       CHARACTER(139*BYTE)             :: CLINE_BUF        ! Pre-assembled CENTER line for solid stresses (matches FORMAT 1303)
       CHARACTER(139*BYTE)             :: GLINE_BUF        ! Pre-assembled GRD    line for solid stresses (matches FORMAT 1306)
+      INTEGER(LONG)                   :: F06_NODES        ! Number of element nodes printed on the solid element line
+      REAL(DOUBLE)                    :: F06_DC(3,3)      ! Direction cosines of the principal directions of a solid point
+      REAL(DOUBLE)                    :: F06_STR(6)       ! The six components at a solid point, tensor shear
+      REAL(DOUBLE)                    :: F06_LAST         ! Last column of a solid row: von Mises or octahedral shear
+      CHARACTER(132*BYTE)             :: F06_LINE(3)      ! The three lines of one solid location
+      CHARACTER(1*BYTE), PARAMETER    :: F06_CN(3) = (/'X' ,'Y' ,'Z' /)   ! Labels of the normal components
+      CHARACTER(2*BYTE), PARAMETER    :: F06_SN(3) = (/'XY','YZ','ZX'/)   ! Labels of the shear components
+      CHARACTER(1*BYTE), PARAMETER    :: F06_PN(3) = (/'A' ,'B' ,'C' /)   ! Labels of the principal values
+      CHARACTER(2*BYTE), PARAMETER    :: F06_LN(3) = (/'LX','LY','LZ'/)   ! Labels of the direction cosine rows
+      INTEGER(LONG), PARAMETER        :: F06_PORD(3) = (/1, 3, 2/)        ! Principal (1 largest, 3 smallest) shown as A, B, C
 
 
 
@@ -2271,9 +2323,9 @@ headr:IF (IHDR == 'Y') THEN
 
             ELSE IF((TYPE(1:4) == 'HEXA') .OR. (TYPE(1:5) == 'PENTA') .OR. (TYPE(1:5) == 'TETRA')) THEN
                IF (STRE_OPT == 'VONMISES') THEN
-                  WRITE(F06,1301) FILL(1: 1), FILL(1: 1)
+                  WRITE(F06,1301)
                ELSE
-                  WRITE(F06,1302) FILL(1: 1), FILL(1: 1)
+                  WRITE(F06,1302)
                ENDIF
 
             ELSE IF ((TYPE(1:5) == 'QUAD4') .OR. (TYPE(1:5) == 'QUAD8') .OR. (TYPE(1:5) == 'TRIA6')) THEN
@@ -2420,31 +2472,55 @@ headr:IF (IHDR == 'Y') THEN
                NCOLS = 8
             ENDIF
 
-            ! Pre-fill the fixed-text positions of the line buffers; variable fields (EID/GID and the
-            ! per-point values) are overwritten in the loop below. Layouts:
-            !   CLINE_BUF: FORMAT 1303 = (1X,I8,2X,'CENTER  ',8X,8(1ES14.6))
-            !   GLINE_BUF: FORMAT 1306 = (1X,A,10X,'GRD',I8,5X,8(1ES14.6)) with A = FILL(1:0) (empty)
-            CLINE_BUF = ' '
-            CLINE_BUF(12:19) = 'CENTER  '
-            GLINE_BUF = ' '
-            GLINE_BUF(12:14) = 'GRD'
+            ! MSC/NX layout. For each element: a line with the element ID, the output coordinate system, GRID or GAUS and the
+            ! number of element nodes; then three lines for the centre and for each corner.
+            F06_NODES = 8
+            IF (TYPE(1:5) == 'TETRA'  ) F06_NODES = 4
+            IF (TYPE(1:5) == 'PENTA'  ) F06_NODES = 6
+            IF (TYPE(1:6) == 'HEXA20' ) F06_NODES = 20
+            IF (TYPE(1:7) == 'TETRA10') F06_NODES = 10
+            IF (TYPE(1:7) == 'PENTA15') F06_NODES = 15
             K = 0
             DO I=1,NUM,NUM_PTS
-               K = K + 1
-               ! Center
-               CALL FMT_I8_RJ ( EID_OUT_ARRAY(I,1), CLINE_BUF(2:9) )
-               DO J=1,NCOLS
-                  CALL FMT_ES14_6 ( OGEL(K,J), CLINE_BUF(28 + (J-1)*14 : 27 + J*14) )
-               ENDDO
-               WRITE(F06,'(A)') CLINE_BUF(1 : 27 + NCOLS*14)
-               ! Corner
-               DO L=1,NUM_PTS-1
+               WRITE(F06,1311) EID_OUT_ARRAY(I,1), SOLID_OUTPUT_CID ( EID_OUT_ARRAY(I,1) ),                                        &
+                               SOLID_OUTPUT_LOC ( EID_OUT_ARRAY(I,1) ), F06_NODES
+               DO L=0,NUM_PTS-1
                   K = K + 1
-                  CALL FMT_I8_RJ ( GID_OUT_ARRAY(I,L+1), GLINE_BUF(15:22) )
-                  DO J=1,NCOLS
-                     CALL FMT_ES14_6 ( OGEL(K,J), GLINE_BUF(28 + (J-1)*14 : 27 + J*14) )
+                  F06_STR(1:3) = OGEL(K,1:3)
+                  F06_STR(4:6) = OGEL(K,4:6)
+                  CALL PRINCIPAL_3D_DIRECTIONS ( F06_STR, F06_DC )
+                  IF (STRE_OPT == 'VONMISES') THEN
+                     F06_LAST = OGEL(K,7)                    ! von Mises
+                  ELSE
+                     F06_LAST = OGEL(K,8)                    ! Octahedral shear
+                  ENDIF
+                  ! MSC/NX print the principals as A = largest, B = smallest, C = middle. OGEL(K,9:11) and the rows of F06_DC
+                  ! hold them as largest, middle, smallest, so line J (A, B, C) takes principal F06_PORD(J). OGEL(K,12) is the
+                  ! mean (= -pressure). The reals go through FMT_ES14_6, as the rest of this table always has.
+                  F06_LINE(1) = ' '
+                  F06_LINE(2) = ' '
+                  F06_LINE(3) = ' '
+                  F06_LINE(1)(1:1) = '0'
+                  IF (L == 0) THEN
+                     F06_LINE(1)(18:23) = 'CENTER'
+                  ELSE
+                     CALL FMT_I8_RJ ( GID_OUT_ARRAY(I,L+1), F06_LINE(1)(16:23) )
+                  ENDIF
+                  DO J=1,3
+                     F06_LINE(J)(26:26) = F06_CN(J)
+                     CALL FMT_ES14_6 ( OGEL(K,J)  , F06_LINE(J)(28:41) )
+                     F06_LINE(J)(44:45) = F06_SN(J)
+                     CALL FMT_ES14_6 ( OGEL(K,J+3), F06_LINE(J)(47:60) )
+                     F06_LINE(J)(64:64) = F06_PN(J)
+                     CALL FMT_ES14_6 ( OGEL(K,8+F06_PORD(J)), F06_LINE(J)(66:79) )
+                     F06_LINE(J)(82:83) = F06_LN(J)        ! Component along axis J of the directions of A, B and C
+                     WRITE(F06_LINE(J)(84:98),'(3F5.2)') F06_DC(F06_PORD(1),J), F06_DC(F06_PORD(2),J), F06_DC(F06_PORD(3),J)
                   ENDDO
-                  WRITE(F06,'(A)') GLINE_BUF(1 : 27 + NCOLS*14)
+                  CALL FMT_ES14_6 ( -OGEL(K,12), F06_LINE(1)(100:113) )
+                  CALL FMT_ES14_6 ( F06_LAST   , F06_LINE(1)(116:129) )
+                  WRITE(F06,'(A)') F06_LINE(1)(1:129)
+                  WRITE(F06,'(A)') F06_LINE(2)(1:98)
+                  WRITE(F06,'(A)') F06_LINE(3)(1:98)
                ENDDO
             ENDDO
 
@@ -2728,13 +2804,20 @@ headr:IF (IHDR == 'Y') THEN
 
 ! 3D Elems >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 
- 1301 FORMAT(1X,A,'  Elem  Location            Sigma-xx      Sigma-yy      Sigma-zz       Tau-xy        Tau-yz        Tau-zx    ', &
-             '   von Mises'                                                                                                        &
-          ,/,1X,A,'   ID')
+! Solid element headings and rows in the MSC/NX layout: three lines per location (centre, then each corner) with the
+! components, principal values, direction cosines of the principal directions, mean pressure and von Mises (or
+! octahedral shear). Column 1 holds the '0' carriage control that MSC/NX print at the start of each element and location.
 
- 1302 FORMAT(1X,A,'  Elem  Location            Sigma-xx      Sigma-yy      Sigma-zz       Tau-xy        Tau-yz        Tau-zx    ', &
-             '      Octahedral Stress'                                                                                             &
-          ,/,1X,A,'   ID',109X,'Direct        Shear')
+ 1301 FORMAT('0                CORNER        ------CENTER AND CORNER POINT STRESSES---------       DIR.  COSINES       MEAN'                               &
+          ,/,'  ELEMENT-ID    GRID-ID        NORMAL              SHEAR             PRINCIPAL       -A-  -B-  -C-     PRESSURE',                                 &
+              '       VON MISES')
+
+ 1302 FORMAT('0                CORNER        ------CENTER AND CORNER POINT STRESSES---------       DIR.  COSINES       MEAN',                              &
+              '         OCTAHEDRAL'                                                                                               &
+          ,/,'  ELEMENT-ID    GRID-ID        NORMAL              SHEAR             PRINCIPAL       -A-  -B-  -C-     PRESSURE',                                 &
+              '         SHEAR')
+
+ 1311 FORMAT('0',I10,I12,A4,' CS',I3,' GP')
 
  1303 FORMAT(1X,I8,2X,'CENTER  ',8X,8(1ES14.6))
 
