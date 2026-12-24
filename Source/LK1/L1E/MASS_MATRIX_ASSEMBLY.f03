@@ -57,21 +57,17 @@
 ! Provides an estimate of LTERM_MGGE, which is the size that is required for the G-set mass array for element (not grid point) mass,
 ! MGGE. The estimate is needed so that MGGE can be allocated.
 
-! If field 3 of PARAM SETLKTK is 0: then the estimate of LTERM_MGGE is based
+! If field 3 of PARAM SETLKTM is 0: then the estimate of LTERM_MGGE is based
 !    on full elem ME matrices unconnected (i.e. connected DOF's recounted). If the value in field 3 of the PARAM SETLKTM
 !    card is PAUSE then LINK1 is PAUSE'd after subr EMP0 so user can change the estimate of LTERM_MGGE
 
-! If field 3 of PARAM SETLKTK is 1: then the estimate of LTERM_MGGE is based
-!    on Bandit bandwidth of MGG times NDOFG. If the value in field 4 of the B.D. PARAM SETLKTM card is PAUSE then LINK1 is
-!    PAUSE'd after subr EMP0 so user can change the estimate of LTERM_MGGE
-
-! If field 3 of PARAM SETLKTK is 2: then the estimate of LTERM_MGGE is based on actual elem ME matrices unconnected.
+! If field 3 of PARAM SETLKTM is 3: the estimate is based on actual element mass matrices unconnected.
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  LTERM_MGGE, BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
-      USE PARAMS, ONLY                :  GRIDSEQ, SETLKTM, USR_LTERM_MGG
+      USE PARAMS, ONLY                :  SETLKTM, USR_LTERM_MGG
 
       USE ELEMENT_LOOKUPS, ONLY       :  GET_ELGP
       USE EMG_MOD, ONLY               :  EMG

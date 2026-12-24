@@ -1666,7 +1666,7 @@
          ENDDO
          IF (DEBUG(54) == 1) THEN
             IF (MN4T_QD == 'Y') THEN
-               WRITE(F06,'(A,I2,A,A,I8))') ' KV, in TPLT2 for MIN4T QUAD4: tria ', TRIA_NUM, ' of 4 for ',TRIM(TYPE), EID
+               WRITE(F06,'(A,I2,A,A,I8)') ' KV, in TPLT2 for MIN4T QUAD4: tria ', TRIA_NUM, ' of 4 for ',TRIM(TYPE), EID
             ELSE
                WRITE(F06,'(A,I8)') ' KV in TPLT2 for TRIA3 ', EID
             ENDIF

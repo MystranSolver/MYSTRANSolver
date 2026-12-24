@@ -44,7 +44,6 @@
       CHARACTER(  7*BYTE), PARAMETER :: PROG_NAME        = 'MYSTRAN'         ! This computer program's name
       CHARACTER( 31*BYTE), PARAMETER :: BLNK_SUB_NAM     = ' '               ! Blank subr name
 
-      CHARACTER(  1*BYTE)            :: BANDIT_IMPROVE   = 'N'               ! Set to 'Y' if Bandit improves bandwidth
       CHARACTER(  1*BYTE)            :: BARTOR           = 'N'               ! Set to 'Y' if any BAR elem has tor stress coeff
       CHARACTER(  1*BYTE)            :: BEAMTOR          = 'N'               ! Set to 'Y' if any BEAM elem has tor stress coeff
       CHARACTER(  8*BYTE)            :: CC_CMD_DESCRIBERS(NCCCD)             ! Array of words from data in between () on CC entry
@@ -77,7 +76,6 @@
       INTEGER(LONG), PARAMETER :: MAX_INTEGER_LEN     =  10      ! Max number of digits in any integer to keep integers <= 4 bytes
       INTEGER(LONG), PARAMETER :: NUM_TRIA_ORDERS     =   3      ! Num of triangular integration orders for isoparametric elems
 
-      INTEGER(LONG)            :: BANDIT_ERR          =   0      ! Error report from Bandit
       INTEGER(LONG)            :: DEMO_GRID_LIMIT     =  10      ! Max number of grids allowed in demo ver of the program
       INTEGER(LONG)            :: FATAL_ERR           =   0      ! Fatal err count from input (Exec & Case Control, Bulk Data)
       INTEGER(LONG)            :: WARN_ERR            =   0      ! Warn err count from input (Exec & Case Control, Bulk Data)
@@ -94,7 +92,6 @@
       INTEGER(LONG)            :: KOO_SDIA            =   0      ! Number of super-diagonals in matrix KOO
       INTEGER(LONG)            :: KRRcb_SDIA          =   0      ! Number of super-diagonals in matrix KRRcb
 
-      INTEGER(LONG)            :: KMAT_BW             =   0      ! 6 times grid BW returned from subr BANDIT called in subr LINK1
 
       INTEGER(LONG)            :: LINKNO              =   0      ! LINK num being run
       INTEGER(LONG)            :: LINKNO_L1A          =   0      ! LINK num MYSTRAN was executing when file LINK1A was written
@@ -580,7 +577,6 @@
 
 
       REAL(DOUBLE) , PARAMETER :: FEMAP_VERSION       = 8.2      ! FEMAP   Version number
-      REAL(SINGLE)             :: KMAT_DEN            = ZERO     ! Stiffness matrix density from BANDIT
       REAL(DOUBLE)             :: TOT_MB_MEM_ALLOC    = ZERO     ! The total amount of memory, in MB, allocated at any time
 
       INTEGER(LONG)            :: COUNTER_VALUE       = ZERO     ! Current value of the counter

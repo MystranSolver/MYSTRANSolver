@@ -50,19 +50,14 @@
 !    on full elem KE matrices unconnected (i.e. connected DOF's recounted). If the value in field 3 of the PARAM SETLKTK
 !    card is PAUSE then LINK1 is PAUSE'd after subr ESP0 so user can change the estimate of LTERM
 
-! If field 3 of PARAM SETLKTK is 1: then the estimate of LTERM is based
-!    on Bandit bandwidth of KGG times NDOFG. If the value in field 4 of the B.D. PARAM SETLKTK card is PAUSE then LINK1 is
-!    PAUSE'd after subr ESP0 so user can change the estimate of LTERM
-
-! If field 3 of PARAM SETLKTK is 2: then the estimate of LTERM is based on actual elem KE matrices unconnected.
-
-! If field 3 of PARAM SETLKTK is 3: then the value in field 4 is used as the estimate for LTERM.
+! SETLKTK values 1 and 2 use the same estimate as 0 because BANDIT is no longer available.
+! SETLKTK = 3 uses actual element stiffness matrices; 4 uses the user-supplied estimate.
 
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, KMAT_BW, KMAT_DEN, LTERM_KGG, LTERM_KGGD, SOL_NAME
-      USE PARAMS, ONLY                :  GRIDSEQ, SETLKTK, SUPINFO, USR_LTERM_KGG
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, LTERM_KGG, LTERM_KGGD, SOL_NAME
+      USE PARAMS, ONLY                :  SETLKTK, SUPINFO, USR_LTERM_KGG
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -88,21 +83,12 @@
 
           CALL ESP0_0 ( LTERM )
 
-      ELSE IF (SETLKTK == 1) THEN                          ! LTERM based on BW returned from subr BANDIT (if BANDIT was run).
-
-         IF (KMAT_BW > 0) THEN
-            CALL ESP0_1 ( LTERM )
-         ELSE
-            CALL ESP0_0 ( LTERM )
+      ELSE IF ((SETLKTK == 1) .OR. (SETLKTK == 2)) THEN
+         WRITE(ERR,1001) SETLKTK
+         IF (SUPINFO == 'N') THEN
+            WRITE(F06,1001) SETLKTK
          ENDIF
-
-      ELSE IF (SETLKTK == 2) THEN                          ! LTERM based on matrix density returned from subr BANDIT
-
-         IF (KMAT_DEN > ZERO) THEN
-            CALL ESP0_2 ( LTERM )
-         ELSE
-            CALL ESP0_0 ( LTERM )
-         ENDIF
+         CALL ESP0_0 ( LTERM )
 
       ELSE IF (SETLKTK == 3) THEN                          ! LTERM based on actual elem KE matrices unconnected
 
@@ -125,6 +111,8 @@
 
 
       RETURN
+
+ 1001 FORMAT(' *INFORMATION: SETLKTK = ',I1,' REQUIRES REMOVED BANDIT DATA; USING THE SETLKTK = 0 ESTIMATE.')
 
 ! ##################################################################################################################################
 
@@ -206,115 +194,6 @@
 
 ! ##################################################################################################################################
 
-      SUBROUTINE ESP0_1 ( LTERM )
-
-! Estimates LTERM based on number of rows in the stiff matrix times the stiffness matrix bandwidth from BANDIT.
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  F06
-      USE SCONTR, ONLY                :  KMAT_BW, KMAT_DEN, NDOFG, BLNK_SUB_NAM
-      USE TIMDAT, ONLY                :  TSEC
-
-      IMPLICIT NONE
-
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP0_1'
-
-      INTEGER(LONG), INTENT(OUT)      :: LTERM             ! Count of number of estimated terms in KGG or KGGD
-
-
-
-
-
-! **********************************************************************************************************************************
-! Estimate number of nonzero terms as the number of rows in the stiff matrix times the stiff matrix bandwidth:
-
-      LTERM = NDOFG*KMAT_BW
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         WRITE(ERR,4321) LTERM, SETLKTK, NDOFG, KMAT_BW
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4321) LTERM, SETLKTK, NDOFG, KMAT_BW
-         ENDIF
-      ELSE
-         WRITE(ERR,4322) LTERM, SETLKTK, NDOFG, KMAT_BW
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4322) LTERM, SETLKTK, NDOFG, KMAT_BW
-         ENDIF
-      ENDIF
-
-
-
-      RETURN
-
-! **********************************************************************************************************************************
- 4321 FORMAT(' *INFORMATION: IN ESP0_1: ESTIMATE OF NUMBER OF NONZEROS IN STIFF MATRIX KGGD IS      = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3                                                                         &
-                   ,/,100X,' NDOFG         = ',I12,/,100X,' BANDIT BW     = ',I12)
-
- 4322 FORMAT(' *INFORMATION: IN ESP0_1: ESTIMATE OF NUMBER OF NONZEROS IN STIFF MATRIX KGG IS       = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3                                                                         &
-                   ,/,100X,' NDOFG         = ',I12,/,100X,' BANDIT BW     = ',I12)
-
-! **********************************************************************************************************************************
-
-      END SUBROUTINE ESP0_1
-
-! ##################################################################################################################################
-
-      SUBROUTINE ESP0_2 ( LTERM )
-
-! Estimates LTERM based on the full size of the stiffness matrix times the density returned from subr BANDIT
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  F06
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, KMAT_BW, KMAT_DEN, NDOFG, SOL_NAME
-      USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ONE_HUNDRED
-      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
-
-      IMPLICIT NONE
-
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP0_2'
-
-      INTEGER(LONG), INTENT(OUT)      :: LTERM             ! Count of number of estimated terms in KGG or KGGD
-
-
-
-
-
-! **********************************************************************************************************************************
-! Estimate number of nonzero terms as the number of rows in the stiff matrix times the stiff matrix bandwidth:
-
-      LTERM = NINT((KMAT_DEN/ONE_HUNDRED)*NDOFG*NDOFG)  ! KMAT_DEN is in %
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         WRITE(ERR,4321) LTERM, SETLKTK, NDOFG, KMAT_DEN
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4321) LTERM, SETLKTK, NDOFG, KMAT_DEN
-         ENDIF
-      ELSE
-         WRITE(ERR,4322) LTERM, SETLKTK, NDOFG, KMAT_DEN
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4322) LTERM, SETLKTK, NDOFG, KMAT_DEN
-         ENDIF
-      ENDIF
-
-
-
-      RETURN
-
-! **********************************************************************************************************************************
- 4321 FORMAT(' *INFORMATION: IN ESP0_2: ESTIMATE OF NUMBER OF NONZEROS IN STIFF MATRIX KGGD IS      = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3                                                                         &
-                   ,/,100X,' NDOFG         = ',I12,/,100X,' MATRIX DENSITY= ',1ES11.3,'%')
-
- 4322 FORMAT(' *INFORMATION: IN ESP0_2: ESTIMATE OF NUMBER OF NONZEROS IN STIFF MATRIX KGG IS       = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3                                                                         &
-                   ,/,100X,' NDOFG         = ',I12,/,100X,' MATRIX DENSITY= ',1ES11.3,'%')
-
-! **********************************************************************************************************************************
-
-      END SUBROUTINE ESP0_2
 
 ! ##################################################################################################################################
 

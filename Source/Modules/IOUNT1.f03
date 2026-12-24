@@ -236,7 +236,7 @@
       CHARACTER( 64*BYTE)             :: INI_MSG       = 'PROGRAM INITIALIZATION FILE'
       CHARACTER( 64*BYTE)             :: L1A_MSG       = 'LINK1A TEXT FILE (I/O UNITS, COUNTERS, ETC)'
       CHARACTER( 64*BYTE)             :: NEU_MSG       = 'FEMAP NEUTRAL FILE'
-      CHARACTER( 64*BYTE)             :: SEQ_MSG       = 'BANDIT SEQGP CARD IMAGES'
+      CHARACTER( 64*BYTE)             :: SEQ_MSG       = 'LEGACY SEQUENCE FILE'
       CHARACTER( 64*BYTE)             :: SPC_MSG       = 'SPC1 TEXT FILE'
 
       CHARACTER( 64*BYTE)             :: F21_MSG       = 'ELEM THERM & PRESS LOADS DISK FILE - IN LOCAL ELEM COORDS'
@@ -331,13 +331,10 @@
       INTEGER(LONG)                   :: IN4           = 1004 ! Unit no. for IN4file
       INTEGER(LONG)                   :: INC           = 1005 ! Unit no. for Bulk Data INCLUDE files
 
-! BANDIT file unit nos: IOU6,IOU7,IOU8,IOU9,IOU10,IOU11,IOU12,IOU13,IOU14,IOU15,IOU16,IOU17,IOU18,IOU19,IOU20 defined in DATA stmt
-! in BANDIT_BLOCK_DATA. Values are 1006-1020
-
       INTEGER(LONG)                   :: INI           =    9 ! Unit no. for MYSTRAN.INI file
       INTEGER(LONG)                   :: L1A           =  101 ! Unit no. for file LINK1A
       INTEGER(LONG)                   :: NEU           =   10 ! Unit no. for FEMPA neutral file
-      INTEGER(LONG)                   :: SEQ           =   12 ! Unit no. for SEQGP card images from BANDIT
+      INTEGER(LONG)                   :: SEQ           =   12 ! Legacy sequence file unit, retained for restart compatibility
       INTEGER(LONG)                   :: SPC           =   13 ! Unit no. for SPC1 text file
 
       INTEGER(LONG)                   :: F21           =   91 ! Unit no. for file F21FIL
@@ -661,7 +658,7 @@
 
 ! OU4FIL is an unformatted file of matrix headers, matrix data in NASTRAN OUTPUT4 format
 
-! SEQFIL is a formatted file containing SEQGP card images generated in subr BANDIT (automatic grid sequencer)
+! SEQFIL is retained in the file metadata for restart compatibility.
 
 ! SPCFIL is a text file containing the B.D. SPC1 card images from the grid point singularity processor
 

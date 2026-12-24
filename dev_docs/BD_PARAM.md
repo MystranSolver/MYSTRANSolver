@@ -61,7 +61,8 @@ NOTE: Default values of parameters are: N for Char, 0 for Int and 0.0 for real
 |         | Int  | Field 8: Format for how to write the comp numbers (1 thru 6) for each grid of the CUSERIN elem. If 0, write them in compact form (e.g. 1356). If > 0 write them in expanded form (1 3 56), default = 0 |
 | DARPACK | Int | Default = 2  |
 |         |     | how many extra modes to find above EIG_N2 on the EIGRL entry. These few  highest mode are not used due to difficulty with getting good GP force balance.  |
-| DELBAN | Int | Default 1. If equal to 1 delete the bandit output files on exit  |
+| GRIDSEQ | Char | Default = INPUT. GRID uses numerical grid order; INPUT uses input order. BANDIT is no longer supported and is rejected. |
+| SETLKTK | Int | Values 1 and 2 use the same estimate as 0 because BANDIT is no longer available. |
 | EIGESTL | Int | Default 5000  |
 |         |     | For eigenvalue problems by the Lanczos method, if the number of L-set DOF’s exceed EIGESTL the method for specifying the search range will be changed from F1 to F2 to N (see EIGRL Bulk Data entry) to avoid excessive run times (since the code to estimate the number of eigens in the F1 to F2 range can be excessive).  |
 | EIGNORM2 | Char | Default = N.  If 'Y' then eigenvectors will be renormalized a last time by multiplying by a set of scale factors (1 per eigenvector) supplied in a file with the same name as the input file and extension 'EIN' (if it exists) |

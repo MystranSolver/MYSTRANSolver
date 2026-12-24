@@ -758,7 +758,7 @@
                WRITE(SC1,*) CR13
             ELSE
 i_do:          DO
-                  NTERMS = MEMAFAC*NTERMS
+                  NTERMS = INT(MEMAFAC*NTERMS, KIND=LONG)
                   ALLOCATE (STF3(NTERMS),STAT=IERR)
                   IF (ALLOC_ATTEMPT_NUM <= MXALLOCA) THEN
                      MB_ALLOCATED = RDOUBLE*REAL(NTERMS)/ONEPP6 + TWO*RLONG*REAL(NTERMS)/ONEPP6

@@ -52,20 +52,20 @@
 
       USE IOUNT1, ONLY                :  MOU4, SC1, WRT_BUG
       USE IOUNT1, ONLY                :  BUG, ERR, F06, F21, F22, F23, F24, F25, IN1, L1B, L1C, L1D, L1F, L1G, L1H, L1I, L1K, &
-                                         L1L, L1N, L1O, L1P, L1Q, L1S, L1T, L1U, L1V, L1W, L1X, L1Y, OP2, OU4, SEQ
+                                         L1L, L1N, L1O, L1P, L1Q, L1S, L1T, L1U, L1V, L1W, L1X, L1Y, OP2, OU4
 
       USE IOUNT1, ONLY                :  F21FIL, F22FIL, F23FIL, F24FIL, F25FIL, INFILE, LINK1B, LINK1C, LINK1D,              &
                                          LINK1F, LINK1H, LINK1I, LINK1K, LINK1L, LINK1N, LINK1O, LINK1P, LINK1Q, LINK1S, LINK1T,   &
-                                         LINK1U, LINK1V, LINK1W, LINK1X, LINK1Y, OP2FIL, OU4FIL, SEQFIL
+                                         LINK1U, LINK1V, LINK1W, LINK1X, LINK1Y, OP2FIL, OU4FIL
 
       USE IOUNT1, ONLY                :  L1LSTAT, L1NSTAT, L1OSTAT, L1QSTAT, L1YSTAT, OP2STAT
 
       USE IOUNT1, ONLY                :  F21_MSG, F22_MSG, F23_MSG, F24_MSG, F25_MSG, L1B_MSG, L1C_MSG, L1D_MSG, L1F_MSG, L1H_MSG, &
                                          L1I_MSG, L1K_MSG, L1L_MSG, L1N_MSG, L1O_MSG, L1P_MSG, L1Q_MSG, L1S_MSG, L1T_MSG, L1U_MSG, &
-                                         L1V_MSG, L1W_MSG, L1X_MSG, L1Y_MSG, OP2_MSG, OU4_MSG, SEQ_MSG
+                                         L1V_MSG, L1W_MSG, L1X_MSG, L1Y_MSG, OP2_MSG, OU4_MSG
 
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, BANDIT_ERR, CHKPNT, COMM, DEMO_GRID_LIMIT, ENFORCED, EPSIL1_SET, FATAL_ERR, &
-                                         IBIT, KMAT_BW, KMAT_DEN, LGRID, LINKNO, MBUG, MELDTS, NAOCARD, NCUSERIN,                  &
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, CHKPNT, COMM, DEMO_GRID_LIMIT, ENFORCED, EPSIL1_SET, FATAL_ERR,             &
+                                         IBIT, LGRID, LINKNO, MBUG, MELDTS, NAOCARD, NCUSERIN,                                     &
                                          NDOFG, NDOFR, NDOFSE, NELE, NFORCE, NGRAV, NGRID, NMPC, NPCARD,                           &
                                          NPUSERIN, NRFORCE, NRIGEL, NSLOAD, NSNORM, NSPC, NSPC1, NTCARD, NTERM_KGG,                &
                                          NUM_PARTVEC_RECORDS, NUM_SUPT_CARDS, NUM_USET_RECORDS, PROG_NAME, RESTART, SOL_NAME,      &
@@ -77,15 +77,14 @@
                                          ELDT_F23_KE_BIT  , ELDT_F24_SE_BIT  , ELDT_F25_U_P_BIT
       use scontr, only                :  ndofo
       USE DOF_TABLES, ONLY            :  TDOFI
-      USE PARAMS, ONLY                :  CHKGRDS, EPSIL, EQCHK_OUTPUT, GRDPNT, GRDPNT_IN, GRIDSEQ, MEFMGRID, MEFMLOC, PRTCONN,     &
-                                         PRTBASIC, PRTCORD, PRTDOF, PRTTSET, PRTSTIFD, PRTSTIFF, SETLKTK, SETLKTM, SUPINFO,        &
+      USE PARAMS, ONLY                :  CHKGRDS, EPSIL, EQCHK_OUTPUT, GRDPNT, GRDPNT_IN, MEFMGRID, MEFMLOC, PRTCONN,              &
+                                         PRTBASIC, PRTCORD, PRTDOF, PRTTSET, PRTSTIFD, PRTSTIFF, SUPINFO,                          &
                                          SUPWARN, WTMASS
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE MACHINE_PARAMS, ONLY        :  MACH_PREC
       USE MODEL_STUF, ONLY            :  ANY_GPFO_OUTPUT, EIG_METH, ELDT, ETYPE, MEFFMASS_CALC, NUM_EMG_FATAL_ERRS, PLY_NUM, OELDT,&
                                          GRID_ID, SNORM, RSNORM, GRID_SNORM
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
-      USE BANDIT_MODULE
       USE RIGID_BODY_DISP_MATS, ONLY  :  RBGLOBAL_GSET, TR6_CG, TR6_MEFM, TR6_0
       USE SPARSE_MATRICES, ONLY       :  SYM_KGG, I_KGG, J_KGG, KGG
       USE OUTPUT4_MATRICES, ONLY      :  NUM_OU4_REQUESTS, OU4_FILE_UNITS
@@ -131,8 +130,6 @@
       USE PARAMS, ONLY                :  OGEOM, PARAM_POST => POST
       IMPLICIT NONE
 
-      LOGICAL                         :: FILE_OPND         ! = .TRUE. if a file is opened
-
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'LINK0'
 
@@ -145,8 +142,6 @@
       CHARACTER(132*BYTE)             :: TDOF_MSG          ! Message to be printed out regarding at what point in the run the TDOF,I
 !                                                            tables are printed out
 
-      INTEGER(LONG)                   :: BANDIT_BW         ! Matrix bandwidth returned from subr BANDIT
-
                                                            ! Array used to tell subr ELDT_PROC_FOR_RESTART which ELDT to calc
       INTEGER(LONG)                   :: CHK_ELDT_BIT(0:MELDTS-1)
 
@@ -158,8 +153,6 @@
 !                                                            print output
       INTEGER(LONG)                   :: R_SET_COL         ! Col number in TDOF where the R-set exists
       INTEGER(LONG)                   :: R_SET_DOF         ! Comp number in the R-set
-      INTEGER(LONG)                   :: SETLKTK_DEF       ! Default value of SETLKTK
-      INTEGER(LONG)                   :: SETLKTM_DEF       ! Default value of SETLKTM
       INTEGER(LONG) :: POST
       INTEGER(LONG)                   :: BGRID             ! Internal grid point number
 
@@ -180,10 +173,6 @@
       ENDDO
 
       RBG_GSET_ALLOCATED = 'N'
-
-      ! Set default values for SETLKT from values in module PARAMS
-      SETLKTK_DEF = SETLKTK
-      SETLKTM_DEF = SETLKTM
 
       ! Set time initializing parameters
       CALL TIME_INIT
@@ -590,9 +579,7 @@ res14:IF (RESTART == 'N') THEN
             CALL WRITE_OP2_MODEL_TABLES
          ENDIF
 
-! Run through elements and make sure all grids on elem connection entries are defined. Need this so that if any are missing we
-! won't send wrong NGRID value to Bandit. We don't need BGRID, but GET_ELEM_AGRID_BGRID checks that all grids on connection
-! entries are defined
+! Check that all grids on element connection entries are defined.
 
          IF (CHKGRDS == 'Y') THEN
             CALL LINK_MESSAGE('CHECK THAT ALL GRIDS FOR ELEMS EXIST        ')
@@ -605,33 +592,7 @@ res14:IF (RESTART == 'N') THEN
          ENDIF
          WRITE(SC1,*) CR13
 
-         ! Run Bandit, if requested
          REWIND (IN1)
-         IF (GRIDSEQ(1:6) == 'BANDIT') THEN
-            CALL LINK_MESSAGE('BANDIT - RESEQUENCE GRIDS                   ')
-            CALL FILE_OPEN ( SEQ, SEQFIL, OUNT, 'REPLACE', SEQ_MSG, 'WRITE_STIME', 'FORMATTED', 'READWRITE', 'REWIND','Y','N' )
-            CALL BANDIT ( NGRID, BANDIT_BW, KMAT_DEN, BANDIT_ERR )
-            INQUIRE ( FILE=SEQFIL, OPENED=FILE_OPND )
-            IF (FILE_OPND) THEN
-               CALL FILE_CLOSE ( SEQ, SEQFIL, 'KEEP' )
-            ENDIF
-            WRITE(ERR,1030) BANDIT_ERR
-            IF (SUPINFO == 'N') THEN
-               WRITE(F06,1030) BANDIT_ERR
-            ENDIF
-            IF (BANDIT_ERR == 0) THEN
-               KMAT_BW = 6*BANDIT_BW
-            ELSE                                           ! If BANDIT had error can't use SETLKT = 1 (which depends on BANDIT_BW)
-               IF (SETLKTK == 1) THEN
-                  WRITE(F06,1001) 'SETLKTK', SETLKTK, SETLKTK_DEF
-                  SETLKTK = SETLKTK_DEF
-               ENDIF
-               IF (SETLKTM == 1) THEN
-                  WRITE(F06,1001) 'SETLKTM', SETLKTM, SETLKTM_DEF
-                  SETLKTM = SETLKTM_DEF
-               ENDIF
-            ENDIF
-         ENDIF
          CALL FILE_CLOSE ( IN1, INFILE, 'KEEP' )
 
          ! Grid point sequencing
@@ -1210,11 +1171,6 @@ res20:IF (RESTART == 'N') THEN
   152 FORMAT(/,' >> LINK',I3,' BEGIN')
 
   154 FORMAT(  ' >> LINK',I3,' END')
-
- 1001 FORMAT(' *INFORMATION: BANDIT DID NOT RUN SUCCESSFULLY SO USER REQUEST FOR ',A,' = ',I2,' CANNOT BE USED.' ,                 &
-                           ' IT IS RESET TO DEFAULT VALUE = ',I2)
-
- 1030 FORMAT(' *INFORMATION: BANDIT WAS CALLED TO RESEQUENCE THE GRIDS AND HAS RETURNED WITH ERROR  = ',I8,/)
 
  1802 FORMAT(' *ERROR  1802: THERE MUST BE THE SAME NUMBER OF CUSERIN ELEM CONN ENTRIES, (NCUSERIN = ',I8,')'                      &
                     ,/,14X,'                    AND NUMBER OF PUSERIN PROPERTY  ENTRIES, (NPUSERIN = ',I8,')')

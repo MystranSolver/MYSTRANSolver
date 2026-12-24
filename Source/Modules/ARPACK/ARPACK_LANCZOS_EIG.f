@@ -2525,7 +2525,7 @@ c
          numcnv = 0
          do 11 j = 1,ncv
             temp1 = max(eps23, abs(workl(irz+ncv-j)) )
-            jj = workl(bounds + ncv - j)
+            jj = int(workl(bounds + ncv - j))
             if (numcnv .lt. nconv .and.
      &          workl(ibd+jj-1) .le. tol*temp1) then
                select(jj) = .true.

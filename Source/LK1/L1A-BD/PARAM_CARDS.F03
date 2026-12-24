@@ -54,7 +54,7 @@
                                          CBMIN3          , CBMIN4          , CBMIN4T         , CHKGRDS         ,                   &
                                          CUSERIN         , CUSERIN_EID     , CUSERIN_IN4     , CUSERIN_PID     , CUSERIN_SPNT_ID , &
                                          CUSERIN_XSET    , CUSERIN_COMPTYP , DARPACK         ,                                     &
-                                         DELBAN          , EIGESTL         , EIGNORM2        , ELFORCEN        , EPSERR          , &
+                                         EIGESTL         , EIGNORM2        , ELFORCEN        , EPSERR                              , &
                                          EQCHK_REF_GRID  , EQCHK_NORM      , EQCHK_OUTPUT    , EQCHK_TINY      ,                   &
                                          EPSIL           , EMP0_PAUSE      , ESP0_PAUSE      , F06_COL_START   ,                   &
                                          GRDPNT          , GRDPNT_IN       , GRIDSEQ         , HEXAXIS         , COUPMASS        ,                   &
@@ -74,7 +74,7 @@
                                          PRTYS           , PRTQSYS         ,                                                       &
                                          Q4SURFIT        , QUADAXIS        , QUAD4TYP        , RCONDK          , RELINK3         , &
                                          TRIA3TYP        , TRIA6TYP        ,                                                       &
-                                         SEQPRT          , SEQQUIT         , SETLKTM         , SETLKTK         , SHRFXFAC        , &
+                                         SETLKTM         , SETLKTK         , SHRFXFAC                                              , &
                                          SKIPMGG         , SOLLIB          , SPARSE_FLAVOR   , SPARSTOR, &
                                          SPC1QUIT        , SORT_MAX        , SPC1SID         , STR_CID                           , &
                                          SUPINFO         , SUPWARN         , NOCOUNTS                                            , &
@@ -85,6 +85,7 @@
 
       USE BDF_CARD_CONTINUATIONS, ONLY:  MKJCARD
       USE BDF_FIELD_VALIDATION, ONLY  :  BD_IMBEDDED_BLANK, CHAR_FLD, CRDERR, I4FLD, LEFT_ADJ_BDFLD, R8FLD
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE TEXT_FIELD_UTILS, ONLY      :  CARD_FLDS_NOT_BLANK
 
       IMPLICIT NONE
@@ -580,27 +581,6 @@
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
 
-      ! DELBAN, where if it is 1, delete the bandit files left over, if 0, don't.
-      ELSE IF (JCARD(2)(1:8) == 'DELBAN  ') THEN
-         PARNAM = 'DELBAN  '
-         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
-         IF (IERRFL(3) == 'N') THEN
-            IF (I4PARM /= DELBAN) THEN
-               WRITE(ERR,1146) PARNAM,DELBAN,I4PARM
-               IF (SUPINFO == 'N') THEN
-                  WRITE(F06,1146) PARNAM,DELBAN,I4PARM
-               ENDIF
-               DELBAN = I4PARM
-            ENDIF
-         ENDIF
-
-
-
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
-         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
-
-
       ! EIGESTL defines upper limit on NDOFL for running code to estimate the number of eigens < EIG_FRQ2
       ELSE IF (JCARD(2)(1:8) == 'EIGESTL ') THEN
          PARNAM = 'EIGESTL '
@@ -872,7 +852,11 @@
          IF (IERRFL(3) == 'N') THEN
             CALL LEFT_ADJ_BDFLD ( CHRPARM )
             IF      (CHRPARM == 'BANDIT  ') THEN
-               GRIDSEQ = 'BANDIT  '
+               FATAL_ERR = FATAL_ERR + 1
+               WRITE(ERR,101) CARD
+               WRITE(ERR,1201)
+               WRITE(F06,1201)
+               CALL OUTA_HERE ( 'Y' )
             ELSE IF (CHRPARM == 'GRID    ') THEN
                GRIDSEQ = 'GRID    '
             ELSE IF (CHRPARM == 'INPUT   ') THEN
@@ -880,64 +864,18 @@
             ELSE
                WARN_ERR = WARN_ERR + 1
                WRITE(ERR,101) CARD
-               WRITE(ERR,1189) PARNAM,'BANDIT, GRID or INPUT',CHRPARM,GRIDSEQ
+               WRITE(ERR,1189) PARNAM,'GRID or INPUT',CHRPARM,GRIDSEQ
                IF (SUPWARN == 'N') THEN
                   IF (ECHO == 'NONE  ') THEN
                      WRITE(F06,101) CARD
                   ENDIF
-                  WRITE(F06,1189) PARNAM,'BANDIT, GRID or INPUT',CHRPARM,GRIDSEQ
+                  WRITE(F06,1189) PARNAM,'GRID or INPUT',CHRPARM,GRIDSEQ
                ENDIF
             ENDIF
          ENDIF
 
-         IF (JCARD(4)(1:) /= ' ') THEN
-            PARNAM = 'SEQQUIT '
-            CALL CHAR_FLD ( JCARD(4), JF(4), CHRPARM )
-            IF (IERRFL(4) == 'N') THEN
-               CALL LEFT_ADJ_BDFLD ( CHRPARM )
-               IF      (CHRPARM(1:1) == 'Y') THEN
-                  SEQQUIT = 'Y'
-               ELSE IF (CHRPARM(1:1) == 'N') THEN
-                  SEQQUIT = 'N'
-               ELSE
-                  WARN_ERR = WARN_ERR + 1
-                  WRITE(ERR,101) CARD
-                  WRITE(ERR,1189) PARNAM,'Y OR N',CHRPARM,SEQQUIT
-                  IF (SUPWARN == 'N') THEN
-                     IF (ECHO == 'NONE  ') THEN
-                        WRITE(F06,101) CARD
-                     ENDIF
-                     WRITE(F06,1189) PARNAM,'Y OR N',CHRPARM,SEQQUIT
-                  ENDIF
-               ENDIF
-            ENDIF
-         ENDIF
-
-         IF (JCARD(5)(1:) /= ' ') THEN
-            PARNAM = 'SEQPRT  '
-            CALL CHAR_FLD ( JCARD(5), JF(5), CHRPARM )
-            IF (IERRFL(5) == 'N') THEN
-               CALL LEFT_ADJ_BDFLD ( CHRPARM )
-               IF      (CHRPARM(1:1) == 'Y') THEN
-                  SEQPRT = 'Y'
-               ELSE IF (CHRPARM(1:1) == 'N') THEN
-                  SEQPRT = 'N'
-               ELSE
-                  WARN_ERR = WARN_ERR + 1
-                  WRITE(ERR,101) CARD
-                  WRITE(ERR,1189) PARNAM,'Y OR N',CHRPARM,SEQPRT
-                  IF (SUPWARN == 'N') THEN
-                     IF (ECHO == 'NONE  ') THEN
-                        WRITE(F06,101) CARD
-                     ENDIF
-                     WRITE(F06,1189) PARNAM,'Y OR N',CHRPARM,SEQPRT
-                  ENDIF
-               ENDIF
-            ENDIF
-         ENDIF
-
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,4,5,0,0,0,0 )! Make sure that there are no imbedded blanks in fields 3-5
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,6,7,8,9 )! Issue warning if fields 6-9 not blank
+         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )
+         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
 ! HEXAXIS sets the method for how the local x axis of quad elements is determined
@@ -3069,6 +3007,8 @@ do_i:    DO I=1,JCARD_LEN
 
  1200 FORMAT(' *ERROR  1200: PARAMETER NAMED ',A,' MUST BE ',A,' BUT INPUT VALUE IS: ',A)
 
+ 1201 FORMAT(' *ERROR  1200: PARAM GRIDSEQ = BANDIT IS NO LONGER SUPPORTED; USE GRID OR INPUT.')
+
  1196 FORMAT(' *WARNING    : PARAMETER NAMED ',A,' MUST BE >= ',I2,' AND <= ',I2,' BUT INPUT VALUE IS: ',A,'. DEFAULT VALUE = ',   &
                              I8,' WILL BE USED')
 
@@ -3207,9 +3147,7 @@ do_i:    DO I=1,JCARD_LEN
 
       IF      (JCARD(2) == 'GRIDSEQ ') THEN
 
-         IF      (JCARD(3)(1:6) == 'BANDIT'  ) THEN
-            GRIDSEQ = 'BANDIT  '
-         ELSE IF (JCARD(3)(1:4) == 'GRID'    ) THEN
+         IF      (JCARD(3)(1:4) == 'GRID'    ) THEN
             GRIDSEQ = 'GRID    '
          ELSE IF (JCARD(3)(1:5) == 'INPUT'   ) THEN
             GRIDSEQ = 'INPUT   '

@@ -1340,10 +1340,10 @@
       INTEGER(LONG)                   :: ELNO                = 0
                                                              ! The internal elem ID ( 1 to NELE) of the current element
 
-      INTEGER(LONG)                   :: EMG_IFE(MEFE,MEFEI) = RESHAPE ( (/(ZERO, I=1,MEFE*MEFEI)/), (/MEFE,MEFEI/) )
+      INTEGER(LONG)                   :: EMG_IFE(MEFE,MEFEI) = 0
                                                               ! Array of integer data for EMG errors
 
-      INTEGER(LONG)                   :: EMG_IWE(MEWE,MEWEI) = RESHAPE ( (/(ZERO, I=1,MEWE*MEWEI)/), (/MEWE,MEWEI/) )
+      INTEGER(LONG)                   :: EMG_IWE(MEWE,MEWEI) = 0
                                                              ! Array of integer data for EMG warnings
 
       INTEGER(LONG)                   :: NUM_EMG_FATAL_ERRS  = 0

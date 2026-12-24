@@ -35,17 +35,17 @@
 ! Real constants used in various subroutines
 
       REAL(DOUBLE),  PARAMETER        :: ZERO              =    0.0_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM16           =    1.0E-16_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM15           =    1.0E-15_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM14           =    1.0E-14_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM8            =    1.0E-08_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM6            =    1.0E-06_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM5            =    1.0E-05_QUAD
-      REAL(DOUBLE),  PARAMETER        :: ONEPM4            =    1.0E-04_QUAD
+      REAL(DOUBLE),  PARAMETER        :: ONEPM16           = REAL(1.0E-16_QUAD, DOUBLE)
+      REAL(DOUBLE),  PARAMETER        :: ONEPM15           = REAL(1.0E-15_QUAD, DOUBLE)
+      REAL(DOUBLE),  PARAMETER        :: ONEPM14           = REAL(1.0E-14_QUAD, DOUBLE)
+      REAL(DOUBLE),  PARAMETER        :: ONEPM8            = REAL(1.0E-08_QUAD, DOUBLE)
+      REAL(DOUBLE),  PARAMETER        :: ONEPM6            = REAL(1.0E-06_QUAD, DOUBLE)
+      REAL(DOUBLE),  PARAMETER        :: ONEPM5            = REAL(1.0E-05_QUAD, DOUBLE)
+      REAL(DOUBLE),  PARAMETER        :: ONEPM4            = REAL(1.0E-04_QUAD, DOUBLE)
       REAL(DOUBLE),  PARAMETER        :: ONE               =    1.0_QUAD
       REAL(DOUBLE),  PARAMETER        :: TWO               =    2.0_QUAD
       REAL(DOUBLE),  PARAMETER        :: THREE             =    3.0_QUAD
-      REAL(DOUBLE),  PARAMETER        :: THREEP6           =    3.6_QUAD
+      REAL(DOUBLE),  PARAMETER        :: THREEP6           = REAL(3.6_QUAD, DOUBLE)
       REAL(DOUBLE),  PARAMETER        :: FOUR              =    4.0_QUAD
       REAL(DOUBLE),  PARAMETER        :: FIVE              =    5.0_QUAD
       REAL(DOUBLE),  PARAMETER        :: SIX               =    6.0_QUAD
@@ -62,7 +62,7 @@
       REAL(DOUBLE),  PARAMETER        :: ONEPP6            =    1.0E+06_QUAD
       REAL(DOUBLE),  PARAMETER        :: ONEPP7            =    1.0E+07_QUAD
       REAL(DOUBLE),  PARAMETER        :: ONEPP10           =    1.0E+10_QUAD
-      REAL(DOUBLE),  PARAMETER        :: PI                =  3.1415926535897932384626433832795_QUAD
+      REAL(DOUBLE),  PARAMETER        :: PI                = REAL(3.1415926535897932384626433832795_QUAD, DOUBLE)
 
       REAL(DOUBLE),  PARAMETER        :: TENTH             =  ONE/TEN
       REAL(DOUBLE),  PARAMETER        :: SIXTH             =  ONE/SIX

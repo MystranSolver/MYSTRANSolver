@@ -106,7 +106,6 @@
       INTEGER(LONG)            :: DARPACK        =     2     ! Delta to add to EIG_N2 so that ARPACK will find a few more eigens
 !                                                              than user requested (since higher ones seem to be a little bad)
 
-      INTEGER(LONG)            :: DELBAN         =     1     ! Delete the Bandit files left over, 0 is not to. 1 is to delete them.
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: EIGESTL        =  5000     ! Upper limit on NDOFL for running code to est # eigens below EIG_FRQ2
@@ -153,13 +152,8 @@
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  8*BYTE)      :: GRIDSEQ        = 'INPUT   '! Method for sequencing grids:
-!                                                              BANDIT for bandit auto grid swquencing
 !                                                              GRID for grid numerical order
 !                                                              INPUT for grid input order
-      CHARACTER(  1*BYTE)      :: SEQQUIT        =    'N'    !*'Y', 'N' indicator to stop processing if G.P. auto sequencing failed
-!                                                               (goes in field 4 of PARAM GRIDSEQ entry)
-      CHARACTER(  1*BYTE)      :: SEQPRT         =    'N'    !*'Y', 'N' indicator to print SEQGP card images from bandit
-!                                                               (goes in field 5 of PARAM GRIDSEQ entry)
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  6*BYTE)      :: HEXAXIS        = 'SPLITD'  ! 'SIDE12', use side 1-2 as the local elem x axis.
@@ -411,12 +405,9 @@
       INTEGER(LONG)            :: SETLKTK        =     0     ! Integer option for how to calculate LTERM for G-set stiff matrices
 !                                                              If = 0 then estimate of LTERM is based on full elem KE
 !                                                                     matrices unconnected (i.e. connected DOF's recounted)
-!                                                              If = 1 then estimate of LTERM is based on matrix bandwidth
-!                                                                     from BANDIT times number of rows in stiff matrix.
-!                                                              If = 2 then estimate of LTERM is based on actual elem KE
-!                                                                     matrices unconnected.
-!                                                              If = 3 then the value in field 4 of the PARAM SETLKTK card is
-!                                                                     used as the estimate for LTERM
+!                                                              Values 1 and 2 use the same estimate as 0.
+!                                                              If = 3 then use actual element stiffness matrices.
+!                                                              If = 4 then use the value in field 5.
       CHARACTER(  1*BYTE)      :: ESP0_PAUSE     =    'N'    !*Flag to indicate "PAUSE" LINK1 after subr ESP0
 !                                                              (goes in field 4 of PARAM SETLKTK entry)
       INTEGER(LONG)            :: USR_LTERM_KGG  =     0     ! User supplied value for LTERM_KGG (via PARAM SETLKT B.D. card)

@@ -206,7 +206,7 @@ jdo:  DO J=1,NFIELD                                        ! Load element data i
                                          NCQUAD4K, NCQUAD8, NCROD, NCSHEAR, NCTETRA10, NCTETRA4, NCTRIA3, NCTRIA3K, NCTRIA6, WARN_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
-      USE PARAMS, ONLY                :  GRIDSEQ, IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T, QUADAXIS, SUPINFO, SUPWARN
+      USE PARAMS, ONLY                :  IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T, QUADAXIS, SUPINFO, SUPWARN
       USE OUTPUT4_MATRICES, ONLY      :  NUM_PARTN_REQUESTS
       USE MODEL_STUF, ONLY            :  FORMOM_SIDS, GRAV_SIDS, IOR3D_MAX, LOAD_SIDS,                                             &
                                          MPCSET, MPC_SIDS, MPCSIDS, MPCADD_SIDS, PBAR, RPCOMP, PRESS_SIDS, RFORCE_SIDS,            &
@@ -732,20 +732,7 @@ bdf:  DO
             CALL BD_RSPLINE ( CARD, LARGE_FLD_INP )
 
          ELSE IF (CARD(1:5) == 'SEQGP'   )  THEN
-            IF (GRIDSEQ(1:6) == 'BANDIT') THEN
-               WARN_ERR = WARN_ERR + 1
-               WRITE(ERR,101) CARD
-               WRITE(ERR,1021) GRIDSEQ
-               IF (SUPWARN == 'N') THEN
-                  IF (ECHO(1:4) /= 'NONE') THEN
-                     WRITE(F06,101) CARD
-                  ENDIF
-                  WRITE(F06,1021) GRIDSEQ
-               ENDIF
-               CYCLE
-            ELSE
-               CALL BD_SEQGP( CARD )
-            ENDIF
+            CALL BD_SEQGP( CARD )
 
          ELSE IF (CARD(1:5) == 'SLOAD'   )  THEN
             CALL BD_SLOAD   ( CARD, CC_LOAD_FND )
@@ -1207,8 +1194,6 @@ j_do2:            DO J=2,LMPCADDC
 
  1019 FORMAT(' *ERROR  1019: THE GRID TO BE USED AS REFERENCE IN THE GRID POINT EQUIL CHECK, ',I8,', CANNOT BE AN SPOINT')
 
- 1021 FORMAT(' *WARNING    : WHEN PARAM GRIDSEQ = ',A,' SEQGP ENTRIES IN THE BULK DATA DECK ARE NOT ALLOWED. ENTRY IGNORED.')
-
  1022 FORMAT(' *ERROR  1022: ONLY ONE ',A,' ENTRY ALLOWED IN DATA DECK')
 
  1023 FORMAT(' *ERROR  1023: ONLY ONE GRDSET ENTRY ALLOWED IN DATA DECK.')
@@ -1377,7 +1362,6 @@ j_do2:            DO J=2,LMPCADDC
                                          NPBARL, NSPOINT, PROG_NAME
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  GRDSET3, GRDSET7, GRDSET8
-      USE PARAMS, ONLY                :  GRIDSEQ
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
@@ -2212,7 +2196,6 @@ j_do2:            DO J=2,LMPCADDC
 
       IMPLICIT NONE
 
-      CHARACTER( 1*BYTE)              :: DOLLAR_WARN       ! Indicator of whether there was a $ sign in col 1
       CHARACTER(LEN=CC_ENTRY_LEN)     :: CARD              ! Case Control card
       CHARACTER(LEN=CC_ENTRY_LEN)     :: CARD1             ! CARD shifted to begin in col 1
       CHARACTER(12*BYTE)              :: DECK_NAME   = 'CASE CONTROL'
@@ -2231,7 +2214,6 @@ j_do2:            DO J=2,LMPCADDC
       ! Process CASE CONTROL DECK
 
 outer:DO
-         DOLLAR_WARN = 'N'
          CALL READ_BDF_LINE(IN1, IOCHK, CARD)
 
          ! Quit if EOF/EOR occurs during read
@@ -2264,13 +2246,6 @@ outer:DO
             CALL CC_ACCE ( CARD1 )
 
          ELSE IF(CARD1(1:10) == 'BEGIN BULK') THEN
-            IF (DOLLAR_WARN == 'Y') THEN
-               WARN_ERR = WARN_ERR + 1
-               WRITE(ERR,1199) CARD1
-               IF (SUPWARN == 'N') THEN
-                  WRITE(F06,1199) CARD1
-               ENDIF
-            ENDIF
             EXIT outer
 
          ELSE IF((CARD1(1:4) == 'DISP'    ) .OR.  (CARD1(1:6) == 'VECTOR'  )) THEN
@@ -2376,11 +2351,7 @@ inner:         DO
             CALL CC_TITL   ( CARD1 )
 
          ELSE IF (CARD(1:1) == '$') THEN
-            DO I=IACHAR('A'),IACHAR('Z')
-               IF (CARD(2:2) == ACHAR(I)) THEN
-                  DOLLAR_WARN = 'Y'
-               ENDIF
-            ENDDO
+            CONTINUE
 
          ELSE IF (CARD(1:CC_ENTRY_LEN) == ' ') THEN
             CYCLE outer
@@ -2677,12 +2648,6 @@ inner:         DO
  1106 FORMAT(' *ERROR  1106: STATSUB(PRELOAD)=',I8,' ON BUCKLING SUBCASE (INTERNAL #',I8,') REFERENCES A SUBCASE THAT CARRIES',   &
                            ' NEITHER LOAD NOR TEMP.')
 
- 1199 FORMAT(' *WARNING    : BE CAREFUL WITH LINES THAT BEGIN WITH A $ SIGN IN COL 1 FOLLOWED BY AN UPPER CASE LETTER IN EXEC OR', &
-                           ' CASE CONTROL.'                                                                                        &
-                    ,/,14X,' THE LINE CAN BE MISINTERPRETED AS A DIRECTIVE FOR THE BANDIT GRID RESEQUENCING ALGORITHM.'            &
-                    ,/,14X,' SEE THE BANDIT.PDF FILE INSTALLED WHEN YOU RAN SETUP.EXE TO INSTALL MYSTRAN' &
-                    ,/,14X, A)
-
  1803 FORMAT(' *ERROR  1803: CASE CONTROL FOUND NTSUB = ',I8,' TEMP ENTRIES WHEN THERE ARE ONLY NSUB = ',I8,' SUBCASES.',          &
                            ' NTSUB MUST BE <= NSUB')
 
@@ -2838,7 +2803,6 @@ inner:         DO
       CHARACTER(LEN=EC_ENTRY_LEN)     :: CARD1             ! CARD shifted to begin in col 1
       CHARACTER(LEN=JCARD_LEN)        :: CHARFLD           ! Character field used when suvr I4FLD is called
       CHARACTER(12*BYTE)              :: DECK_NAME = 'EXEC CONTROL'
-      CHARACTER( 1*BYTE)              :: DOLLAR_WARN       ! Indicator of whether there was a $ sign in col 1
       CHARACTER( 4*BYTE), PARAMETER   :: END_CARD  = 'CEND'
       CHARACTER(LEN=EC_ENTRY_LEN)     :: ERRTOK            ! An error message that may be returned from subr STOKEN
       CHARACTER( 3*BYTE)              :: EXCEPT    = 'OFF' ! An input/output variable for subr STOKEN, called herein
@@ -2870,7 +2834,6 @@ inner:         DO
 
 
 ! **********************************************************************************************************************************
-      DOLLAR_WARN = 'N'
 
       EC_OUTPUT4_ERR      = 0
       ANY_OU4_NAME_BAD    = 'Y'
@@ -2913,11 +2876,7 @@ inner:         DO
          CALL CSHIFT ( CARD, ' ', CARD1, CHAR_COL, IERR )  ! Shift CARD so it begins in col 1
 
          IF (CARD1(1:1) == '$') THEN
-            DO I=IACHAR('A'),IACHAR('Z')
-               IF (CARD1(2:2) == ACHAR(I)) THEN
-                  DOLLAR_WARN = 'Y'
-               ENDIF
-            ENDDO
+            CONTINUE
 
          ELSE IF (CARD1(1:EC_ENTRY_LEN) == ' ') THEN
             CYCLE
@@ -3076,14 +3035,6 @@ inner:         DO
 
       ENDDO
 
-      IF (DOLLAR_WARN == 'Y') THEN
-         WARN_ERR = WARN_ERR + 1
-         WRITE(ERR,1101) CARD
-         IF (SUPWARN == 'N') THEN
-            WRITE(F06,1101) CARD
-         ENDIF
-      ENDIF
-
 ! Check to make sure that a SOL card was read in EXEC CONTROL.
 
       IF (SOL_NAME(1:) == ' ') THEN
@@ -3166,12 +3117,6 @@ inner:         DO
  1028 FORMAT(' The list of valid names of matrices for OUTPUT4 are:',/)
 
  1030 FORMAT(' *ERROR  1030: THE ENTRY "GEN CB MODEL" ON SOL ENTRY FOR CRAIG-BAMPTON MODEL GENERATION MAY HAVE BEEN MISSPELLED')
-
- 1101 FORMAT(' *WARNING    : BE CAREFUL WITH LINES THAT BEGIN WITH A $ SIGN IN COL 1 FOLLOWED BY AN UPPER CASE LETTER IN EXEC OR', &
-                           ' CASE CONTROL.'                                                                                        &
-                    ,/,14X,' THE LINE CAN BE MISINTERPRETED AS A DIRECTIVE FOR THE BANDIT GRID RESEQUENCING ALGORITHM.'            &
-                    ,/,14X,' SEE THE BANDIT.PDF FILE INSTALLED WHEN YOU RAN SETUP.EXE TO INSTALL MYSTRAN' &
-                    ,/,14X, A)
 
  1102 FORMAT(' *WARNING    : REQUEST FOR RESTART IS NOT ALLOWED IN SOLUTION ',A)
 
