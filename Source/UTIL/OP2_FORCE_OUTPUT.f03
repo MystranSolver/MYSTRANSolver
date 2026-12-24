@@ -26,7 +26,7 @@
 
    MODULE OP2_FORCE_OUTPUT
 
-   USE OP2_GEOMETRY_OUTPUT, ONLY :  END_OP2_TABLE, WRITE_ITABLE, WRITE_TABLE_HEADER
+   USE OP2_GEOMETRY_OUTPUT, ONLY :  END_OP2_TABLE, WRITE_ITABLE, WRITE_TABLE_HEADER, OP2_MSC_LOAD_SET, OP2_MSC_HEADER_TEXT
 
    IMPLICIT NONE
 
@@ -111,7 +111,7 @@
 
 ! ##################################################################################################################################
       SUBROUTINE WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEM_TYPE, NUM_WIDE, &
-                                   TITLE, LABEL, SUBTITLE,                                            &
+                                   TITLE, SUBTITLE, LABEL,                                            &
                                    FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 !      Parameters
 !      ==========
@@ -161,6 +161,8 @@
 !        ???
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR,OP2
+      USE SCONTR, ONLY                :  SOL_NAME
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  STRE_OPT
       IMPLICIT NONE
       INTEGER(LONG), INTENT(INOUT) :: ITABLE               ! an OP2 subtable counter
       INTEGER(LONG), INTENT(IN) :: ANALYSIS_CODE           ! static, modal, time, freq, etc. flag
@@ -183,9 +185,11 @@
       REAL(DOUBLE)              :: FIELD7
       INTEGER(LONG)             :: APPROACH_CODE
       INTEGER(LONG)             :: TABLE_CODE, LOAD_SET, THERMAL, ACOUSTIC_FLAG
+      INTEGER(LONG)             :: WORD11, WORD14
       TITLE2 = TITLE(1:100)
       SUBTITLE2 = SUBTITLE(1:67)
       LABEL2 = LABEL(1:100)
+      CALL OP2_MSC_HEADER_TEXT ( ISUBCASE, TITLE2, SUBTITLE2, LABEL2 )
 
       CALL WRITE_ITABLE(ITABLE)  ! write the -3, -5, ... subtable header
  1    FORMAT("WRITE_OEF3: ITABLE_START=",I8)
@@ -203,8 +207,16 @@
       ! force only
       TABLE_CODE = 4
 
-      ! ???
-      LOAD_SET = 1
+      ! Word 8: LOAD set ID in statics, else 0.  Word 7: 0 in modes and buckling.  Word 14: 3 for CQUAD4 with corner output (type 144)
+      ! (MSC Nastran 2025.2 files)
+      CALL OP2_MSC_LOAD_SET ( ISUBCASE, ANALYSIS_CODE, LOAD_SET )
+      IF ((ANALYSIS_CODE == 2) .OR. (ANALYSIS_CODE == 8)) FIELD7 = 0.0   ! Modes and buckling
+      WORD14 = 0
+      IF (ELEM_TYPE == 144) WORD14 = 3
+      WORD11 = 0                                           ! Word 11: MSC writes 1 on the force blocks of shells (CQUAD4 33 and 144,
+      IF ((ELEM_TYPE == 33) .OR. (ELEM_TYPE == 144) .OR. (ELEM_TYPE == 74) .OR.                                                    &
+          (ELEM_TYPE == 64) .OR. (ELEM_TYPE == 75)) WORD11 = 1   ! CTRIA3 74, CQUAD8 64, CTRIA6 75) and 0 on the others
+      IF (STRE_OPT(1:8) /= 'VONMISES') WORD11 = 0          ! ... and 0 there too when stresses are asked for with the max shear option
 
       ! we're not doing acoustic
       ACOUSTIC_FLAG = 0
@@ -219,7 +231,7 @@
       WRITE(OP2) APPROACH_CODE, TABLE_CODE, ELEM_TYPE, ISUBCASE, FIELD5_INT_MODE, &
             REAL(FIELD6_EIGENVALUE, 4), REAL(FIELD7, 4),                          &
             LOAD_SET, FORMAT_CODE, NUM_WIDE, &
-            0, ACOUSTIC_FLAG, 0, 0, 0, &
+            WORD11, ACOUSTIC_FLAG, 0, WORD14, 0, &
             0, 0, 0, 0, 0, &
             0, 0, THERMAL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &

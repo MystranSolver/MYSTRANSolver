@@ -26,7 +26,7 @@
 
    MODULE OP2_GRID_OUTPUT
 
-   USE OP2_GEOMETRY_OUTPUT, ONLY :  WRITE_ITABLE
+   USE OP2_GEOMETRY_OUTPUT, ONLY :  WRITE_ITABLE, OP2_MSC_LOAD_SET, OP2_MSC_HEADER_TEXT
 
    IMPLICIT NONE
 
@@ -130,6 +130,7 @@
       TITLE2 = TITLE(1:100)
       SUBTITLE2 = SUBTITLE(1:67)
       LABEL2 = LABEL(1:100)
+      CALL OP2_MSC_HEADER_TEXT ( ISUBCASE, TITLE2, SUBTITLE2, LABEL2 )
 
       WRITE(*,*) NEW_RESULT, itable
       IF(NEW_RESULT .AND. (ITABLE .NE. -3)) THEN
@@ -197,7 +198,7 @@
 !       column_values.append(abs_freqs * 2 * np.pi)  ! radians
 !       ABS_FREQ = SQRT(ABS(FIELD6)) / (2 * PI)
 !       FIELD7 = ABS_FREQ * 2 * PI
-        FIELD7 = SQRT(ABS(FIELD6))  ! SQRT(ABS(EIGN))
+        FIELD7 = 0.0                ! MSC Nastran 2025.2 writes 0 in word 7 (it was SQRT(ABS(EIGN)))
 
         !FIELD7 = MODE_CYCLE_FREQ  ! float; radians
       ELSE IF((ANALYSIS_CODE == 7) .OR. (ANALYSIS_CODE == 8)) THEN
@@ -217,6 +218,7 @@
       ENDIF
 
       APPROACH_CODE = ANALYSIS_CODE*10 + DEVICE_CODE
+      CALL OP2_MSC_LOAD_SET ( ISUBCASE, ANALYSIS_CODE, RANDOM_CODE )   ! Word 8: LOAD set ID in statics, else 0 (MSC)
 !      table3 = [
 !          approach_code, table_code, 0, isubcase, field5,
 !          field6, field7, random_code, format_code, num_wide,

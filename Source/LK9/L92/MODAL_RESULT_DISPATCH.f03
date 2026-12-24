@@ -446,6 +446,29 @@
          ENDIF
          WRITE(ERR,9003) ITABLE
 
+         ! No MPC's or rigid elements in the model: MSC Nastran writes an OP2 table of zero MPC forces for the grids requested.
+         ! Do the same (OP2 only, nothing is printed) and return
+         IF (NDOFM == 0) THEN
+            NUM = 0
+            DO I=1,NGRID
+               IB1 = IAND(GROUT(I,INT_SC_NUM),IBIT(GROUT_MPCF_BIT))
+               IF (IB1 > 0) THEN
+                  NUM = NUM + 1
+                  GID_OUT_ARRAY(NUM,1)       = GRID(I,1)
+                  GID_OUT_ARRAY(NUM,2)       = GRID(I,3)
+                  GID_OUT_ARRAY(NUM,MELGP+1) = GRID(I,5)
+                  DO J=1,6
+                     OGEL(NUM,J) = ZERO
+                  ENDDO
+               ENDIF
+            ENDDO
+            IF ((NUM > 0) .AND. (SC_OUT_REQ > 0) .AND. (POST == -1)) THEN
+               CALL WRITE_GRD_OP2_OUTPUTS ( JVEC, NUM, WHAT, ITABLE, NEW_RESULT )
+               NEW_RESULT = .FALSE.
+            ENDIF
+            RETURN
+         ENDIF
+
          ! Initialize the array for MPC forces for this solution vector
          IROW_FILE = 0
          IROW_MAT  = 0

@@ -789,7 +789,10 @@
       ENDIF
       IOR3D = PSOLID(NPSOLID,4)                            ! Return this    integration order to calling subr
 
-      PSOLID(NPSOLID,5) = 0                                ! This feature - stress location definition, not currently used)
+      PSOLID(NPSOLID,5) = 0                                ! Stress location: not used by MYSTRAN. Kept only so that the OP2 EPT
+      CHR_FLD = JCARD(6)                                   ! table has what was input (0 for GRID or blank, 1 for GAUSS, as MSC)
+      CALL LEFT_ADJ_BDFLD ( CHR_FLD )
+      IF ((CHR_FLD(1:8) == 'GAUSS   ') .OR. (CHR_FLD(1:8) == '1       ')) PSOLID(NPSOLID,5) = 1
 
       PSOLID(NPSOLID,6) = 0                                ! Read integration scheme and enter into array PSOLID
       CHR_FLD = JCARD(7)

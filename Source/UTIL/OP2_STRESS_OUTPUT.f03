@@ -26,7 +26,7 @@
 
    MODULE OP2_STRESS_OUTPUT
 
-   USE OP2_GEOMETRY_OUTPUT, ONLY :  END_OP2_TABLE, WRITE_ITABLE, WRITE_TABLE_HEADER
+   USE OP2_GEOMETRY_OUTPUT, ONLY :  END_OP2_TABLE, WRITE_ITABLE, WRITE_TABLE_HEADER, OP2_MSC_LOAD_SET, OP2_MSC_HEADER_TEXT
 
    IMPLICIT NONE
 
@@ -53,7 +53,8 @@
       CHARACTER(8*BYTE), INTENT(IN)    :: ETYPE          ! name of element type
       CHARACTER(8*BYTE), INTENT(INOUT) :: TABLE_NAME     ! name of the op2 table name
       INTEGER(LONG),INTENT(INOUT)      :: ITABLE         ! the subtable
-      CALL SET_OES_OST_TABLE_NAME (ETYPE, TABLE_NAME, ITABLE, "OES1X   ", "OES1X1  ")
+      IF (ETYPE == 'ELAS4   ') RETURN                      ! No stress block is written for CELAS4 (as MSC), so open no table for it
+      CALL SET_OES_OST_TABLE_NAME (ETYPE, TABLE_NAME, ITABLE, "OES1X1  ", "OES1X1  ")   ! MSC: bars are in OES1X1 too
       END SUBROUTINE SET_OES_TABLE_NAME
 !==================================================================================================
 
@@ -154,7 +155,7 @@
 
 ! ##################################################################################################################################
       SUBROUTINE WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEM_TYPE, NUM_WIDE, STRESS_CODE, &
-                                   TITLE, LABEL, SUBTITLE, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
+                                   TITLE, SUBTITLE, LABEL, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 !
 !      Parameters
 !      ==========
@@ -190,6 +191,7 @@
       INTEGER(LONG), INTENT(IN)      :: FIELD5_INT_MODE
       REAL(DOUBLE), INTENT(IN)       :: FIELD6_EIGENVALUE
       INTEGER(LONG)                  :: FORMAT_CODE, ANALYSIS_CODE
+      INTEGER(LONG)                  :: S_CODE              ! The stress/strain code written to the OP2 (as MSC Nastran sets it)
 !      The analysis code follows the solution type (as for the grid, force and grid point force tables); it used to be
 !      1 (static) for every solution, which labelled modal, buckling and nonlinear element results as static.
       ANALYSIS_CODE = 1
@@ -197,6 +199,9 @@
          ANALYSIS_CODE = 2                                  ! real eigenvalues
       ELSE IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
          ANALYSIS_CODE = 8                                  ! buckling eigenvectors (the preload pass is static)
+         IF ((ELEM_TYPE >= 95) .AND. (ELEM_TYPE <= 98)) THEN  ! Ply tables (types 95-98): MSC Nastran 2025.2 labels them with
+            ANALYSIS_CODE = 2                               ! analysis code 2 in a buckling subcase (its other tables have 8)
+         ENDIF
       ELSE IF (SOL_NAME(1:8) == 'NLSTATIC') THEN
          ANALYSIS_CODE = 10                                 ! nonlinear statics
       ENDIF
@@ -206,9 +211,67 @@
 
 !      static is real
       FORMAT_CODE = 1
-      CALL WRITE_OES3(ITABLE, ANALYSIS_CODE, ISUBCASE, DEVICE_CODE, FORMAT_CODE, ELEM_TYPE, NUM_WIDE, STRESS_CODE,       &
+      CALL MSC_STRESS_CODE ( ELEM_TYPE, STRESS_CODE, S_CODE )
+      CALL WRITE_OES3(ITABLE, ANALYSIS_CODE, ISUBCASE, DEVICE_CODE, FORMAT_CODE, ELEM_TYPE, NUM_WIDE, S_CODE,            &
                       TITLE, LABEL, SUBTITLE, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
       END SUBROUTINE WRITE_OES3_STATIC
+
+! ##################################################################################################################################
+      SUBROUTINE MSC_STRESS_CODE ( ELEM_TYPE, STRESS_CODE, S_CODE )
+!     The stress/strain code (word 11 of the table header) as MSC Nastran writes it (checked on MSC 2025.2 OP2 files). A reader
+!     such as pyNastran uses it to decide what the table holds, so it has to be the same for the same content:
+!
+!                                             stress     strain
+!        shells (CQUAD4, CTRIA3, CQUAD8, CTRIA6)   1     11 (curvatures) or 15 (fiber distances)
+!        solids                                    1     11
+!        (shells and solids: 1 less with the max shear option, see the end of this subr)
+!        composite plies                           0     14
+!        rods, bars, springs, bushes, shear panel  0     10
+!
+!     Bits: 1 = von Mises (0 = max shear), 2 and 8 = strain, 4 = fiber distance (0 = curvature).
+!     STRESS_CODE comes from subr GET_STRESS_CODE: only its strain bit and, for shell strains, its fiber distance bit are kept.
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  STRE_OPT, STRN_OPT
+      IMPLICIT NONE
+      INTEGER(LONG), INTENT(IN)       :: ELEM_TYPE          ! MSC element type number
+      INTEGER(LONG), INTENT(IN)       :: STRESS_CODE        ! Code built by the calling subr
+      INTEGER(LONG), INTENT(OUT)      :: S_CODE             ! Code to write
+      LOGICAL                         :: IS_STRAIN, IS_FIBER
+
+      IS_STRAIN = (IAND(STRESS_CODE,2) /= 0)
+      IS_FIBER  = (IAND(STRESS_CODE,4) /= 0)
+
+      SELECT CASE (ELEM_TYPE)
+         CASE (33, 74, 64, 75, 144)                         ! CQUAD4, CTRIA3, CQUAD8, CTRIA6, CQUAD4 with corner output
+            S_CODE = 1
+            IF (IS_STRAIN) THEN
+               S_CODE = 11
+               IF (IS_FIBER) S_CODE = 15
+            ENDIF
+         CASE (39, 67, 68)                                  ! CTETRA, CHEXA, CPENTA
+            S_CODE = 1
+            IF (IS_STRAIN) S_CODE = 11
+         CASE (95, 96, 97, 98)                              ! Composite plies of CQUAD4, CQUAD8, CTRIA3, CTRIA6
+            S_CODE = 0
+            IF (IS_STRAIN) S_CODE = 14
+         CASE DEFAULT                                       ! CROD, CONROD, CBAR, CBEAM, CELAS1-4, CBUSH, CSHEAR
+            S_CODE = 0
+            IF (IS_STRAIN) S_CODE = 10
+      END SELECT
+
+!     Shells and solids with the max shear option (STRESS(SHEAR) or (MAXS), STRAIN(SHEAR)): the von Mises bit is off, so
+!     shells are 0 for stress and 10 or 14 for strain, solids 0 and 10 (MSC 2025.2 files). Ply codes do not change.
+      SELECT CASE (ELEM_TYPE)
+         CASE (33, 74, 64, 75, 144, 39, 67, 68)
+            IF (IS_STRAIN) THEN
+               IF (STRN_OPT(1:8) /= 'VONMISES') S_CODE = S_CODE - 1
+            ELSE
+               IF (STRE_OPT(1:8) /= 'VONMISES') S_CODE = S_CODE - 1
+            ENDIF
+      END SELECT
+
+      END SUBROUTINE MSC_STRESS_CODE
 
 ! ##################################################################################################################################
       SUBROUTINE WRITE_OES3(ITABLE, ANALYSIS_CODE, ISUBCASE, DEVICE_CODE, FORMAT_CODE, ELEM_TYPE, NUM_WIDE, STRESS_CODE, &
@@ -221,6 +284,7 @@
 !        ???
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR,OP2
+      USE SCONTR, ONLY                :  SOL_NAME
       IMPLICIT NONE
       INTEGER(LONG), INTENT(INOUT) :: ITABLE               ! an OP2 subtable counter
       INTEGER(LONG), INTENT(IN) :: ANALYSIS_CODE           ! static, modal, time, freq, etc. flag
@@ -244,9 +308,11 @@
       REAL(DOUBLE)              :: FIELD7
       INTEGER(LONG)             :: APPROACH_CODE
       INTEGER(LONG)             :: TABLE_CODE, LOAD_SET, THERMAL, ACOUSTIC_FLAG
+      INTEGER(LONG)             :: WORD14
       TITLE2 = TITLE(1:100)
       SUBTITLE2 = SUBTITLE(1:67)
       LABEL2 = LABEL(1:100)
+      CALL OP2_MSC_HEADER_TEXT ( ISUBCASE, TITLE2, SUBTITLE2, LABEL2 )
 
       CALL WRITE_ITABLE(ITABLE)  ! write the -3, -5, ... subtable header
  1    FORMAT("WRITE_OES3: ITABLE_START=",I8)
@@ -264,8 +330,12 @@
       ! stress/strain only
       TABLE_CODE = 5
 
-      ! ???
-      LOAD_SET = 1
+      ! Word 8: LOAD set ID in statics, else 0.  Word 7: 0 in modes and buckling.  Word 14: 3 for CQUAD4 with corner output (type 144)
+      ! (MSC Nastran 2025.2 files)
+      CALL OP2_MSC_LOAD_SET ( ISUBCASE, ANALYSIS_CODE, LOAD_SET )
+      IF ((ANALYSIS_CODE == 2) .OR. (ANALYSIS_CODE == 8)) FIELD7 = 0.0   ! Modes and buckling
+      WORD14 = 0
+      IF (ELEM_TYPE == 144) WORD14 = 3
 
       ! we're not doing acoustic
       ACOUSTIC_FLAG = 0
@@ -280,7 +350,7 @@
       WRITE(OP2) APPROACH_CODE, TABLE_CODE, ELEM_TYPE, ISUBCASE, FIELD5_INT_MODE, &
             REAL(FIELD6_EIGENVALUE, 4), REAL(FIELD7, 4),                          &
             LOAD_SET, FORMAT_CODE, NUM_WIDE, &
-            STRESS_CODE, ACOUSTIC_FLAG, 0, 0, 0, &
+            STRESS_CODE, ACOUSTIC_FLAG, 0, WORD14, 0, &
             0, 0, 0, 0, 0, &
             0, 0, THERMAL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &

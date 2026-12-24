@@ -2188,7 +2188,7 @@ j_do2:            DO J=2,LMPCADDC
       ! LOADC reads in the CASE CONTROL DECK
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  BUGOUT, ERR, F06, IN1, WRT_ERR
-      USE SCONTR, ONLY                :  CC_ENTRY_LEN, ENFORCED, FATAL_ERR, WARN_ERR, NSUB, NTSUB,                                 &
+      USE SCONTR, ONLY                :  CC_ENTRY_LEN, CC_HAS_SUBCASE, ENFORCED, FATAL_ERR, WARN_ERR, NSUB, NTSUB,                                 &
                                          NUM_BUCKLING_SUBS, PROG_NAME, RESTART, SOL_NAME, CC_CMD_DESCRIBERS
       USE PARAMS, ONLY                :  SUPINFO, SUPWARN
       USE MODEL_STUF, ONLY            :  CC_EIGR_SID, CC_EIGR_SID_SUB, CC_EIGR_SID_DECK, CC_STATSUB_DECK, CC_STATSUB_SUB,          &
@@ -2438,6 +2438,9 @@ inner:         DO
       IF (NSUB == 0) THEN                                  ! There was no SUBCASE entry in Case Control so set = 1
          NSUB     = 1
          SCNUM(1) = 1
+         CC_HAS_SUBCASE = 'N'
+      ELSE
+         CC_HAS_SUBCASE = 'Y'                              ! Used for the OP2 result headers (see subr OP2_MSC_HEADER_TEXT)
       ENDIF
 
       ! Propagate the deck-level METHOD default down to every subcase that does not have its own METHOD.

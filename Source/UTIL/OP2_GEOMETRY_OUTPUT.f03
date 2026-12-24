@@ -30,7 +30,7 @@
 
    PRIVATE
 
-   PUBLIC :: WRITE_OP2_HEADER, END_OP2_TABLE, END_OP2_TABLES, WRITE_TABLE_HEADER, WRITE_ITABLE
+   PUBLIC :: WRITE_OP2_HEADER, END_OP2_TABLE, END_OP2_TABLES, WRITE_TABLE_HEADER, WRITE_ITABLE, OP2_MSC_LOAD_SET, OP2_MSC_HEADER_TEXT
 
    CONTAINS
 !===================================================================================================================================
@@ -899,10 +899,12 @@
       integer, intent(in)  :: POST
       character(len=28)    :: TAPE_CODE
       character(len=8)     :: NASTRAN_VERSION
+      INTEGER(LONG)        :: DATE_TIME(8)                 ! Run date: year, month, day, ...
       IF (POST /= -2) THEN
         !_write_markers(op2, op2_ascii, [3, 0, 7])
+        CALL DATE_AND_TIME(VALUES=DATE_TIME)
         WRITE(OP2) 3
-        WRITE(OP2) 3, 24, 2021-2000  ! date
+        WRITE(OP2) DATE_TIME(2), DATE_TIME(3), MOD(DATE_TIME(1),100)  ! date of the run: month, day, 2-digit year (as MSC)
         !WRITE(OP2) 0
         WRITE(OP2) 7
         TAPE_CODE = 'NASTRAN FORT TAPE ID CODE - '
@@ -1334,6 +1336,7 @@
       INTEGER(LONG), DIMENSION(8) :: DATE_TIME
       INTEGER(LONG)               :: MONTH, DAY, YEAR
       CHARACTER(LEN=10*BYTE) B(3)
+      CHARACTER(LEN=8*BYTE)  :: SUBHEAD_NAME               ! Name written in the record after the trailer
 
       CALL DATE_AND_TIME(B(1), B(2), B(3), DATE_TIME)
       YEAR  = DATE_TIME(1)
@@ -1378,8 +1381,32 @@
 !        month, day, dyear, 0, 1,
 !        28,
 !      ]
-      WRITE(OP2) 7
-      WRITE(OP2) 0, 1, MONTH, DAY, YEAR - 2000, 0, 1
+      ! MSC Nastran 2025.2 writes the name of the data block here, then the date:
+      !    OUG1, OQG1, OPG1, OQMG1, OES1C, OSTR1C : the table name
+      !    OEF1X -> OEF1,  OES1X1 -> OES1,  OSTR1X -> OSTR1
+      !    OGPFB1 : a record of 2 words that holds the name only
+      SUBHEAD_NAME = '        '
+      IF      ((TABLE_NAME == 'OUG1    ') .OR. (TABLE_NAME == 'OQG1    ') .OR. (TABLE_NAME == 'OPG1    ') .OR.                    &
+               (TABLE_NAME == 'OQMG1   ') .OR. (TABLE_NAME == 'OES1C   ') .OR. (TABLE_NAME == 'OSTR1C  ')) THEN
+         SUBHEAD_NAME = TABLE_NAME
+      ELSE IF  (TABLE_NAME == 'OEF1X   ') THEN
+         SUBHEAD_NAME = 'OEF1    '
+      ELSE IF ((TABLE_NAME == 'OES1X1  ') .OR. (TABLE_NAME == 'OES1X   ')) THEN
+         SUBHEAD_NAME = 'OES1    '
+      ELSE IF  (TABLE_NAME == 'OSTR1X  ') THEN
+         SUBHEAD_NAME = 'OSTR1   '
+      ENDIF
+
+      IF (TABLE_NAME == 'OGPFB1  ') THEN
+         WRITE(OP2) 2
+         WRITE(OP2) TABLE_NAME
+      ELSE IF (SUBHEAD_NAME /= '        ') THEN
+         WRITE(OP2) 7
+         WRITE(OP2) SUBHEAD_NAME, MONTH, DAY, YEAR - 2000, 0, 1
+      ELSE                                                 ! Tables with no MSC reference (LAMA, OGPWG): as before
+         WRITE(OP2) 7
+         WRITE(OP2) 0, 1, MONTH, DAY, YEAR - 2000, 0, 1
+      ENDIF
 
       !ITABLE = -3
       !CALL WRITE_ITABLE(ITABLE)
@@ -1403,6 +1430,62 @@
 
 9114 FORMAT(" *DEBUG:       WRITE ITABLE; ITABLE=", I8)
       END SUBROUTINE WRITE_ITABLE
+
+! ##################################################################################################################################
+      SUBROUTINE OP2_MSC_LOAD_SET ( ISUBCASE, ANALYSIS_CODE, LOAD_SET )
+
+! Word 8 of the header of an OP2 result block. In the MSC Nastran 2025.2 files it is:
+!    statics         : the ID of the Case Control LOAD set of the subcase (0 when the subcase has no LOAD, e.g. thermal load only)
+!    modes, buckling : 0
+
+      USE PENTIUM_II_KIND, ONLY  :  LONG
+      USE SCONTR, ONLY           :  NSUB
+      USE MODEL_STUF, ONLY       :  SCNUM, SUBLOD
+      IMPLICIT NONE
+      INTEGER(LONG), INTENT(IN)  :: ISUBCASE               ! The subcase ID
+      INTEGER(LONG), INTENT(IN)  :: ANALYSIS_CODE          ! 1 statics, 2 modes, 8 buckling, 10 nonlinear statics
+      INTEGER(LONG), INTENT(OUT) :: LOAD_SET
+      INTEGER(LONG)              :: I
+
+      LOAD_SET = 0
+      IF ((ANALYSIS_CODE == 1) .OR. (ANALYSIS_CODE == 10)) THEN
+         IF (ALLOCATED(SCNUM) .AND. ALLOCATED(SUBLOD)) THEN
+            DO I=1,MIN(NSUB,SIZE(SCNUM))
+               IF (SCNUM(I) == ISUBCASE) THEN
+                  LOAD_SET = SUBLOD(I,1)
+                  EXIT
+               ENDIF
+            ENDDO
+         ENDIF
+      ENDIF
+
+      END SUBROUTINE OP2_MSC_LOAD_SET
+
+! ##################################################################################################################################
+      SUBROUTINE OP2_MSC_HEADER_TEXT ( ISUBCASE, TITLE, SUBTITLE, LABEL )
+
+! Title, subtitle and label of an OP2 result block header, as in the MSC Nastran 2025.2 files:
+!    - the text starts in column 2 (MSC keeps the blank that follows the "=" sign)
+!    - when Case Control has SUBCASE entries, "SUBCASE n" (n = subcase ID) is in columns 105 on of the label, with or without LABEL
+!    - the text is at most 64 characters long
+
+      USE PENTIUM_II_KIND, ONLY  :  LONG
+      USE SCONTR, ONLY           :  CC_HAS_SUBCASE
+      IMPLICIT NONE
+      INTEGER(LONG), INTENT(IN)         :: ISUBCASE        ! The subcase ID
+      CHARACTER(LEN=128), INTENT(INOUT) :: TITLE, SUBTITLE, LABEL
+
+      ! MSC reads a Case Control entry only up to column 72, so with "TITLE = " in front the text has at most 64 characters.
+      ! MYSTRAN keeps the whole line. A longer text is cut here for the OP2 (the F06 is not changed): a subtitle that runs past
+      ! column 67 of its field also stops pyNastran from reading the file
+      IF (TITLE    /= ' ') TITLE    = ' ' // TITLE(1:64)
+      IF (SUBTITLE /= ' ') SUBTITLE = ' ' // SUBTITLE(1:64)
+      IF (LABEL    /= ' ') LABEL    = ' ' // LABEL(1:64)
+      IF (CC_HAS_SUBCASE == 'Y') THEN
+         WRITE(LABEL(105:128),'(A,I0)') 'SUBCASE ', ISUBCASE
+      ENDIF
+
+      END SUBROUTINE OP2_MSC_HEADER_TEXT
 
 
    END MODULE OP2_GEOMETRY_OUTPUT

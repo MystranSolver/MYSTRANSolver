@@ -30,9 +30,36 @@
 
    PRIVATE
 
-   PUBLIC :: WRITE_ROD, WRITE_BAR, ROD_MARGIN, BAR_MARGIN
+   PUBLIC :: WRITE_ROD, WRITE_BAR, ROD_MARGIN, BAR_MARGIN, IS_CONROD_EID
 
    CONTAINS
+
+!==================================================================================================
+      FUNCTION IS_CONROD_EID ( EID )
+! True if rod element EID came from a CONROD entry. MYSTRAN keeps a CONROD as a ROD whose PROD has the ID -EID
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE SCONTR, ONLY                :  NPROD
+      USE MODEL_STUF, ONLY            :  PROD
+
+      IMPLICIT NONE
+
+      INTEGER(LONG), INTENT(IN)       :: EID
+      LOGICAL                         :: IS_CONROD_EID
+      INTEGER(LONG)                   :: I
+
+      IS_CONROD_EID = .FALSE.
+      IF (ALLOCATED(PROD)) THEN
+         DO I=1,NPROD
+            IF (PROD(I,1) == -EID) THEN
+               IS_CONROD_EID = .TRUE.
+               EXIT
+            ENDIF
+         ENDDO
+      ENDIF
+
+      END FUNCTION IS_CONROD_EID
+
 
       SUBROUTINE WRITE_ROD ( ISUBCASE, NUM, FILL_F06, ITABLE,           &
                              TITLE, SUBTITLE, LABEL,                    &
@@ -293,6 +320,7 @@
 !       - 3 : CTUBE
 !       - 10 : CONROD
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       USE IOUNT1, ONLY                :  OP2, ERR
       USE LINK9_STUFF, ONLY           :  EID_OUT_ARRAY, MSPRNT, OGEL
       USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_Value, IEEE_QUIET_NAN
@@ -319,6 +347,8 @@
       REAL(REAL32)  :: NAN
       REAL(REAL32)  :: BLANK_MS     ! a blank margin of safety: MSC stores the integer 1
       REAL(REAL32), ALLOCATABLE :: MS_AXIAL(:), MS_TORSION(:)   ! margins as written to the OP2
+      INTEGER(LONG), ALLOCATABLE :: IROW(:)                     ! rows of OGEL that go in the block being written
+      INTEGER(LONG) :: IPASS, NROW                              ! 1 = CROD, 2 = CONROD; number of rows in the block
       LOGICAL       :: IS_PRINT     ! is this a PRINT result -> F06
 
       NAN = IEEE_VALUE(NAN, IEEE_QUIET_NAN)
@@ -332,48 +362,15 @@
 !==================================================================================================
 
       IF (WRITE_OP2) THEN
-        ! eid, axisl_stress, axial_margin, torsional stress, torsional_margin
+        ! eid, axial_stress, axial_margin, torsional stress, torsional_margin
         NUM_WIDE = 5
 
-        ! dunno???
-        STRESS_CODE = 1
-        CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEM_TYPE, NUM_WIDE, STRESS_CODE, &
-                               TITLE, SUBTITLE, LABEL,                                          &
-                               FIELD5_INT_MODE, FIELD6_EIGENVALUE)
-        ! ITABLE = -4, -6, ...
-        !NWORDS = NUM * NUM_WIDE
-        !NTOTAL = NBYTES_PER_WORD * NWORDS
-
- 100    FORMAT("*DEBUG:    ITABLE=",I8, "; NUM=",I8,"; NVALUES=",I8,"; NTOTAL=",I8)
-        NVALUES = NUM * NUM_WIDE
-        NTOTAL = NVALUES * 4
-        WRITE(ERR,100) ITABLE,NUM,NVALUES,NTOTAL
-        WRITE(OP2) NVALUES
-
- 101    FORMAT ("*OP2:     EID_DEVICE=",I8," STRESS=",ES10.2,ES10.2)
-        DO I=1,NUM
-          WRITE(ERR,101) EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, REAL(OGEL(I,1), 4), REAL(OGEL(I,2), 4)
-        ENDDO
-      ! Nastran OP2 requires this write call be a one liner...so it's a little weird...
-      ! translating:
-      !    DO I=1,NUM
-      !        WRITE(OP2) EID_OUT_ARRAY(I,1)*10+DEVICE_CODE  ! Nastran is weird and requires scaling the ELEMENT_ID
-      !
-      !        convert from float64 (double precision) to float32 (single precision)
-      !        RE1 = REAL(OGEL(I,1), 4)
-      !        RE2 = REAL(OGEL(I,2), 4)
-      !        RE3 = REAL(OGEL(I,3), 4)
-      !        RE4 = REAL(OGEL(I,4), 4)
-      !
-      !        write the axisl_stress, axial_margin, torsional stress, torsional_margin
-      !        WRITE(OP2) RE1, RE2, RE3, RE4
-      !    ENDDO
-      !
         ! MSC's CROD/CONROD/CTUBE stress record is
         !   eid_device, axial stress, axial margin, torsional stress, torsional margin
         ! (the same four OGEL columns the F06 prints). A margin that the F06 leaves blank
         ! (MSPRNT = '0') is stored as the integer 1, which is how MSC marks a blank margin.
-        ALLOCATE(MS_AXIAL(NUM), MS_TORSION(NUM))
+        ! CROD (element type 1) and CONROD (element type 10) go in separate blocks, as in MSC. ELEM_TYPE is not used.
+        ALLOCATE(MS_AXIAL(NUM), MS_TORSION(NUM), IROW(NUM))
         DO I=1,NUM
           IF (MSPRNT(I,1) /= '0') THEN
             MS_AXIAL(I) = REAL(OGEL(I,2), 4)
@@ -386,11 +383,28 @@
             MS_TORSION(I) = BLANK_MS
           ENDIF
         ENDDO
-        WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, REAL(OGEL(I,1), 4), MS_AXIAL(I), &
-                                                       REAL(OGEL(I,3), 4), MS_TORSION(I), I=1,NUM)
-        DEALLOCATE(MS_AXIAL, MS_TORSION)
- 102    FORMAT("*DEBUG: WRITE_CROD      ITABLE=",I8," (should be -5, -7,...)")
-        WRITE(ERR,102) ITABLE
+
+        DO IPASS=1,2
+          NROW = 0
+          DO I=1,NUM
+            IF (IS_CONROD_EID(EID_OUT_ARRAY(I,1)) .EQV. (IPASS == 2)) THEN
+              NROW = NROW + 1
+              IROW(NROW) = I
+            ENDIF
+          ENDDO
+          IF (NROW == 0) CYCLE
+
+          STRESS_CODE = 0
+          DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
+          CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, 9*IPASS-8, NUM_WIDE, STRESS_CODE, &
+                                 TITLE, SUBTITLE, LABEL,                                          &
+                                 FIELD5_INT_MODE, FIELD6_EIGENVALUE)
+          NVALUES = NROW * NUM_WIDE
+          WRITE(OP2) NVALUES
+          WRITE(OP2) (EID_OUT_ARRAY(IROW(I),1)*10+DEVICE_CODE, REAL(OGEL(IROW(I),1), 4), MS_AXIAL(IROW(I)), &
+                                                               REAL(OGEL(IROW(I),3), 4), MS_TORSION(IROW(I)), I=1,NROW)
+        ENDDO
+        DEALLOCATE(MS_AXIAL, MS_TORSION, IROW)
       ENDIF
 
 !      IF (IS_PRINT) THEN
@@ -414,6 +428,7 @@
 
       USE OP2_STRESS_OUTPUT, ONLY     :  WRITE_OES3_STATIC
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'WRITE_BAR'
@@ -483,6 +498,7 @@
 
       !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
       CALL GET_STRESS_CODE( STRESS_CODE, 1,            0,         0)
+      DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
       CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                              TITLE, SUBTITLE, LABEL, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 

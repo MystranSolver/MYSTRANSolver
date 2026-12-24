@@ -55,6 +55,8 @@
       USE MODAL_OUTPUT_WRITERS, ONLY  :  WRITE_SUBCASE_EIGENVEC_HEADER
 
       USE OP2_FORCE_OUTPUT, ONLY      :  WRITE_OEF3_STATIC
+      USE ROD_BAR_OUTPUT, ONLY        :  IS_CONROD_EID
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'WRITE_ELEM_ENGR_FORCE'
@@ -65,12 +67,15 @@
       INTEGER(LONG), INTENT(IN)       :: JSUB              ! Solution vector number
       INTEGER(LONG), INTENT(IN)       :: NUM               ! The number of rows of OGEL to write out
       CHARACTER(4*BYTE)               :: CEN_WORD          ! the word "CEN/" (marks the CQUAD4-144 record)
+      INTEGER(LONG)                   :: NODE_WORD         ! Number of nodes of the element, as written in the OP2 entry
       INTEGER(LONG), INTENT(IN)       :: NUM_PTS           ! Num diff stress points for one element
       INTEGER(LONG), INTENT(INOUT)    :: ITABLE            ! the current op2 subtable, should be -3, -5, ...
       INTEGER(LONG)                   :: BDY_COMP          ! Component (1-6) for a boundary DOF in CB analyses
       INTEGER(LONG)                   :: BDY_GRID          ! Grid for a boundary DOF in CB analyses
       INTEGER(LONG)                   :: BDY_DOF_NUM       ! DOF number for BDY_GRID/BDY_COMP
       INTEGER(LONG)                   :: I,J,J1,K,L        ! DO loop indices or counters
+      INTEGER(LONG), ALLOCATABLE      :: IROD(:)           ! Rows of OGEL in the CROD, or the CONROD, block
+      INTEGER(LONG)                   :: NROD              ! Number of rows in that block
       INTEGER(LONG)                   :: NUM_TERMS         ! Number of terms to write out for shell elems
 
       LOGICAL                         :: WRITE_F06, WRITE_OP2   ! flag
@@ -268,6 +273,7 @@ headr:IF (IHDR == 'Y') THEN
            ELEMENT_TYPE = 34
            NUM_WIDE = 9  ! eid, bm1a, bm2a, bm1b, bm2b, ts1, ts2, af, trq
            NVALUES = NUM_WIDE * NUM
+           DEVICE_CODE = OP2_DEVICE_CODE ( 6, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
            CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
                                   TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
            WRITE(OP2) NVALUES
@@ -288,17 +294,20 @@ headr:IF (IHDR == 'Y') THEN
       ELSE IF (TYPE(1:4) == 'ELAS') THEN
            ! Engr force for ELAS was put into OGEL(I,1)
 
-!          CALL GET_SPRING_OP2_ELEMENT_TYPE(ELEMENT_TYPE)
-!          NUM_WIDE = 2 ! eid, spring_force
-!          NVALUES = NUM_WIDE * NUM
-!          CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
-!                                 TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
-!          WRITE(OP2) NVALUES
-!          WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, REAL(OGEL(I,1), 4), I=1,NUM)
-!
-!          ! TODO: what's going on with this loop having the 1,NUM,5??? and the J=J1,J1+4???
-! =======
-!
+         IF (WRITE_OP2)  THEN  ! op2/plot: MSC element types 11-14 for CELAS1-4; eid, force
+           ELEMENT_TYPE = 11
+           IF (TYPE == 'ELAS2   ') ELEMENT_TYPE = 12
+           IF (TYPE == 'ELAS3   ') ELEMENT_TYPE = 13
+           IF (TYPE == 'ELAS4   ') ELEMENT_TYPE = 14
+           NUM_WIDE = 2
+           NVALUES = NUM_WIDE * NUM
+           DEVICE_CODE = OP2_DEVICE_CODE ( 6, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
+           CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
+                                  TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
+           WRITE(OP2) NVALUES
+           WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, REAL(OGEL(I,1), 4), I=1,NUM)
+         ENDIF
+
 !xx      WRITE(F06,1202) FILL(1: 0), (EID_OUT_ARRAY(I,1),OGEL(I,1),I=1,NUM)
 
          IF (WRITE_F06)  THEN  ! f06/print
@@ -319,15 +328,26 @@ headr:IF (IHDR == 'Y') THEN
       ELSE IF (TYPE == 'ROD     ') THEN
          IF (WRITE_OP2)  THEN  ! op2/plot
            !CALL WRITE_OEF_ROD ( ISUBCASE, NUM, FILL(1:1), FILL(1:16), ITABLE, TITLEI, STITLEI, LABELI )
-           ELEMENT_TYPE = 1
            NUM_WIDE = 3  ! eid, axial, torsion
-           NVALUES = NUM_WIDE * NUM
-           CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
-                                  TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
-
-           ! TODO: why does fields 7/8 write out the axial and torsion?
-           WRITE(OP2) NVALUES
-           WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, REAL(OGEL(I,7), 4), REAL(OGEL(I,8), 4), I=1,NUM)
+           ALLOCATE ( IROD(NUM) )
+           DO K=1,2                                         ! CROD (element type 1), then CONROD (type 10), as in MSC
+              ELEMENT_TYPE = 9*K - 8
+              NROD = 0
+              DO I=1,NUM
+                 IF (IS_CONROD_EID(EID_OUT_ARRAY(I,1)) .EQV. (K == 2)) THEN
+                    NROD = NROD + 1
+                    IROD(NROD) = I
+                 ENDIF
+              ENDDO
+              IF (NROD == 0) CYCLE
+              NVALUES = NUM_WIDE * NROD
+              DEVICE_CODE = OP2_DEVICE_CODE ( 6, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
+              CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
+                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
+              WRITE(OP2) NVALUES
+              WRITE(OP2) (EID_OUT_ARRAY(IROD(I),1)*10+DEVICE_CODE, REAL(OGEL(IROD(I),7), 4), REAL(OGEL(IROD(I),8), 4), I=1,NROD)
+           ENDDO
+           DEALLOCATE ( IROD )
          ENDIF
 
          IF (WRITE_F06)  THEN  ! f06/print
@@ -416,10 +436,16 @@ headr:IF (IHDR == 'Y') THEN
             CEN_WORD = "CEN/"
             NUM_WIDE = 2 + 9*NUM_PTS
             NVALUES = (NUM/NUM_PTS) * NUM_WIDE
+            DEVICE_CODE = OP2_DEVICE_CODE ( 6, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
             CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
                                    TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
             WRITE(OP2) NVALUES
-            WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CEN_WORD, NUM_PTS-1, (REAL(OGEL(I,J),4),J=1,8),            &
+            ! MSC: the word after "CEN/" is the number of nodes of the element (4 CQUAD4, 8 CQUAD8, 6 CTRIA6), not the number
+            ! of corner rows that follow
+            NODE_WORD = NUM_PTS - 1
+            IF (TYPE == 'QUAD8   ') NODE_WORD = 8
+            IF (TYPE == 'TRIA6   ') NODE_WORD = 6
+            WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CEN_WORD, NODE_WORD, (REAL(OGEL(I,J),4),J=1,8),            &
                         (GID_OUT_ARRAY(I,L), (REAL(OGEL(I+L-1,J),4),J=1,8), L=2,NUM_PTS),                              &
                         I=1,NUM,NUM_PTS)
           ELSE
@@ -427,6 +453,7 @@ headr:IF (IHDR == 'Y') THEN
           ! OGEL holds NUM_PTS rows per element (centre first, then the corners). MSC's type 33/74 record is one
           ! row per element, so only the centre row is written; writing every row repeated each element NUM_PTS times.
           NVALUES = (NUM/MAX(1,NUM_PTS)) * NUM_WIDE
+          DEVICE_CODE = OP2_DEVICE_CODE ( 6, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
           CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
                                  TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
           WRITE(OP2) NVALUES
@@ -462,6 +489,7 @@ headr:IF (IHDR == 'Y') THEN
            ELEMENT_TYPE = 102 ! CBUSH
            NUM_WIDE = 7       ! eid, tx, ty, tz, rx, ry, rz
            NVALUES = NUM * NUM_WIDE
+           DEVICE_CODE = OP2_DEVICE_CODE ( 6, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
            CALL WRITE_OEF3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, ELEMENT_TYPE, NUM_WIDE, &
                                   TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
            WRITE(OP2) NVALUES
@@ -894,7 +922,9 @@ headr:IF (IHDR == 'Y') THEN
       USE TEXT_FIELD_UTILS, ONLY      :  FMT_ES14_6, FMT_I8_RJ
 
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE OP2_SOLID_MERGE, ONLY       :  SOLID_STAGE_OPEN, SOLID_STAGE_CLOSE
       USE PRINCIPAL_VALUES, ONLY      :  PRINCIPAL_3D_DIRECTIONS
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       REAL(DOUBLE), ALLOCATABLE       :: DCOS3(:,:,:)     ! Principal direction cosines of solid elements (OP2)
@@ -949,6 +979,7 @@ headr:IF (IHDR == 'Y') THEN
       CHARACTER(LEN=128)              :: STITLEI                ! the subcase SUBTITLE
       CHARACTER(LEN=128)              :: LABELI                 ! the subcase LABEL
       INTEGER(LONG)                   :: STRESS_CODE            ! flag for type of stress; see GET_STRESS_CODE
+      INTEGER(LONG)                   :: ISCR                   ! scratch unit the solid element records are staged on
 
 !     op2 specific flags
       INTEGER(LONG)                   :: DEVICE_CODE  ! PLOT, PRINT, PUNCH flag
@@ -959,6 +990,8 @@ headr:IF (IHDR == 'Y') THEN
       INTEGER(LONG)                   :: NELEMENTS
       INTEGER(LONG)                   :: ISUBCASE_INDEX   ! the index into SCNUM
       INTEGER(LONG), ALLOCATABLE      :: CID_OUT(:)   ! coordinate system of the output of each solid element
+      CHARACTER(4*BYTE), ALLOCATABLE  :: LOC_OUT(:)       ! GRID or GAUS for each solid element (word 3 of its OP2 entry)
+      INTEGER(LONG)                   :: NODE_WORD        ! Number of nodes of the element, as written in the OP2 entry
       CHARACTER(4*BYTE)               :: CEN_WORD     ! the word "CEN/" (we need to cast the length)
 
 
@@ -1216,6 +1249,7 @@ headr:IF (IHDR == 'Y') THEN
 
              !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
              CALL GET_STRESS_CODE( STRESS_CODE, 1,            1,         0)
+             DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
              CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
@@ -1247,15 +1281,19 @@ headr:IF (IHDR == 'Y') THEN
 
             !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
             CALL GET_STRESS_CODE( STRESS_CODE, 1,            1,         0)
-            CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
-                                  TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
-            WRITE(OP2) NVALUES
-            CEN_WORD = "CEN/"
+            ! MSC: word 3 of a solid element entry is GRID, or GAUS if the PSOLID has STRESS = GAUSS, and word 4 is the number
+            ! of nodes of the element (4 or 10 CTETRA, 6 or 15 CPENTA, 8 or 20 CHEXA), not the number of corner rows that follow
+            NODE_WORD = NNODES - 1
+            IF (TYPE(1:6) == 'HEXA20' ) NODE_WORD = 20
+            IF (TYPE(1:7) == 'TETRA10') NODE_WORD = 10
+            IF (TYPE(1:7) == 'PENTA15') NODE_WORD = 15
 
             ! Coord system of the output of each element (CORDM can be different for each PSOLID)
             ALLOCATE(CID_OUT(NUM))
+            ALLOCATE(LOC_OUT(NUM))
             DO I=1,NUM,NNODES
                CID_OUT(I) = SOLID_OUTPUT_CID ( EID_OUT_ARRAY(I,1) )
+               LOC_OUT(I) = SOLID_OUTPUT_LOC ( EID_OUT_ARRAY(I,1) )
             ENDDO
 
             ! setting:
@@ -1275,7 +1313,11 @@ headr:IF (IHDR == 'Y') THEN
                CALL PRINCIPAL_3D_DIRECTIONS ( STRN6, DCOS3(:,:,I) )
             ENDDO
 
-            WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CID_OUT(I), CEN_WORD, NNODES-1,               &
+            ! The records are staged, not written to the OP2 here: a first and a second order solid (e.g. HEXA8, HEXA20) have
+            ! the same OP2 element type and must be in one block in element ID order. Subr SOLID_STAGE_FLUSH writes the block
+            DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! The entries carry the same device code as the block header
+            CALL SOLID_STAGE_OPEN ( ISCR )
+            WRITE(ISCR) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CID_OUT(I), LOC_OUT(I), NODE_WORD,           &
                      !grid_id
                      (GID_OUT_ARRAY(I,J),                                                                &
                      !    oxx                     txy                    s1       a1 a2 a3 = x cosines of principals 1,2,3
@@ -1290,8 +1332,12 @@ headr:IF (IHDR == 'Y') THEN
                      REAL(OGEL(I+J-1,3),4),  REAL(OGEL(I+J-1,6),4), REAL(OGEL(I+J-1,11),4),                &
                      REAL(DCOS3(1,3,I+J-1),4), REAL(DCOS3(2,3,I+J-1),4), REAL(DCOS3(3,3,I+J-1),4),            &
                      J=1,NNODES), I=1,NUM,NNODES)
+            DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
+            CALL SOLID_STAGE_CLOSE ( ELEMENT_TYPE, NUM_WIDE, NUM/NNODES, ISUBCASE, DEVICE_CODE, STRESS_CODE,                       &
+                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE )
             DEALLOCATE(DCOS3)
             DEALLOCATE(CID_OUT)
+            DEALLOCATE(LOC_OUT)
 
          ENDIF  ! end of op2
 
@@ -1360,6 +1406,7 @@ headr:IF (IHDR == 'Y') THEN
                   ELEMENT_TYPE = 64 ! QUAD8
                END IF
                NVALUES = NUM_WIDE * NUM
+               DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
                CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                       TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
                !NUM_PTS = 1
@@ -1390,12 +1437,15 @@ headr:IF (IHDR == 'Y') THEN
                ! (grid,
                !  fd1, sx1, sy1, txy1, angle1, major1, minor1, vm1,
                !  fd2, sx2, sy2, txy2, angle2, major2, minor2, vm2,)*4 = n = 17*4
+               DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
                CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                       TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
+               NODE_WORD = 4                                 ! MSC: number of nodes of the element after "CEN/" (8 for a CQUAD8)
+               IF (TYPE(1:5) == 'QUAD8') NODE_WORD = 8
                WRITE(OP2) NVALUES
                IF (TYPE(1:5) == 'TRIA6') THEN
                   ! CTRIA6-75: same record as CQUAD4-144 with 3 corners, 2 + 17*(3+1) = 70 words. OGEL has 2 rows (Z1, Z2) per point.
-                  WRITE(OP2) (EID_OUT_ARRAY(NUM_PTS*I+1,1)*10+DEVICE_CODE, "CEN/", NUM_PTS-1,                                          &
+                  WRITE(OP2) (EID_OUT_ARRAY(NUM_PTS*I+1,1)*10+DEVICE_CODE, "CEN/", 6,                                                  &
                               (REAL(OGEL(2*NUM_PTS*I+1,J),4), J=1,8), (REAL(OGEL(2*NUM_PTS*I+2,J),4), J=1,8),                      &
                               (GID_OUT_ARRAY(NUM_PTS*I+1,L+1), (REAL(OGEL(2*NUM_PTS*I+2*L+1,J),4), J=1,8),                         &
                                                                (REAL(OGEL(2*NUM_PTS*I+2*L+2,J),4), J=1,8), L=1,NUM_PTS-1),         &
@@ -1407,7 +1457,7 @@ headr:IF (IHDR == 'Y') THEN
                ! basically a one-liner version of the F06 writing
                ! we broke out the L=1,NUM_PTS-1 loop to 4 lines (the GID_OUT_ARRAY lines)
                ! to avoid an additional hard to write loop
-               WRITE(OP2) (EID_OUT_ARRAY(5*I+1,1)*10+DEVICE_CODE, "CEN/", 4,                                           &
+               WRITE(OP2) (EID_OUT_ARRAY(5*I+1,1)*10+DEVICE_CODE, "CEN/", NODE_WORD,                                   &
                                                    (REAL(OGEL(10*I+1,J),4), J=1,8), (REAL(OGEL(10*I+2,  J),4), J=1,8), &
                            GID_OUT_ARRAY(5*I+1,2), (REAL(OGEL(10*I+3,J),4), J=1,8), (REAL(OGEL(10*I+4,  J),4), J=1,8), &
                            GID_OUT_ARRAY(5*I+1,3), (REAL(OGEL(10*I+5,J),4), J=1,8), (REAL(OGEL(10*I+6,  J),4), J=1,8), &
@@ -1531,6 +1581,7 @@ headr:IF (IHDR == 'Y') THEN
              CALL GET_STRESS_CODE( STRESS_CODE, 0,            1,         0)
              NVALUES = NUM * NUM_WIDE
 
+             DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
              CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
@@ -1717,6 +1768,7 @@ headr:IF (IHDR == 'Y') THEN
       USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_Value, IEEE_QUIET_NAN
       USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: REAL32
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       INTEGER(LONG), INTENT(IN)       :: NUM               ! the number of elements
@@ -1757,6 +1809,7 @@ headr:IF (IHDR == 'Y') THEN
           ! dunno???
           !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
           CALL GET_STRESS_CODE( STRESS_CODE, 0,            1,         0)
+          DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
           CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                  TITLE, SUBTITLE, LABEL, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
@@ -1820,6 +1873,7 @@ headr:IF (IHDR == 'Y') THEN
       USE LINK9_STUFF, ONLY           :  EID_OUT_ARRAY, OGEL
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
       !
       INTEGER(LONG), INTENT(IN)       :: NUM               ! the number of elements
@@ -1865,6 +1919,7 @@ headr:IF (IHDR == 'Y') THEN
 
           !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
           CALL GET_STRESS_CODE( STRESS_CODE, 1,            1,         IS_FIBER_DISTANCE)
+          DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
           CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                  TITLE, SUBTITLE, LABEL, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
           WRITE(OP2) NVALUES
@@ -1934,7 +1989,9 @@ headr:IF (IHDR == 'Y') THEN
       USE TEXT_FIELD_UTILS, ONLY      :  FMT_ES14_6, FMT_I8_RJ
 
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE OP2_SOLID_MERGE, ONLY       :  SOLID_STAGE_OPEN, SOLID_STAGE_CLOSE
       USE PRINCIPAL_VALUES, ONLY      :  PRINCIPAL_3D_DIRECTIONS
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       REAL(DOUBLE), ALLOCATABLE       :: DCOS3(:,:,:)     ! Principal direction cosines of solid elements (OP2)
@@ -1985,6 +2042,7 @@ headr:IF (IHDR == 'Y') THEN
       CHARACTER(LEN=128)              :: STITLEI                ! the subcase SUBTITLE
       CHARACTER(LEN=128)              :: LABELI                 ! the subcase LABEL
       INTEGER(LONG)                   :: STRESS_CODE            ! flag for type of stress; see GET_STRESS_CODE
+      INTEGER(LONG)                   :: ISCR                   ! scratch unit the solid element records are staged on
 
 !     op2 specific flags
       INTEGER(LONG)                   :: DEVICE_CODE  ! PLOT, PRINT, PUNCH flag
@@ -1995,6 +2053,8 @@ headr:IF (IHDR == 'Y') THEN
       INTEGER(LONG)                   :: NELEMENTS
       INTEGER(LONG)                   :: ISUBCASE_INDEX   ! the index into SCNUM
       INTEGER(LONG), ALLOCATABLE      :: CID_OUT(:)       ! coordinate system of the output of each solid element
+      CHARACTER(4*BYTE), ALLOCATABLE  :: LOC_OUT(:)       ! GRID or GAUS for each solid element (word 3 of its OP2 entry)
+      INTEGER(LONG)                   :: NODE_WORD        ! Number of nodes of the element, as written in the OP2 entry
       CHARACTER(4*BYTE)               :: CEN_WORD         ! the word "CEN/" (we need to cast the length)
       CHARACTER(139*BYTE)             :: CLINE_BUF        ! Pre-assembled CENTER line for solid stresses (matches FORMAT 1303)
       CHARACTER(139*BYTE)             :: GLINE_BUF        ! Pre-assembled GRD    line for solid stresses (matches FORMAT 1306)
@@ -2252,7 +2312,7 @@ headr:IF (IHDR == 'Y') THEN
                         FIELD5_INT_MODE, FIELD6_EIGENVALUE, WRITE_F06)
 
       ELSE IF (TYPE(1:4) == 'ELAS') THEN
-         IF (WRITE_OP2) THEN
+         IF (WRITE_OP2 .AND. (TYPE /= 'ELAS4   ')) THEN      ! CELAS4 has no stress coefficient: MSC writes no stress block for it
              CALL GET_SPRING_OP2_ELEMENT_TYPE(ELEMENT_TYPE)
 
              NUM_WIDE = 2 ! eid, spring_stress
@@ -2262,6 +2322,7 @@ headr:IF (IHDR == 'Y') THEN
 
              !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
              CALL GET_STRESS_CODE( STRESS_CODE, 1,            0,         0)
+             DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
              CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
@@ -2293,15 +2354,19 @@ headr:IF (IHDR == 'Y') THEN
 
             !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
             CALL GET_STRESS_CODE( STRESS_CODE, 1,            0,         0)
-            CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
-                                  TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
-            WRITE(OP2) NVALUES
-            CEN_WORD = "CEN/"
+            ! MSC: word 3 of a solid element entry is GRID, or GAUS if the PSOLID has STRESS = GAUSS, and word 4 is the number
+            ! of nodes of the element (4 or 10 CTETRA, 6 or 15 CPENTA, 8 or 20 CHEXA), not the number of corner rows that follow
+            NODE_WORD = NNODES - 1
+            IF (TYPE(1:6) == 'HEXA20' ) NODE_WORD = 20
+            IF (TYPE(1:7) == 'TETRA10') NODE_WORD = 10
+            IF (TYPE(1:7) == 'PENTA15') NODE_WORD = 15
 
             ! Coord system of the output of each element (CORDM can be different for each PSOLID)
             ALLOCATE(CID_OUT(NUM))
+            ALLOCATE(LOC_OUT(NUM))
             DO I=1,NUM,NNODES
                CID_OUT(I) = SOLID_OUTPUT_CID ( EID_OUT_ARRAY(I,1) )
+               LOC_OUT(I) = SOLID_OUTPUT_LOC ( EID_OUT_ARRAY(I,1) )
             ENDDO
 
             ! setting:
@@ -2319,7 +2384,11 @@ headr:IF (IHDR == 'Y') THEN
                CALL PRINCIPAL_3D_DIRECTIONS ( OGEL(I,1:6), DCOS3(:,:,I) )
             ENDDO
 
-            WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CID_OUT(I), CEN_WORD, NNODES-1,               &
+            ! The records are staged, not written to the OP2 here: a first and a second order solid (e.g. HEXA8, HEXA20) have
+            ! the same OP2 element type and must be in one block in element ID order. Subr SOLID_STAGE_FLUSH writes the block
+            DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! The entries carry the same device code as the block header
+            CALL SOLID_STAGE_OPEN ( ISCR )
+            WRITE(ISCR) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, CID_OUT(I), LOC_OUT(I), NODE_WORD,           &
                      !grid_id
                      (GID_OUT_ARRAY(I,J),                                                                &
                      !    oxx                     txy                    s1       a1 a2 a3 = x cosines of principals 1,2,3
@@ -2334,8 +2403,12 @@ headr:IF (IHDR == 'Y') THEN
                      REAL(OGEL(I+J-1,3),4),  REAL(OGEL(I+J-1,6),4), REAL(OGEL(I+J-1,11),4),                &
                      REAL(DCOS3(1,3,I+J-1),4), REAL(DCOS3(2,3,I+J-1),4), REAL(DCOS3(3,3,I+J-1),4),            &
                      J=1,NNODES), I=1,NUM,NNODES)
+            DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
+            CALL SOLID_STAGE_CLOSE ( ELEMENT_TYPE, NUM_WIDE, NUM/NNODES, ISUBCASE, DEVICE_CODE, STRESS_CODE,                       &
+                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE )
             DEALLOCATE(DCOS3)
             DEALLOCATE(CID_OUT)
+            DEALLOCATE(LOC_OUT)
 
          ENDIF  ! end of op2
 
@@ -2404,6 +2477,7 @@ headr:IF (IHDR == 'Y') THEN
               NUM_WIDE = 17
               ELEMENT_TYPE = 33
               NVALUES = NUM_WIDE * NUM
+              DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
               CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                      TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
               !NUM_PTS = 1
@@ -2434,12 +2508,15 @@ headr:IF (IHDR == 'Y') THEN
               ! (grid,
               !  fd1, sx1, sy1, txy1, angle1, major1, minor1, vm1,
               !  fd2, sx2, sy2, txy2, angle2, major2, minor2, vm2,)*4 = n = 17*4
+              DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
               CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                      TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
+              NODE_WORD = 4                                  ! MSC: number of nodes of the element after "CEN/" (8 for a CQUAD8)
+              IF (TYPE(1:5) == 'QUAD8') NODE_WORD = 8
               WRITE(OP2) NVALUES
               IF (TYPE(1:5) == 'TRIA6') THEN
                  ! CTRIA6-75: same record as CQUAD4-144 with 3 corners, 2 + 17*(3+1) = 70 words. OGEL has 2 rows (Z1, Z2) per point.
-                 WRITE(OP2) (EID_OUT_ARRAY(NUM_PTS*I+1,1)*10+DEVICE_CODE, "CEN/", NUM_PTS-1,                                          &
+                 WRITE(OP2) (EID_OUT_ARRAY(NUM_PTS*I+1,1)*10+DEVICE_CODE, "CEN/", 6,                                                  &
                              (REAL(OGEL(2*NUM_PTS*I+1,J),4), J=1,8), (REAL(OGEL(2*NUM_PTS*I+2,J),4), J=1,8),                      &
                              (GID_OUT_ARRAY(NUM_PTS*I+1,L+1), (REAL(OGEL(2*NUM_PTS*I+2*L+1,J),4), J=1,8),                         &
                                                               (REAL(OGEL(2*NUM_PTS*I+2*L+2,J),4), J=1,8), L=1,NUM_PTS-1),         &
@@ -2451,7 +2528,7 @@ headr:IF (IHDR == 'Y') THEN
               ! basically a one-liner version of the F06 writing
               ! we broke out the L=1,NUM_PTS-1 loop to 4 lines (the GID_OUT_ARRAY lines)
               ! to avoid an additional hard to write loop
-              WRITE(OP2) (EID_OUT_ARRAY(5*I+1,1)*10+DEVICE_CODE, "CEN/", 4,                                           &
+              WRITE(OP2) (EID_OUT_ARRAY(5*I+1,1)*10+DEVICE_CODE, "CEN/", NODE_WORD,                                   &
                                                   (REAL(OGEL(10*I+1,J),4), J=1,8), (REAL(OGEL(10*I+2,  J),4), J=1,8), &
                           GID_OUT_ARRAY(5*I+1,2), (REAL(OGEL(10*I+3,J),4), J=1,8), (REAL(OGEL(10*I+4,  J),4), J=1,8), &
                           GID_OUT_ARRAY(5*I+1,3), (REAL(OGEL(10*I+5,J),4), J=1,8), (REAL(OGEL(10*I+6,  J),4), J=1,8), &
@@ -2577,6 +2654,7 @@ headr:IF (IHDR == 'Y') THEN
              STRESS_CODE = 1    ! dunno
              NVALUES = NUM * NUM_WIDE
 
+             DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
              CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                     TITLEI, STITLEI, LABELI, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
              WRITE(OP2) NVALUES
@@ -2766,6 +2844,7 @@ headr:IF (IHDR == 'Y') THEN
       USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_Value, IEEE_QUIET_NAN
       USE, INTRINSIC :: ISO_FORTRAN_ENV, ONLY: REAL32
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
       !
       INTEGER(LONG), INTENT(IN)       :: NUM               ! the number of elements
@@ -2803,6 +2882,7 @@ headr:IF (IHDR == 'Y') THEN
           ! the below call is a placeholder to prevent a memory bug
           CALL GET_STRESS_CODE( STRESS_CODE, 1,            0,         1)
           ! eid, max_shear, avg_shear, margin
+          DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
           CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                  TITLE, SUBTITLE, LABEL, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
@@ -2866,6 +2946,7 @@ headr:IF (IHDR == 'Y') THEN
       USE IOUNT1, ONLY                :  ERR, F06, OP2
       USE LINK9_STUFF, ONLY           :  EID_OUT_ARRAY, OGEL
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
       !
       INTEGER(LONG), INTENT(IN)       :: NUM               ! the number of elements
@@ -2908,6 +2989,7 @@ headr:IF (IHDR == 'Y') THEN
       IF (WRITE_OP2) THEN
           !CALL GET_STRESS_CODE(STRESS_CODE, IS_VON_MISES, IS_STRAIN, IS_FIBER_DISTANCE)
           CALL GET_STRESS_CODE( STRESS_CODE, 1,            0,         1)
+          DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
           CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                                  TITLE, SUBTITLE, LABEL, FIELD5_INT_MODE, FIELD6_EIGENVALUE)
           WRITE(OP2) NVALUES
@@ -3112,6 +3194,33 @@ headr:IF (IHDR == 'Y') THEN
       ENDIF
 
       END FUNCTION SOLID_OUTPUT_CID
+
+
+      FUNCTION SOLID_OUTPUT_LOC ( EID ) RESULT ( LOC )
+
+! Returns word 3 of the OP2 stress/strain entry of a solid element, as MSC writes it: GAUS if the PSOLID of the element has
+! STRESS = GAUSS (field 6), otherwise GRID.
+
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE SCONTR, ONLY                :  NELE
+      USE MODEL_STUF, ONLY            :  EDAT, EPNT, ESORT1, PSOLID
+
+      USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM
+
+      IMPLICIT NONE
+
+      INTEGER(LONG), INTENT(IN)       :: EID               ! Actual element ID
+      CHARACTER(4*BYTE)               :: LOC               ! GRID or GAUS
+      INTEGER(LONG)                   :: IELEM             ! Internal element ID for actual element ID, EID
+
+! **********************************************************************************************************************************
+      LOC = 'GRID'
+      CALL GET_ARRAY_ROW_NUM ( 'ESORT1', 'SOLID_OUTPUT_LOC', NELE, ESORT1, EID, IELEM )
+      IF (IELEM > 0) THEN
+         IF (PSOLID(EDAT(EPNT(IELEM)+1),5) == 1) LOC = 'GAUS'
+      ENDIF
+
+      END FUNCTION SOLID_OUTPUT_LOC
 
 
    END MODULE ELEMENT_OUTPUT_WRITERS

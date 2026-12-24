@@ -255,6 +255,8 @@
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: POST           =  9999999  ! If = -1 write to OP2 for all output requests
+      CHARACTER(  1*BYTE)      :: OGEOM          = 'Y'       ! If 'Y' (and POST = -1) write the model data tables (GEOM1, GEOM2, EPT,
+!                                                              MPT) to the OP2 so the file is self contained. 'N' leaves them out
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: PRTBASIC       =     0     ! If = 1, print grids in the basic coordinate system

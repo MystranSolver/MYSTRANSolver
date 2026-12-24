@@ -84,6 +84,7 @@
       INTEGER(LONG)            :: SMP                 =   0      ! Solver thread count; 0 selects physical cores
 
       INTEGER(LONG)            :: INT_SC_NUM          =   0      ! Internal subcase number
+      CHARACTER(1*BYTE)        :: CC_HAS_SUBCASE      = 'N'      ! 'Y' if Case Control has at least one SUBCASE entry
       INTEGER(LONG)            :: INT_EIG_NUM         =   0      ! Per-subcase local eigenvector index (resets to 1 at each subcase)
       INTEGER(LONG)            :: JTSUB               =   0      ! Internal thermal array col no. corresponding to INT_SC_NUM
 
@@ -513,7 +514,7 @@
                                                                  ! (rows 4-7: PLOAD4 corner pressures of TRIA3/QUAD4)
       INTEGER(LONG), PARAMETER :: MPROD               =   2      ! No. cols allowed in dimensioning array PROD
       INTEGER(LONG), PARAMETER :: MPSHEAR             =   2      ! No. cols allowed in dimensioning array PSHEAR
-      INTEGER(LONG), PARAMETER :: MPSHEL              =   6      ! No. cols allowed in dimensioning array PSHEL
+      INTEGER(LONG), PARAMETER :: MPSHEL              =   7      ! No. cols allowed in dimensioning array PSHEL
       INTEGER(LONG), PARAMETER :: MPSOLID             =   6      ! No. cols allowed in dimensioning array PSOLID
       INTEGER(LONG), PARAMETER :: MPUSER1             =   2      ! No. cols allowed in dimensioning array PUSER1
       INTEGER(LONG), PARAMETER :: MPUSERIN            =   2      ! No. cols allowed in dimensioning array PUSERIN

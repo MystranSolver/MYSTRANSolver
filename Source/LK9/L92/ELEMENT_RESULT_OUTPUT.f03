@@ -1481,6 +1481,7 @@ elems_1: DO J = 1,NELE
 
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  END_OP2_TABLE
       USE OP2_STRESS_OUTPUT, ONLY     :  SET_OES_TABLE_NAME
+      USE OP2_SOLID_MERGE, ONLY       :  SOLID_STAGE_FLUSH
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'OFP3_STRE_NO_PCOMP'
@@ -1592,6 +1593,8 @@ reqs5:DO I=1,METYPE
 
 elems_5: DO J = 1,NELE
 
+            CALL IS_ELEM_PCOMP_PROPS ( J )                 ! PCOMP shells were left out of the NELREQ count above (their results
+            IF (PCOMP_PROPS == 'Y') CYCLE elems_5            ! are ply results); skip them here too, or they take PSHELL rows
             EID   = EDAT(EPNT(J))
             TYPE  = ETYPE(J)
             IF (ETYPE(J) == ELMTYP(I)) THEN
@@ -1751,6 +1754,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
       ENDDO reqs5
 
       IF ((TABLE_NAME .NE. "OES ERR ") .AND. (ITABLE < 0)) THEN
+        CALL SOLID_STAGE_FLUSH ( ITABLE )                  ! Solids: one block per family (HEXA8 + HEXA20, ...), as in MSC
         CALL END_OP2_TABLE(ITABLE)
       ENDIF
 !===========================
@@ -2469,6 +2473,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
 
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  END_OP2_TABLE
       USE OP2_STRESS_OUTPUT, ONLY     :  SET_OST_TABLE_NAME
+      USE OP2_SOLID_MERGE, ONLY       :  SOLID_STAGE_FLUSH
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'OFP3_STRN_NO_PCOMP'
@@ -2581,6 +2586,8 @@ reqs7:DO I=1,METYPE
          NUM_OGEL = 0
 elems_7: DO J = 1,NELE
 
+            CALL IS_ELEM_PCOMP_PROPS ( J )                 ! PCOMP shells were left out of the NELREQ count above (their results
+            IF (PCOMP_PROPS == 'Y') CYCLE elems_7            ! are ply results); skip them here too, or they take PSHELL rows
             EID   = EDAT(EPNT(J))
             TYPE  = ETYPE(J)
             IF (ETYPE(J) == ELMTYP(I)) THEN
@@ -2741,6 +2748,7 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
       ENDDO reqs7
 
       IF ((TABLE_NAME .NE. "OES ERR ") .AND. (ITABLE < 0)) THEN
+        CALL SOLID_STAGE_FLUSH ( ITABLE )                  ! Solids: one block per family (HEXA8 + HEXA20, ...), as in MSC
         CALL END_OP2_TABLE(ITABLE)
       ENDIF
 !===========================

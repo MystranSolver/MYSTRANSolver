@@ -41,6 +41,7 @@
       ! should be zero
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       USE IOUNT1, ONLY                :  ERR, F06, OP2, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, GROUT_GPFO_BIT, IBIT, INT_EIG_NUM, INT_SC_NUM, JTSUB, NDOFG, NDOFM, MELDOF, NDOFO, NDOFR,&
                                          NELE, NGRID, NUM_CB_DOFS, NVEC, SOL_NAME, MODE_SUBCASE
@@ -67,6 +68,7 @@
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  END_OP2_TABLE, WRITE_TABLE_HEADER
+      USE ROD_BAR_OUTPUT, ONLY        :  IS_CONROD_EID
       IMPLICIT NONE
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
@@ -115,10 +117,17 @@
       real(double)                    :: max_abs_all_grds(6)! The 6 max-abs from GP force balance totals
 
       INTEGER(LONG)                   :: NROWS, NCOLS, NNODE_GPFORCE, INODE_GPFORCE, IERR  ! GPFORCE table helper
+      INTEGER(LONG)                   :: INODE_GRID_START  ! Value of INODE_GPFORCE when a grid is started
+      INTEGER(LONG)                   :: INODE_ELEM_START  ! Value of INODE_GPFORCE when the element rows of a grid start
+      INTEGER(LONG)                   :: IS1, IS2          ! Indices used to sort the element rows of a grid
+      INTEGER(LONG)                   :: SORT_ID(2)        ! One row of GPFORCE_NID_EID while sorting
+      REAL(DOUBLE)                    :: SORT_F(6)         ! One row of GPFORCE_FXYZ_MXYZ while sorting
+      CHARACTER(8*BYTE)               :: SORT_NAME         ! One row of GPFORCE_ETYPE while sorting
 
       LOGICAL                         :: WRITE_F06, WRITE_OP2, IS_GPFORCE_SUMMARY_INFO  ! flags
       LOGICAL                         :: IS_MODES, IS_THERMAL, IS_APP, IS_SPC, IS_MPC, IS_APPNET
       REAL(DOUBLE)                    :: APPNET(6)         ! Applied load net of the equivalent thermal load (the OP2 APP-LOAD row)
+      REAL(DOUBLE)                    :: APPNET_SCALE      ! Largest applied or thermal load component at a grid
 
       INTEGER(LONG)                   :: ISUBCASE_INDEX         ! helper to get the title/subcase
       INTEGER(LONG)                   :: ISUBCASE               ! the correct subcase id
@@ -285,7 +294,7 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
          NREQ = NREQ + 1
       ENDDO
 
-      DEVICE_CODE = 1
+      DEVICE_CODE = OP2_DEVICE_CODE ( 5, SCNUM(INT_SC_NUM) )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
 
       NNODE_GPFORCE = NGRID
       DO I=1,NGRID
@@ -450,14 +459,22 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
             IS_APP = IS_ABS_POSITIVE(PG1)
             ! OP2: MSC has no THERMAL row; its APP-LOAD row is the applied load net of the equivalent thermal load, and is
             ! absent when they cancel (pyNastran also rejects a THERMAL row). Round-off in the difference is not a load.
+            ! The round-off is measured against the largest applied or thermal load component at the grid: against each component
+            ! by itself, a component that is zero in one of the two and 1.E-16 in the other made an APP-LOAD row of round-off
             IS_APPNET = .FALSE.
+            APPNET_SCALE = ZERO
+            DO J=1,6
+               APPNET_SCALE = MAX(APPNET_SCALE,DABS(PG1(J)),DABS(PTET(J)))
+            ENDDO
             DO J=1,6
                APPNET(J) = PG1(J) - PTET(J)
-               IF (DABS(APPNET(J)) <= 1.0D-12*MAX(DABS(PG1(J)),DABS(PTET(J)))) APPNET(J) = ZERO
+               IF (DABS(APPNET(J)) <= 1.0D-10*APPNET_SCALE) APPNET(J) = ZERO
                IF (DABS(APPNET(J)) > ZERO) IS_APPNET = .TRUE.
             ENDDO
             IS_SPC = IS_ABS_POSITIVE(QGs1)
             IS_MPC = IS_ABS_POSITIVE(QGm1)
+
+            INODE_GRID_START = INODE_GPFORCE               ! First OP2 row of this grid (to see, below, if it gets any)
 
             IF(WRITE_OP2) THEN
                 IF(IS_APPNET) THEN
@@ -528,6 +545,7 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
             OPT(4) = 'Y'  ! OPT(4) is for calc of KE
             OPT(5) = 'N'  ! OPT(5) is for calc of PPE
             OPT(6) = 'N'  ! OPT(6) is for calc of KE-diff stiff
+            INODE_ELEM_START = INODE_GPFORCE               ! First OP2 element row of this grid
             NUM_CONN_ELEMS = GRID_ELEM_CONN_ARRAY(I,2)
             DO J=1,NUM_CONN_ELEMS
                AELEM = GRID_ELEM_CONN_ARRAY(I,2+J)
@@ -553,7 +571,8 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
                         TOTALS(L) = TOTALS(L) - PEG1(L)
                      ENDDO
 
-                     IF(WRITE_OP2) THEN
+                     ! OP2: no row for a PLOTEL (it carries no force and MSC lists none). The F06 keeps its line
+                     IF(WRITE_OP2 .AND. (TYPE /= 'PLOTEL  ')) THEN
                        GPFORCE_NID_EID(INODE_GPFORCE,1) = GRID_NUM
                        GPFORCE_NID_EID(INODE_GPFORCE,2) = EID
                        GPFORCE_FXYZ_MXYZ(INODE_GPFORCE,1) = -PEG1(1)   ! the F06 prints -PEG1; MSC's OP2 has the same sign
@@ -567,15 +586,40 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
                        IF      (TYPE(1:4) == 'HEXA' ) THEN;  GPFORCE_ETYPE(INODE_GPFORCE) = 'HEXA    '
                        ELSE IF (TYPE(1:5) == 'PENTA') THEN;  GPFORCE_ETYPE(INODE_GPFORCE) = 'PENTA   '
                        ELSE IF (TYPE(1:5) == 'TETRA') THEN;  GPFORCE_ETYPE(INODE_GPFORCE) = 'TETRA   '
+                       ELSE IF (TYPE == 'ROD     ') THEN   ! A CONROD is kept as a ROD; MSC names it CONROD
+                          IF (IS_CONROD_EID(EID)) GPFORCE_ETYPE(INODE_GPFORCE) = 'CONROD  '
                        ENDIF
                      ENDIF
-                     INODE_GPFORCE = INODE_GPFORCE + 1
+                     IF (TYPE /= 'PLOTEL  ') INODE_GPFORCE = INODE_GPFORCE + 1
                      IF (WRITE_F06) WRITE(F06,9209) TYPE, EID, (-PEG1(L),L=1,6)  ! element forces
                   ENDIF
                ENDDO
             ENDDO
 
-            IF(WRITE_OP2) THEN
+            ! OP2: MSC lists the element rows of a grid by element name (alphabetical), then by element ID. The F06 is unchanged
+            IF (WRITE_OP2) THEN
+               DO IS1=INODE_ELEM_START+1,INODE_GPFORCE-1
+                  SORT_NAME  = GPFORCE_ETYPE(IS1)
+                  SORT_ID(:) = GPFORCE_NID_EID(IS1,:)
+                  SORT_F(:)  = GPFORCE_FXYZ_MXYZ(IS1,:)
+                  IS2 = IS1 - 1
+                  DO WHILE (IS2 >= INODE_ELEM_START)
+                     IF (LLT(GPFORCE_ETYPE(IS2),SORT_NAME)) EXIT
+                     IF ((GPFORCE_ETYPE(IS2) == SORT_NAME) .AND. (GPFORCE_NID_EID(IS2,2) <= SORT_ID(2))) EXIT
+                     GPFORCE_ETYPE(IS2+1)       = GPFORCE_ETYPE(IS2)
+                     GPFORCE_NID_EID(IS2+1,:)   = GPFORCE_NID_EID(IS2,:)
+                     GPFORCE_FXYZ_MXYZ(IS2+1,:) = GPFORCE_FXYZ_MXYZ(IS2,:)
+                     IS2 = IS2 - 1
+                  ENDDO
+                  GPFORCE_ETYPE(IS2+1)       = SORT_NAME
+                  GPFORCE_NID_EID(IS2+1,:)   = SORT_ID(:)
+                  GPFORCE_FXYZ_MXYZ(IS2+1,:) = SORT_F(:)
+               ENDDO
+            ENDIF
+
+            ! OP2: a grid with no load, constraint or element row (e.g. the orientation grid of a CBAR) gets no *TOTALS* row
+            ! either, as in MSC
+            IF(WRITE_OP2 .AND. (INODE_GPFORCE > INODE_GRID_START)) THEN
               GPFORCE_NID_EID(INODE_GPFORCE,1) = GRID_NUM
               GPFORCE_NID_EID(INODE_GPFORCE,2) = 0
               GPFORCE_FXYZ_MXYZ(INODE_GPFORCE,1) = TOTALS(1)
@@ -586,7 +630,7 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
               GPFORCE_FXYZ_MXYZ(INODE_GPFORCE,6) = TOTALS(6)
               GPFORCE_ETYPE(INODE_GPFORCE) = "*TOTALS*"
             ENDIF
-            INODE_GPFORCE = INODE_GPFORCE + 1
+            IF (INODE_GPFORCE > INODE_GRID_START) INODE_GPFORCE = INODE_GPFORCE + 1
 
             IF (WRITE_F06) THEN
               WRITE(F06,9210)
@@ -901,6 +945,7 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
 
       !WRITE(ERR,*) "OUTPUT2_WRITE_OGF: ISUBCASE=",ISUBCASE
       !WRITE(ERR,*) "OUTPUT2_WRITE_OGF: ANALYSIS_CODE=",ANALYSIS_CODE
+      DEVICE_CODE = OP2_DEVICE_CODE ( 5, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
       CALL WRITE_OGF3(ITABLE, ISUBCASE, ANALYSIS_CODE, DEVICE_CODE, NUM_WIDE, &
                       TITLE, SUBTITLE, LABEL,                                          &
                       FIELD5_INT_MODE, FIELD6_EIGENVALUE)
@@ -920,7 +965,7 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
       END SUBROUTINE OUTPUT2_WRITE_OGF
 !==================================================================================================
       SUBROUTINE WRITE_OGF3(ITABLE, ISUBCASE, ANALYSIS_CODE, DEVICE_CODE, NUM_WIDE, &
-                            TITLE, LABEL, SUBTITLE, &
+                            TITLE, SUBTITLE, LABEL, &
                             FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 !      Parameters
 !      ==========
@@ -931,7 +976,9 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR,OP2
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  WRITE_TABLE_HEADER
-      USE OP2_GEOMETRY_OUTPUT, ONLY   :  WRITE_ITABLE
+      USE OP2_GEOMETRY_OUTPUT, ONLY   :  WRITE_ITABLE, OP2_MSC_LOAD_SET, OP2_MSC_HEADER_TEXT
+      USE SCONTR, ONLY                :  SOL_NAME
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_REQUEST_SET
       IMPLICIT NONE
       INTEGER(LONG), INTENT(INOUT) :: ITABLE               ! an OP2 subtable counter
       INTEGER(LONG), INTENT(IN) :: ANALYSIS_CODE           ! static, modal, time, freq, etc. flag
@@ -953,6 +1000,9 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
       INTEGER(LONG)             :: APPROACH_CODE
       INTEGER(LONG)             :: FORMAT_CODE        ! 1=real, 2=imag, 3=random
       INTEGER(LONG)             :: TABLE_CODE, LOAD_SET, THERMAL, ACOUSTIC_FLAG, STRESS_CODE
+      INTEGER(LONG)             :: WORD5, WORD13, II
+      REAL(DOUBLE)              :: WORD6
+      REAL(4)                   :: WORD14, WORD16
 
 !     static is real
       FORMAT_CODE = 1
@@ -960,6 +1010,7 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
       TITLE2 = TITLE(1:100)
       SUBTITLE2 = SUBTITLE(1:67)
       LABEL2 = LABEL(1:100)
+      CALL OP2_MSC_HEADER_TEXT ( ISUBCASE, TITLE2, SUBTITLE2, LABEL2 )
 
       CALL WRITE_ITABLE(ITABLE)  ! write the -3, -5, ... subtable header
 ! 1    FORMAT("WRITE_OGF3: ITABLE_START=",I8)
@@ -977,8 +1028,29 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
       ! grid point forces only
       TABLE_CODE = 19
 
-      ! ???
-      LOAD_SET = 1
+      ! MSC Nastran 2025.2 files, grid point force balance:
+      !    word 8  : LOAD set ID in statics, else 0
+      !    word 5  : 0 in statics
+      !    words 6, 7 : 0 in buckling
+      !    word 13 : -1 for GPFORCE = ALL, the set ID for GPFORCE = set
+      !    words 14, 16 : in a buckling subcase the eigenvalue and SQRT(ABS(eigenvalue))/(2*PI); otherwise 0
+      CALL OP2_MSC_LOAD_SET ( ISUBCASE, ANALYSIS_CODE, LOAD_SET )
+      WORD5 = FIELD5_INT_MODE
+      WORD6 = FIELD6_EIGENVALUE
+      IF ((ANALYSIS_CODE == 1) .OR. (ANALYSIS_CODE == 10)) WORD5 = 0
+      IF (SOL_NAME(1:8) == 'BUCKLING') THEN
+         WORD6  = 0.0
+         FIELD7 = 0.0
+      ENDIF
+      WORD13 = -1                                          ! Word 13: -1 for GPFORCE = ALL, else the ID of the set requested
+      II = OP2_REQUEST_SET ( 5, ISUBCASE )
+      IF (II > 0) WORD13 = II
+      WORD14 = 0.0
+      WORD16 = 0.0
+      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (ANALYSIS_CODE /= 1)) THEN
+         WORD14 = REAL(FIELD6_EIGENVALUE, 4)
+         WORD16 = REAL(SQRT(ABS(FIELD6_EIGENVALUE))/(2.0D0*3.14159265358979323846D0), 4)
+      ENDIF
 
       ! we're not doing acoustic/stress
       ACOUSTIC_FLAG = 0
@@ -991,11 +1063,11 @@ i_do1:   DO I=1,NGRID                                      ! (2) Set initial val
 !2     FORMAT(" APPROACH_CODE=",I4," TABLE_CODE=",I4," ISUBCASE=",I4)
       ! 584 bytes
       !WRITE(ERR,2) APPROACH_CODE, TABLE_CODE, ISUBCASE
-      WRITE(OP2) APPROACH_CODE, TABLE_CODE, 0, ISUBCASE, FIELD5_INT_MODE, &
-            REAL(FIELD6_EIGENVALUE, 4), REAL(FIELD7, 4),                          &
+      WRITE(OP2) APPROACH_CODE, TABLE_CODE, 0, ISUBCASE, WORD5, &
+            REAL(WORD6, 4), REAL(FIELD7, 4),                                      &
             LOAD_SET, FORMAT_CODE, NUM_WIDE, &
-            STRESS_CODE, ACOUSTIC_FLAG, 0, 0, 0, &
-            0, 0, 0, 0, 0, &
+            STRESS_CODE, ACOUSTIC_FLAG, WORD13, WORD14, 0, &
+            WORD16, 0, 0, 0, 0, &
             0, 0, THERMAL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, &
             0, 0, 0, 0, &

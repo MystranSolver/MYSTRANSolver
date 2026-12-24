@@ -127,6 +127,8 @@
       USE SMP_UTILS, ONLY             :  FLUSH_SMP_WARNINGS
 
       USE OP2_GEOMETRY_OUTPUT, ONLY   :  WRITE_OP2_HEADER
+      USE OP2_MODEL_TABLES, ONLY      :  WRITE_OP2_MODEL_TABLES, OP2_SAVE_INPUT_GEOM
+      USE PARAMS, ONLY                :  OGEOM, PARAM_POST => POST
       IMPLICIT NONE
 
       LOGICAL                         :: FILE_OPND         ! = .TRUE. if a file is opened
@@ -577,8 +579,16 @@ res14:IF (RESTART == 'N') THEN
          CALL ALLOCATE_MODEL_STUF ( 'TN', SUBR_NAME )
 
          CALL LINK_MESSAGE('GRID PROCESSOR                              ')
+         IF ((PARAM_POST == -1) .AND. (OGEOM == 'Y')) THEN ! GEOM1 of the OP2 is written as input: copy it before it is processed
+            CALL OP2_SAVE_INPUT_GEOM
+         ENDIF
          CALL GRID_PROC
          CALL DEALLOCATE_MODEL_STUF ( 'TN' )
+
+         ! Model data tables (GEOM1, GEOM2, EPT, MPT) for the OP2: grids are now in basic coords, coord systems are resolved
+         IF ((PARAM_POST == -1) .AND. (OGEOM == 'Y')) THEN
+            CALL WRITE_OP2_MODEL_TABLES
+         ENDIF
 
 ! Run through elements and make sure all grids on elem connection entries are defined. Need this so that if any are missing we
 ! won't send wrong NGRID value to Bandit. We don't need BGRID, but GET_ELEM_AGRID_BGRID checks that all grids on connection

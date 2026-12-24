@@ -63,6 +63,7 @@
                                          MEMAFAC         , MIN4TRED        , MXALLOCA        , MAXRATIO        ,                   &
                                          MEFMCORD        , MEFMLOC         , MEFMGRID        ,                                     &
                                          MPFOUT          , MXITERI         , MXITERL         , OTMSKIP         , POST            , &
+                                         OGEOM           ,                                                       &
                                          PBARLDEC        , PBARLSHR        , PCOMPEQ         , PCHSPC1         , PCMPTSTM        , &
                                          PRTBASIC        , PRTCONN         , PRTCORD         , PRTDISP         , PRTDLR          , &
                                          PRTDOF          , PRTFOR          , PRTHMN          , PRTGMN          , PRTGOA          , &
@@ -1516,6 +1517,11 @@
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,6,7,8,9 )! Issue warning if fields 6-9 not blank
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
+
+      ! OGEOM = YES (default) writes the model data tables GEOM1, GEOM2, EPT, MPT to the OP2. NO leaves them out
+      ELSE IF (JCARD(2)(1:8) == 'OGEOM   ') THEN
+         PARNAM = 'OGEOM   '
+         CALL YES_NO_CHECK(CARD, JCARD, CHRPARM, PARNAM, OGEOM)
 
       ! POST = -1 writes all output requests to OP2
       ELSE IF (JCARD(2)(1:8) == 'POST    ') THEN

@@ -57,6 +57,7 @@
       USE MODAL_OUTPUT_WRITERS, ONLY  :  WRITE_SUBCASE_EIGENVEC_HEADER
 
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'WRITE_PLY_STRAINS'
@@ -91,6 +92,7 @@
       ! op2 specific flags
       INTEGER(LONG)                   :: ISUBCASE_INDEX         ! the index into SCNUM
       INTEGER(LONG)                   :: DEVICE_CODE            ! PLOT, PRINT, PUNCH flag
+      INTEGER(LONG), ALLOCATABLE      :: DEV_OUT(:)             ! Device code of each ply entry (0 for a ply with SOUT = NO)
       INTEGER(LONG)                   :: NUM_WIDE               ! the number of "words" for an element
       INTEGER(LONG)                   :: NVALUES                ! the number of "words" for all the elments
       INTEGER(LONG)                   :: NTOTAL                 ! the number of bytes for all NVALUES
@@ -237,13 +239,22 @@
       !             o1, o2, t12, t1z, t2z, angle, major, minor, ovm)
       NUM_WIDE = 11
       NVALUES = NUM * NUM_WIDE
+      DEVICE_CODE = OP2_DEVICE_CODE ( 8, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
       CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                              TITLEI, STITLEI, LABELI, &
                              FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
       WRITE(OP2) NVALUES
       ! TODO: dropping the failure theory
-      WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, EID_OUT_ARRAY(I,2), (REAL(OGEL(I,J),4),J=1,9), I=1,NUM)
+      ! The last word is the max shear strain (major - minor), as MSC writes it for plies (the F06 prints von Mises)
+      ! MSC: a ply with SOUT = NO (or blank) on the PCOMP is written with device code 0
+      ALLOCATE(DEV_OUT(NUM))
+      DO I=1,NUM
+         DEV_OUT(I) = DEVICE_CODE*PLY_SOUT ( EID_OUT_ARRAY(I,1), EID_OUT_ARRAY(I,2) )
+      ENDDO
+      WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEV_OUT(I), EID_OUT_ARRAY(I,2), (REAL(OGEL(I,J),4),J=1,8),                        &
+                  REAL(OGEL(I,7) - OGEL(I,8),4), I=1,NUM)
+      DEALLOCATE(DEV_OUT)
 
       ! F06 output
       DO I=1,NUM
@@ -398,6 +409,7 @@
       USE MODAL_OUTPUT_WRITERS, ONLY  :  WRITE_SUBCASE_EIGENVEC_HEADER
 
       USE OP2_STRESS_OUTPUT, ONLY     :  GET_STRESS_CODE, WRITE_OES3_STATIC
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'WRITE_PLY_STRESSES'
@@ -432,6 +444,7 @@
       ! op2 specific flags
       INTEGER(LONG)                   :: ISUBCASE_INDEX         ! the index into SCNUM
       INTEGER(LONG)                   :: DEVICE_CODE            ! PLOT, PRINT, PUNCH flag
+      INTEGER(LONG), ALLOCATABLE      :: DEV_OUT(:)             ! Device code of each ply entry (0 for a ply with SOUT = NO)
       INTEGER(LONG)                   :: NUM_WIDE               ! the number of "words" for an element
       INTEGER(LONG)                   :: NVALUES                ! the number of "words" for all the elments
       INTEGER(LONG)                   :: NTOTAL                 ! the number of bytes for all NVALUES
@@ -592,13 +605,22 @@
       !             o1, o2, t12, t1z, t2z, angle, major, minor, ovm)
       NUM_WIDE = 11
       NVALUES = NUM * NUM_WIDE
+      DEVICE_CODE = OP2_DEVICE_CODE ( 7, ISUBCASE )   ! 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
       CALL WRITE_OES3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ELEMENT_TYPE, NUM_WIDE, STRESS_CODE, &
                              TITLEI, STITLEI, LABELI, &
                              FIELD5_INT_MODE, FIELD6_EIGENVALUE)
 
       WRITE(OP2) NVALUES
       ! TODO: dropping the failure theory
-      WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEVICE_CODE, EID_OUT_ARRAY(I,2), (REAL(OGEL(I,J),4),J=1,9), I=1,NUM)
+      ! The last word is the max shear stress (major - minor)/2, as MSC writes it for plies (the F06 prints von Mises)
+      ! MSC: a ply with SOUT = NO (or blank) on the PCOMP is written with device code 0
+      ALLOCATE(DEV_OUT(NUM))
+      DO I=1,NUM
+         DEV_OUT(I) = DEVICE_CODE*PLY_SOUT ( EID_OUT_ARRAY(I,1), EID_OUT_ARRAY(I,2) )
+      ENDDO
+      WRITE(OP2) (EID_OUT_ARRAY(I,1)*10+DEV_OUT(I), EID_OUT_ARRAY(I,2), (REAL(OGEL(I,J),4),J=1,8),                        &
+                  REAL(0.5D0*(OGEL(I,7) - OGEL(I,8)),4), I=1,NUM)
+      DEALLOCATE(DEV_OUT)
 
       ! F06 output
       DO I=1,NUM
@@ -734,5 +756,40 @@
 ! **********************************************************************************************************************************
 
       END SUBROUTINE WRITE_PLY_STRESSES
+
+
+      FUNCTION PLY_SOUT ( EID, PLY ) RESULT ( SOUT )
+
+! Returns the SOUT flag of ply number PLY of the PCOMP of element EID: 1 for YES, 0 for NO or blank (1 if it cannot be found).
+! MSC writes the plies with SOUT = NO with device code 0 in the OP2 ply stress and strain entries.
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE SCONTR, ONLY                :  MPCOMP0, MPCOMP_PLIES, NELE
+      USE MODEL_STUF, ONLY            :  EDAT, EPNT, ESORT1, PCOMP
+
+      USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM
+
+      IMPLICIT NONE
+
+      INTEGER(LONG), INTENT(IN)       :: EID               ! Actual element ID
+      INTEGER(LONG), INTENT(IN)       :: PLY               ! Ply number
+      INTEGER(LONG)                   :: SOUT              ! 1 or 0
+      INTEGER(LONG)                   :: IELEM             ! Internal element ID for actual element ID, EID
+      INTEGER(LONG)                   :: INTL_PID          ! Internal property ID (row in PCOMP)
+      INTEGER(LONG)                   :: COL               ! Column of PCOMP with the SOUT flag of this ply
+
+! **********************************************************************************************************************************
+      SOUT = 1
+
+      CALL GET_ARRAY_ROW_NUM ( 'ESORT1', 'PLY_SOUT', NELE, ESORT1, EID, IELEM )
+      IF (IELEM > 0) THEN
+         INTL_PID = EDAT(EPNT(IELEM)+1)
+         COL      = MPCOMP0 + MPCOMP_PLIES*(PLY-1) + 2
+         IF ((INTL_PID >= 1) .AND. (INTL_PID <= SIZE(PCOMP,1)) .AND. (PLY >= 1) .AND. (COL <= SIZE(PCOMP,2))) THEN
+            IF (PCOMP(INTL_PID,COL) == 0) SOUT = 0
+         ENDIF
+      ENDIF
+
+      END FUNCTION PLY_SOUT
 
    END MODULE COMPOSITE_PLY_OUTPUT

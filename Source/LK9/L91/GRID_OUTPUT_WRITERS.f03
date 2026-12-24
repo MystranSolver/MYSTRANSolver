@@ -391,6 +391,7 @@
 !        - velocity????
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEVICE_CODE
       USE IOUNT1, ONLY                :  ERR, F06, OP2
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, INT_SC_NUM, SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
@@ -476,6 +477,17 @@
       LABELI = LABEL(INT_SC_NUM)
 
       ISUBCASE = SCNUM(ISUBCASE_INDEX)
+      IF      (WHAT == 'DISP' ) THEN                       ! Device code: 1 PRINT, 2 PLOT, 4 PUNCH, as requested in Case Control
+         DEVICE_CODE = OP2_DEVICE_CODE ( 1, ISUBCASE )
+      ELSE IF (WHAT == 'OLOAD') THEN
+         DEVICE_CODE = OP2_DEVICE_CODE ( 2, ISUBCASE )
+      ELSE IF (WHAT == 'SPCF' ) THEN
+         DEVICE_CODE = OP2_DEVICE_CODE ( 3, ISUBCASE )
+      ELSE IF (WHAT == 'MPCF' ) THEN
+         DEVICE_CODE = OP2_DEVICE_CODE ( 4, ISUBCASE )
+      ELSE IF (WHAT == 'ACCE' ) THEN
+         DEVICE_CODE = OP2_DEVICE_CODE ( 9, ISUBCASE )
+      ENDIF
       IF ((ANALYSIS_CODE == 1) .OR. (ANALYSIS_CODE == 10)) THEN
           ! static
           CALL WRITE_OUG3_STATIC(ITABLE, ISUBCASE, DEVICE_CODE, ANALYSIS_CODE, TABLE_CODE, NEW_RESULT, &
@@ -541,24 +553,24 @@
       INTEGER(LONG)     :: TABLE_CODE         ! flag for the type of table
 
       IF (WHAT == 'DISP') THEN
-        TABLE_NAME = 'OUGV1   '
+        TABLE_NAME = 'OUG1    '   ! MSC Nastran 2025.2 name (not OUGV1)
         TABLE_CODE = 1
       ELSE IF (WHAT == 'VELO') THEN
-        TABLE_NAME = 'OUGV1   '
+        TABLE_NAME = 'OUG1    '   ! MSC Nastran 2025.2 name (not OUGV1)
         TABLE_CODE = 10
       ELSE IF (WHAT == 'ACCE') THEN
-        TABLE_NAME = 'OUGV1   '
+        TABLE_NAME = 'OUG1    '   ! MSC Nastran 2025.2 name (not OUGV1)
         TABLE_CODE = 11
 
       ELSE IF (WHAT == 'OLOAD') THEN
-        TABLE_NAME = 'OPG1    '  ! TODO: should this be OPGV1?
+        TABLE_NAME = 'OPG1    '
         TABLE_CODE = 2
 
       ELSE IF (WHAT == 'SPCF') THEN
-        TABLE_NAME = 'OQGV1   '
+        TABLE_NAME = 'OQG1    '   ! MSC Nastran 2025.2 name (not OQGV1)
         TABLE_CODE = 3
       ELSE IF (WHAT == 'MPCF') THEN
-        TABLE_NAME = 'OQMG1   '   ! TODO: should this be OQGV1/39?
+        TABLE_NAME = 'OQMG1   '
         TABLE_CODE = 39
 
       ELSE

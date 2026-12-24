@@ -3138,10 +3138,10 @@ D_do1:   DO J=2,9                                          ! --- Read cross-sect
 
 ! Call subr to check sensibility of I1, I2, I12 combinations
 
-      CALL CHECK_BAR_MOIs ( 'PBEAM', ID, I1, I2, I12, IERR )
-      RPBEAM(NPBEAM,2) = I1
-      RPBEAM(NPBEAM,3) = I2
-      RPBEAM(NPBEAM,4) = I12
+      CALL CHECK_BAR_MOIs ( 'PBEAM', ID, I1_A, I2_A, I12_A, IERR )   ! End A values (I1, I2, I12 were never set here, so
+      RPBEAM(NPBEAM,2) = I1_A                                         ! the end A inertias used to be stored as zero)
+      RPBEAM(NPBEAM,3) = I2_A
+      RPBEAM(NPBEAM,4) = I12_A
       IF (IERR /= 0) THEN
          FATAL_ERR = FATAL_ERR + 1
       ENDIF

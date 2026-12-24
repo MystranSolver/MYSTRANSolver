@@ -63,6 +63,7 @@
 ! Check to see if BOTH, ENGR or NODE were in the ELFO request
 
       CALL COMPUTE_OUTPUT_TARGETS(ACCE_F06)
+      CALL SET_OP2_DEVICE ( 9, SETID )
 
 ! Set CASE CONTROL output request variable to SETID
 
@@ -110,6 +111,7 @@
       CALL CC_OUTPUTS ( CARD, 'DISP', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(DISP_F06)
+      CALL SET_OP2_DEVICE ( 1, SETID )
 
       ! Set CASE CONTROL output request variable to SETID
       IF (NSUB == 0) THEN
@@ -405,6 +407,7 @@
       ENDDO
 
       CALL COMPUTE_OUTPUT_TARGETS(FORC_F06)
+      CALL SET_OP2_DEVICE ( 6, SETID )
 
 
       ! Set CASE CONTROL output request variable to SETID
@@ -530,6 +533,7 @@
       CALL CC_OUTPUTS ( CARD, 'GPFO', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(GPFO_F06)
+      CALL SET_OP2_DEVICE ( 5, SETID )
 
       ! Set CASE CONTROL output request variable to SETID
       IF (NSUB == 0) THEN
@@ -576,6 +580,7 @@
       CALL CC_OUTPUTS ( CARD, 'MPCF', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(MPCF_F06)
+      CALL SET_OP2_DEVICE ( 4, SETID )
 
 
       ! Set CASE CONTROL output request variable to SETID
@@ -623,6 +628,7 @@
       CALL CC_OUTPUTS ( CARD, 'OLOA', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(OLOA_F06)
+      CALL SET_OP2_DEVICE ( 2, SETID )
 
 
       ! Set CASE CONTROL output request variable to SETID
@@ -670,6 +676,7 @@
       CALL CC_OUTPUTS ( CARD, 'SPCF', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(SPCF_F06)
+      CALL SET_OP2_DEVICE ( 3, SETID )
 
 
       ! Set CASE CONTROL output request variable to SETID
@@ -717,6 +724,7 @@
       CALL CC_OUTPUTS ( CARD, 'STRE', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(STRE_F06)
+      CALL SET_OP2_DEVICE ( 7, SETID )
 
       ! Set CASE CONTROL output request variable to SETID
       IF (NSUB == 0) THEN
@@ -763,6 +771,7 @@
       CALL CC_OUTPUTS ( CARD, 'STRN', SETID )
 
       CALL COMPUTE_OUTPUT_TARGETS(STRN_F06)
+      CALL SET_OP2_DEVICE ( 8, SETID )
 
       ! Set CASE CONTROL output request variable to SETID
       IF (NSUB == 0) THEN
@@ -1264,6 +1273,46 @@ jdo_1:   DO J=1,NUM_POSS_CCD
          REQUEST_F06 = FOUND_PRINT .OR. .NOT. FOUND_PLOT
 
       END SUBROUTINE COMPUTE_OUTPUT_TARGETS
+
+      SUBROUTINE SET_OP2_DEVICE ( KIND_NUM, SETID )
+
+! Records the device code of the output request being read (see OP2_DEV in module CC_OUTPUT_DESCRIBERS):
+! 1 for PRINT or no option, 2 for PLOT, 4 for PUNCH, added up. This is what MSC Nastran writes in the OP2 result headers.
+! Also keeps the set ID of the request (-1 for ALL, 0 for NONE)
+
+         USE PENTIUM_II_KIND, ONLY       :  LONG
+         USE SCONTR, ONLY                :  CC_CMD_DESCRIBERS, LSUB, NCCCD, NSUB
+         USE CC_OUTPUT_DESCRIBERS, ONLY  :  OP2_DEV, OP2_SET
+
+         IMPLICIT NONE
+
+         INTEGER(LONG), INTENT(IN)       :: KIND_NUM
+         INTEGER(LONG), INTENT(IN)       :: SETID
+         INTEGER(LONG)                   :: I, IDEV
+
+         IF (.NOT.ALLOCATED(OP2_DEV)) THEN
+            ALLOCATE ( OP2_DEV(MAX(LSUB,1),9), OP2_SET(MAX(LSUB,1),9) )
+            OP2_DEV(:,:) = 0
+            OP2_SET(:,:) = 0
+         ENDIF
+
+         IDEV = 0
+         DO I=1,NCCCD
+            IF (CC_CMD_DESCRIBERS(I)(1:5) == 'PRINT') IDEV = IOR(IDEV,1)
+            IF (CC_CMD_DESCRIBERS(I)(1:4) == 'PLOT' ) IDEV = IOR(IDEV,2)
+            IF (CC_CMD_DESCRIBERS(I)(1:5) == 'PUNCH') IDEV = IOR(IDEV,4)
+         ENDDO
+         IF (IDEV == 0) IDEV = 1
+
+         IF (NSUB == 0) THEN
+            OP2_DEV(:,KIND_NUM) = IDEV
+            OP2_SET(:,KIND_NUM) = SETID
+         ELSE IF (NSUB <= SIZE(OP2_DEV,1)) THEN
+            OP2_DEV(NSUB,KIND_NUM) = IDEV
+            OP2_SET(NSUB,KIND_NUM) = SETID
+         ENDIF
+
+      END SUBROUTINE SET_OP2_DEVICE
 
 
    END MODULE CASE_CONTROL_OUTPUTS

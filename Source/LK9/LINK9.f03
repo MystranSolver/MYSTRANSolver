@@ -901,6 +901,10 @@ j_do: DO JVEC=1,NUM_SOLNS
                CALL OFP2 ( JVEC, 'MPCF', SC_MPCF_OUTPUT, ZERO_GEN_STIFF, FEMAP_SET_ID, ITG, OT4_GROW, ITABLE, NEW_RESULT )
 !              NEW_RESULT = .FALSE.
             ENDIF
+         ELSE IF ((SC_MPCF_OUTPUT > 0) .AND. (POST == -1) .AND.                                                                    &
+                  ((SOL_NAME(1:7) == 'STATICS') .OR. ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 1)))) THEN
+                                                           ! No MPC's: OP2 table of zero MPC forces, as MSC writes (see subr OFP2)
+            CALL OFP2 ( JVEC, 'MPCF', SC_MPCF_OUTPUT, ZERO_GEN_STIFF, FEMAP_SET_ID, ITG, OT4_GROW, ITABLE, NEW_RESULT )
          ENDIF
          !CALL END_OP2_TABLE(ITABLE)
 

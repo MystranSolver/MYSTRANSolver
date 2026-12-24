@@ -1596,13 +1596,16 @@
       RPSHEL(NPSHEL,5) = -RPSHEL(NPSHEL,1)/TWO             ! Default Z1 = -TM/2
       RPSHEL(NPSHEL,6) =  RPSHEL(NPSHEL,1)/TWO             ! Default Z2 =  TM/2
       RPSHEL(NPSHEL,7) =  ZERO                             ! Default offset = 0
+      PSHEL (NPSHEL,7) =  0                                ! 1 is added if Z1 is given, 2 if Z2 is given (used when writing the OP2)
 
       IF (ICONT == 1) THEN                                 ! Read values from cont card:
          IF (JCARD(2)(1:) /= ' ') THEN                     ! Read Z1
             CALL R8FLD ( JCARD(2), JF(2), RPSHEL(NPSHEL,5) )
+            PSHEL(NPSHEL,7) = PSHEL(NPSHEL,7) + 1
          ENDIF
          IF (JCARD(3)(1:) /= ' ') THEN                     ! Read Z2
             CALL R8FLD ( JCARD(3), JF(3), RPSHEL(NPSHEL,6) )
+            PSHEL(NPSHEL,7) = PSHEL(NPSHEL,7) + 2
          ENDIF
          IF (JCARD(4)(1:) /= ' ') THEN                     ! Read mat'l ID for bending/membrane coupling
             CALL I4FLD ( JCARD(4), JF(4),  PSHEL(NPSHEL,5) )
