@@ -22,6 +22,7 @@
 #if LDLT_HAVE_OPENBLAS
 extern void openblas_set_num_threads(int);
 extern int openblas_get_num_threads(void);
+extern int openblas_get_parallel(void);  /* 0 sequential, 1 pthreads, 2 OpenMP */
 #endif
 
 #if defined(LDLT_BLAS_ACCELERATE) && defined(__clang__)
@@ -59,12 +60,22 @@ void ldlt_blas_this_thread_multi(void)
 }
 
 /* OpenBLAS's thread count is global; Accelerate's is per thread (see above). Any other
-   threaded BLAS must be limited by the caller during the subtree phase. */
+   threaded BLAS must be limited by the caller during the subtree phase.
+   An OpenMP build of OpenBLAS splits a level-3 call into as many jobs as its own thread count,
+   jobs that wait on each other, but runs them in a team sized by the calling thread's OpenMP
+   thread count (OMP_NUM_THREADS). A smaller team never finishes, so that count is raised to n
+   as well. Only the calling thread's setting changes; LDLT's own parallel regions all give
+   num_threads explicitly, and ldlt_factorize restores the caller's value. */
 int ldlt_blas_global_threads(int n)
 {
 #if LDLT_HAVE_OPENBLAS
     int old = openblas_get_num_threads();
-    if (n > 0) openblas_set_num_threads(n);
+    if (n > 0) {
+        openblas_set_num_threads(n);
+#if LDLT_HAVE_OPENMP
+        if (openblas_get_parallel() == 2 && omp_get_max_threads() < n) omp_set_num_threads(n);
+#endif
+    }
     return old;
 #else
     (void)n;
@@ -517,6 +528,9 @@ ldlt_status ldlt_factorize(const ldlt_symbolic *S,
     /* The top of the tree gets the requested thread count, or OpenBLAS's own setting. */
     int saved_blas = ldlt_blas_global_threads(0);
 #if LDLT_HAVE_OPENMP
+    int saved_omp = omp_get_max_threads();  /* ldlt_blas_global_threads may raise it */
+#endif
+#if LDLT_HAVE_OPENMP
     int top_blas = nth == 1 ? 1 : local.nthreads > 0 ? local.nthreads : saved_blas;
 #else
     int top_blas = S->flops < SERIAL_FLOPS ? 1 : local.nthreads > 0 ? local.nthreads : saved_blas;
@@ -545,6 +559,9 @@ ldlt_status ldlt_factorize(const ldlt_symbolic *S,
         if (st == LDLT_OK) finish_info_nopiv(S, N, Bx);
     }
     ldlt_blas_global_threads(saved_blas);
+#if LDLT_HAVE_OPENMP
+    omp_set_num_threads(saved_omp);
+#endif
 
 done:
     if (contrib) {
