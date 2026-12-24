@@ -408,11 +408,10 @@
                OGEL(NUM1,6) = ANGLE
                OGEL(NUM1,7) = SMAJ
                OGEL(NUM1,8) = SMIN
-               IF (STRN_OPT == 'VONMISES') THEN
-                  OGEL(NUM1,9) = VONMISES
-               ELSE
-                  OGEL(NUM1,9) = SXYMAX
-               ENDIF
+               OGEL(NUM1,9) = SXYMAX                       ! Ply tables always carry max shear strain, as MSC and NX print
+                                                           ! them, whatever the VONMISES/MAXS request (which still governs
+                                                           ! the homogeneous plate and solid tables). The OP2 ply record
+                                                           ! already does the same.
                CALL GET_COMP_SHELL_ALLOWS ( STRE_ALLOWABLES, STRN_ALLOWABLES )
 
                FAILURE_INDEX = ZERO

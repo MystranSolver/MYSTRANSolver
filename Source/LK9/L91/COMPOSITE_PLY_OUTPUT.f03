@@ -192,18 +192,10 @@
          ELSE
             WRITE(F06,301)  FILL(1: 0)
          ENDIF
-         IF (ANY_FAILURE_THEORY == 'N') THEN
-            IF (STRN_OPT == 'VONMISES') THEN
-               WRITE(F06,1401) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-            ELSE
-               WRITE(F06,1402) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-            ENDIF
+         IF (ANY_FAILURE_THEORY == 'N') THEN                ! The last column is always max shear (see subr SHELL_STRAIN_OUTPUTS)
+            WRITE(F06,1402) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
          ELSE
-            IF (STRN_OPT == 'VONMISES') THEN
-               WRITE(F06,1403) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-            ELSE
-               WRITE(F06,1404) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-            ENDIF
+            WRITE(F06,1404) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
          ENDIF
 
       ENDIF
@@ -548,28 +540,12 @@
          ELSE
             WRITE(F06,301)  FILL(1: 0)
          ENDIF
-         WRITE(F06,*) 'ANY_FAILURE_THEORY=',ANY_FAILURE_THEORY
-         WRITE(F06,*) 'STRE_OPT=',STRE_OPT
-         IF (ANY_FAILURE_THEORY == 'N') THEN
-            IF (STRE_OPT == 'VONMISES') THEN
-               WRITE(F06,*) 'A'
-               WRITE(F06,1401) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-               WRITE(F06,1499) FILL(1: 0), FILL(1: 0), FILL(1: 0), FILL(1: 0)
-            ELSE
-               WRITE(F06,*) 'B'
-               WRITE(F06,1402) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-               WRITE(F06,1499) FILL(1: 0), FILL(1: 0), FILL(1: 0), FILL(1: 0)
-            ENDIF
+         IF (ANY_FAILURE_THEORY == 'N') THEN                ! The last column is always max shear (see subr SHELL_STRESS_OUTPUTS)
+            WRITE(F06,1402) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
+            WRITE(F06,1499) FILL(1: 0), FILL(1: 0), FILL(1: 0), FILL(1: 0)
          ELSE
-            IF (STRE_OPT == 'VONMISES') THEN
-               WRITE(F06,*) 'C'
-               WRITE(F06,1403) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-               WRITE(F06,1499) FILL(1: 0), FILL(1: 0), FILL(1: 0), FILL(1: 0)
-            ELSE
-               WRITE(F06,*) 'D'
-               WRITE(F06,1404) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
-               WRITE(F06,1499) FILL(1: 0), FILL(1: 0), FILL(1: 0), FILL(1: 0)
-            ENDIF
+            WRITE(F06,1404) FILL(1: 0), ONAME, FILL(1: 0), FILL(1: 0)
+            WRITE(F06,1499) FILL(1: 0), FILL(1: 0), FILL(1: 0), FILL(1: 0)
          ENDIF
 
       ENDIF
