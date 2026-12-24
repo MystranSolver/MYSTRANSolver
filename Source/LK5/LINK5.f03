@@ -923,6 +923,7 @@ j_do: DO J = 1,NUM_SOLNS
       ENDDO
 
       EIGNORM2_ERR = 0
+      NUM_CHANGED = 0
       INQUIRE ( FILE=EINFIL, EXIST=FILE_EXIST )
 
       IF (FILE_EXIST) THEN
@@ -942,7 +943,6 @@ j_do: DO J = 1,NUM_SOLNS
             CALL WRITE_FILNAM ( EINFIL, F06, 15 )
             READ(EIN,'(A)') TITLE
 
-            NUM_CHANGED = 0
 
             REC_NUM = 0
             DO

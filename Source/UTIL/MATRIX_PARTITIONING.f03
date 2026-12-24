@@ -480,7 +480,7 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       SUBROUTINE PARTITION_SS_DEB ( WHICH )
 
       CHARACTER( 1*BYTE)              :: WHICH                  ! Decides what to print out for this call to this subr
-      INTEGER(LONG)                   :: I,J,K                  ! Local loop indices
+      INTEGER(LONG)                   :: IDBG,KDBG              ! Local loop indices
 
 ! **********************************************************************************************************************************
       IF      (WHICH == '1') THEN
@@ -529,13 +529,13 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 
          WRITE(F06,*)
          WRITE(F06,1061) MAT_B_NAME
-         DO I=1,NROW_B+1
-            WRITE(F06,1062) I,I_B(I)
+         DO IDBG=1,NROW_B+1
+            WRITE(F06,1062) IDBG,I_B(IDBG)
          ENDDO
          WRITE(F06,*)
          WRITE(F06,1063)
-         DO K=1,NTERM_B
-            WRITE(F06,1064) K, J_B(K), B(K)
+         DO KDBG=1,NTERM_B
+            WRITE(F06,1064) KDBG, J_B(KDBG), B(KDBG)
          ENDDO
          WRITE(F06,*)
          WRITE(F06,1065)

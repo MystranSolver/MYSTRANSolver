@@ -128,6 +128,7 @@
          IF (SUPWARN == 'N') THEN
             WRITE(F06,943) TRIM(ELEM_TYP), 'ELEM FORCE', TRIM(SUBR_NAME)
          ENDIF
+         RETURN
       ENDIF
 
 ! Process BAR and ROD elements
@@ -521,6 +522,7 @@
          IF (SUPWARN == 'N') THEN
             WRITE(F06,943) TRIM(ELEM_TYP), 'STRESS', TRIM(SUBR_NAME)
          ENDIF
+         RETURN
       ENDIF
 
 ! Process elements
@@ -973,6 +975,7 @@
          IF (SUPWARN == 'N') THEN
             WRITE(F06,943) TRIM(ELEM_TYP), 'STRAIN', TRIM(SUBR_NAME)
          ENDIF
+         RETURN
       ENDIF
 
 ! Process elements

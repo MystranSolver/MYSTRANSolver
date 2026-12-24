@@ -1180,6 +1180,7 @@ trias:DO K=1,NUM_TRIAS
                EMG_IFE(NUM_EMG_FATAL_ERRS,2) = TRIA
             ENDIF
          ENDIF
+         RETURN
 
       ENDIF
 
@@ -1974,9 +1975,9 @@ trias:DO K=1,NUM_TRIAS
             Write(f06,*) 'Matrix PTM_QQ - quad thermal load matrix for tria ',which,'  in quad 15 DOF coords:'
             Write(f06,*) '----------------------------------------------------------------------------------'
             do i=1,15,3
-               Write(f06,98763) (ptm_qq(k,i  ,j),j=1,ntsub)
-               Write(f06,98763) (ptm_qq(k,i+1,j),j=1,ntsub)
-               Write(f06,98763) (ptm_qq(k,i+2,j),j=1,ntsub)
+               Write(f06,98763) (ptm_qq(which,i  ,j),j=1,ntsub)
+               Write(f06,98763) (ptm_qq(which,i+1,j),j=1,ntsub)
+               Write(f06,98763) (ptm_qq(which,i+2,j),j=1,ntsub)
                Write(f06,*)
             enddo
 
@@ -2008,7 +2009,7 @@ trias:DO K=1,NUM_TRIAS
             Write(f06,*) 'Matrix S2M_QQ - quad bend stress recovery matrix for tria ',which,'  in quad 15 DOF coords:'
             Write(f06,*) '------------------------------------------------------------------------------------------'
             do i=1,3
-               Write(f06,98763) (s2m_qq(i,j,k),j=1,15)
+               Write(f06,98763) (s2m_qq(i,j,which),j=1,15)
             enddo
             Write(f06,*)
 
@@ -2036,7 +2037,7 @@ trias:DO K=1,NUM_TRIAS
             Write(f06,*) 'Matrix S3M_QQ - quad transv shear stress recovery matrix for tria ',which,'  in quad 15 DOF coords:'
             Write(f06,*) '--------------------------------------------------------------------------------------------------'
             do i=1,2
-               Write(f06,98763) (s3m_qq(i,j,k),j=1,15)
+               Write(f06,98763) (s3m_qq(i,j,which),j=1,15)
             enddo
             Write(f06,*)
 
@@ -2074,9 +2075,9 @@ trias:DO K=1,NUM_TRIAS
             Write(f06,*) 'Matrix KM_QQ - quad stiffness matrix for tria ',which,' in quad 15 DOF coords:'
             Write(f06,*) '-----------------------------------------------------------------------------'
             do i=1,15,3
-               Write(f06,98763) (km_qq(k,i  ,j),j=1,15)
-               Write(f06,98763) (km_qq(k,i+1,j),j=1,15)
-               Write(f06,98763) (km_qq(k,i+2,j),j=1,15)
+               Write(f06,98763) (km_qq(which,i  ,j),j=1,15)
+               Write(f06,98763) (km_qq(which,i+1,j),j=1,15)
+               Write(f06,98763) (km_qq(which,i+2,j),j=1,15)
                Write(f06,*)
             enddo
 
@@ -2114,9 +2115,9 @@ trias:DO K=1,NUM_TRIAS
             Write(f06,*) 'Matrix PPM_QQ - quad pressure load matrix for tria ',which,' in quad 15 DOF coords:'
             Write(f06,*) '----------------------------------------------------------------------------------'
             do i=1,15,3
-               Write(f06,98763) (ppm_qq(k,i  ,j),j=1,nsub)
-               Write(f06,98763) (ppm_qq(k,i+1,j),j=1,nsub)
-               Write(f06,98763) (ppm_qq(k,i+2,j),j=1,nsub)
+               Write(f06,98763) (ppm_qq(which,i  ,j),j=1,nsub)
+               Write(f06,98763) (ppm_qq(which,i+1,j),j=1,nsub)
+               Write(f06,98763) (ppm_qq(which,i+2,j),j=1,nsub)
                Write(f06,*)
             enddo
          ENDIF

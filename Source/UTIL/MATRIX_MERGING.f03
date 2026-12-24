@@ -282,7 +282,7 @@
       USE PENTIUM_II_KIND, ONLY       :  BYTE
 
       CHARACTER( 1*BYTE), INTENT(IN)  :: WHICH             ! Decides what to print out for this call to this subr
-      INTEGER(LONG)                   :: I,J,K             ! Local loop indices
+      INTEGER(LONG)                   :: JJ                ! Local loop index
 
 ! **********************************************************************************************************************************
       IF (WHICH == '0') THEN
@@ -291,9 +291,9 @@
 
       IF (WHICH == '2') THEN
          WRITE(F06,99880) I
-         WRITE(F06,99881) I, MAT_A_NAME, (J_A(J),A(J),J=I_A(I),I_A(I+1)-1)
-         WRITE(F06,99882) I, MAT_B_NAME, (J_B(J),B(J),J=I_B(I),I_B(I+1)-1)
-         WRITE(F06,99883) I, MAT_C_NAME, (J_C_ROW(J),C_ROW(J),J=1,L)
+         WRITE(F06,99881) I, MAT_A_NAME, (J_A(JJ),A(JJ),JJ=I_A(I),I_A(I+1)-1)
+         WRITE(F06,99882) I, MAT_B_NAME, (J_B(JJ),B(JJ),JJ=I_B(I),I_B(I+1)-1)
+         WRITE(F06,99883) I, MAT_C_NAME, (J_C_ROW(JJ),C_ROW(JJ),JJ=1,L)
          WRITE(F06,*)
          WRITE(F06,*) ' K_C_BEG_ROW = ', K_C_BEG_ROW,'(INDEX IN C WHERE J_C_ROW BEGINS)'
          WRITE(F06,*)

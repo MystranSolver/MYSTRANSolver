@@ -187,26 +187,26 @@
       CARD2 = CARD1(ECOL+1:)
       DOLLAR_COL = INDEX(CARD2(1:),'$')
 
-      DO I=1,FILE_NAM_MAXLEN
+      ISTART = 0
+      DO I=1,MIN(FILE_NAM_MAXLEN,LEN(CARD2))
          IF (CARD2(I:I) /= ' ') THEN
             ISTART = I
             EXIT
          ENDIF
       ENDDO
 
-      JEND = FILE_NAM_MAXLEN
+      JEND = MIN(FILE_NAM_MAXLEN,LEN(CARD2))
       IF (DOLLAR_COL > 0) THEN
-         JEND = DOLLAR_COL-1
+         JEND = MIN(JEND,DOLLAR_COL-1)
       ENDIF
 
-      DO I=JEND,ISTART,-1
-         IF (CARD2(I:I) == ' ') THEN
-            CYCLE
-         ELSE
-            IEND = I
-            EXIT
-         ENDIF
-      ENDDO
+      IF ((ISTART == 0) .OR. (ISTART > JEND)) THEN
+         FATAL_ERR = FATAL_ERR + 1
+         WRITE(ERR,1274)
+         WRITE(F06,1274)
+         RETURN
+      ENDIF
+      IEND = LEN_TRIM(CARD2(:JEND))
 
       IN4FIL(NUM_IN4_FILES)(1:) = CARD2(ISTART:IEND)
 
@@ -220,6 +220,8 @@
  1272 FORMAT(' *ERROR  1272: SET ID ON CASE CONTROL SET ENTRY CANNOT BE HAVE MORE THAN ',I4,' DIGITS')
 
  1273 FORMAT(' *ERROR  1273: THE SET ID ON ABOVE CASE CONTROL SET ENTRY IS NOT AN INTEGER')
+
+ 1274 FORMAT(' *ERROR     : IN4 ENTRY IS MISSING A FILE NAME')
 
 97865 format(' I, DOLLAR_COL, JEND, ISTART, IEND, IN4FIL(I) = ',5i8,'"',a,'"')
 
@@ -275,7 +277,6 @@
       INTEGER(LONG)                   :: I,J               ! DO loop index
       INTEGER(LONG)                   :: ITAPE             ! Tape action (rewind before write, etc)
       INTEGER(LONG)                   :: IUNIT             ! OUTPUT4 unit number to write the matrices to
-      INTEGER(LONG)                   :: JBEG              ! Beg col in data
       INTEGER(LONG)                   :: ROW_NUM           !
       INTEGER(LONG)                   :: SLASH1_COL        ! Col in matrix name where character  "/"  is  found
       INTEGER(LONG)                   :: SLASH2_COL        ! Col in matrix name where characters "//" are found
@@ -376,26 +377,7 @@ nerr: IF (IERR == 0) THEN
          DATA_80(7) = CARD2(SLASH1_COL+1:)                 ! IUNIT entry
 
          DO I=1,7                                          ! Get 8 char matrix names by stripping leading/trailing blanks
-            IF (DATA_80(I)(1:) /= ' ') THEN
-               DO J=1,EC_ENTRY_LEN
-                  IF (DATA_80(I)(J:J) == ' ') THEN
-                     CYCLE
-                  ELSE
-                     JBEG = J
-                     EXIT
-                  ENDIF
-               ENDDO
-               DO J=EC_ENTRY_LEN,JBEG,-1
-                  IF (DATA_80(I)(J:J) == ' ') THEN
-                     CYCLE
-                  ELSE
-                     EXIT
-                  ENDIF
-               ENDDO
-               DATA_16(I)(1:) = DATA_80(I)(JBEG:JBEG+15)
-            ELSE
-               DATA_16(I) = '                '
-            ENDIF
+            DATA_16(I) = ADJUSTL(DATA_80(I))
          ENDDO
 
          READ(DATA_16(6),'(I2)') ITAPE                     ! Check ITAPE against valid values for OUTPUT4 matrices
@@ -628,8 +610,9 @@ nerr: IF (IERR == 0) THEN
 ! Check requested OUTPUT4 names to make sure they are in the list of valid names
 
       VALID_OU4_NAME = 'Y'
+      FOUND = 'N'
+      INDEX = 0
       DO JJ=1,NUM_OU4_VALID_NAMES
-         FOUND = 'N'
          ! MYSTRAN_NAME was upper-cased when reading the card.
          ! Here, upper-case the allowed names so that comparison is case-insensitive
          ! and thus allows KRRcb, MRRcb, KLR(t).
@@ -706,7 +689,6 @@ nerr: IF (IERR == 0) THEN
       INTEGER(LONG)                   :: DATA_END          ! Column where data ends (after ist slash or at $)
       INTEGER(LONG)                   :: COMMA_COL(3)      ! Column where comma is found in CARD2
       INTEGER(LONG)                   :: I,J               ! DO loop index
-      INTEGER(LONG)                   :: JBEG              ! Beg col in data
 
 
 
@@ -787,26 +769,7 @@ nerr: IF (IERR == 0) THEN
          DATA_80(3)(1:) = CARD2 ( COMMA_COL(2)+1 : DATA_END       ) ! This is the name of the row partitioning vector
 
          DO I=1,3                                          ! Get 16 char matrix names by stripping leading/trailing blanks
-            IF (DATA_80(I)(1:) /= ' ') THEN
-               DO J=1,EC_ENTRY_LEN
-                  IF (DATA_80(I)(J:J) == ' ') THEN
-                     CYCLE
-                  ELSE
-                     JBEG = J
-                     EXIT
-                  ENDIF
-               ENDDO
-               DO J=EC_ENTRY_LEN,JBEG,-1
-                  IF (DATA_80(I)(J:J) == ' ') THEN
-                     CYCLE
-                  ELSE
-                     EXIT
-                  ENDIF
-               ENDDO
-               DATA_16(I)(1:) = DATA_80(I)(JBEG:JBEG+15)
-            ELSE
-               DATA_16(I)(1:) = ' '
-            ENDIF
+            DATA_16(I) = ADJUSTL(DATA_80(I))
          ENDDO
 
          FOUND = 'N'

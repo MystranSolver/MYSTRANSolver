@@ -936,6 +936,7 @@
          WRITE(ERR,1204) SUBR_NAME, WHAT
          WRITE(F06,1204) SUBR_NAME, WHAT
          CALL OUTA_HERE ( 'Y' )
+         RETURN
       ENDIF
 
       IS_PLOT = ((WHAT == 'ACCE') .OR. (WHAT == 'DISP') .OR. (WHAT == 'ELFO') .OR. (WHAT == 'GPFO')  .OR.  &

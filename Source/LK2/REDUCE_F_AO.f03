@@ -43,7 +43,7 @@
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE CONSTANTS_1, ONLY           :  ZERO
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, LINKNO, KOO_SDIA, NDOFF, NDOFG, NDOFA, NDOFO, NSUB, SOL_NAME,               &
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO, KOO_SDIA, NDOFF, NDOFG, NDOFA, NDOFO, NSUB, SOL_NAME,    &
                                          NTERM_KFF , NTERM_KAA , NTERM_KAO , NTERM_KOO ,                                           &
                                          NTERM_KFFD, NTERM_KAAD, NTERM_KAOD, NTERM_KOOD,                                           &
                                          NTERM_MFF , NTERM_MAA , NTERM_MAO , NTERM_MOO ,                                           &
@@ -72,6 +72,7 @@
       USE RIGID_BODY_STORAGE_LIFECYCLE, ONLY:  ALLOCATE_RBGLOBAL, DEALLOCATE_RBGLOBAL
       USE DOF_NUMBERING, ONLY         :  TDOF_COL_NUM
       USE REDUCTION_CHECKS, ONLY      :  STIFF_MAT_EQUIL_CHK
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
 
       IMPLICIT NONE
 
@@ -105,6 +106,12 @@
             DO_WHICH_CODE_FRAG = 1
          ELSE IF (LOAD_ISTEP == 2) THEN
             DO_WHICH_CODE_FRAG = 2
+         ELSE
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE(ERR,9991) SUBR_NAME, LOAD_ISTEP
+            WRITE(F06,9991) SUBR_NAME, LOAD_ISTEP
+            CALL OUTA_HERE ( 'Y' )
+            RETURN
          ENDIF
       ELSE
          DO_WHICH_CODE_FRAG = 1
@@ -472,6 +479,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
 ! **********************************************************************************************************************************
  2092 FORMAT(6X,A44,18X,I2,':',I2,':',I2,'.',I3)
+ 9991 FORMAT(' *ERROR  9991: PROGRAMMING ERROR IN SUBROUTINE ',A,': INVALID BUCKLING LOAD_ISTEP = ',I0)
 
 12345 FORMAT(A,10X,A)
 

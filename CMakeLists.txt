@@ -224,10 +224,6 @@ if(TPL_ENABLE_METISLIB)
   message(STATUS "SuperLU patched.")
 endif()
 
-set(enable_examples OFF FORCE)
-set(enable_tests OFF FORCE)
-set(enable_doc OFF FORCE)
-
 # -----------------------------------------------------------------------
 # BLAS / LAPACK provider resolution
 #
@@ -543,6 +539,11 @@ if(WIN32 AND (USE_SUPERLU_MT OR MYSTRAN_ENABLE_LDLT))
   endif()
   set(CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES_BACKUP})
 endif()
+
+# Keep SuperLU's optional programs and documentation out of the build.
+set(enable_examples OFF CACHE BOOL "Build SuperLU examples" FORCE)
+set(enable_tests OFF CACHE BOOL "Build SuperLU tests" FORCE)
+set(enable_doc OFF CACHE BOOL "Build SuperLU documentation" FORCE)
 
 if(USE_SUPERLU_MT)
   message(STATUS "Will link against faster SuperLU_MT.")

@@ -40,7 +40,7 @@
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, L1H, LINK1H, L1H_MSG, L2C, LINK2C, L2C_MSG, SC1, WRT_ERR
-      USE SCONTR, ONLY                :  LINKNO    , NDOFF, NDOFG, NDOFN, NDOFS, NDOFSE, NSUB,                                     &
+      USE SCONTR, ONLY                :  FATAL_ERR, LINKNO    , NDOFF, NDOFG, NDOFN, NDOFS, NDOFSE, NSUB,                          &
                                          NTERM_KNN , NTERM_KFF , NTERM_KFS , NTERM_KSS , NTERM_KSSe ,                              &
                                          NTERM_KNND, NTERM_KFFD, NTERM_KFSD, NTERM_KSSD, NTERM_KSSDe,                              &
                                          NTERM_QSYS, NTERM_PN  , NTERM_PF  , NTERM_PS  , NTERM_MNN  ,                              &
@@ -174,6 +174,12 @@
             DO_WHICH_CODE_FRAG = 1
          ELSE IF (LOAD_ISTEP == 2) THEN
             DO_WHICH_CODE_FRAG = 2
+         ELSE
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE(ERR,9991) SUBR_NAME, LOAD_ISTEP
+            WRITE(F06,9991) SUBR_NAME, LOAD_ISTEP
+            CALL OUTA_HERE ( 'Y' )
+            RETURN
          ENDIF
       ELSE
          DO_WHICH_CODE_FRAG = 1
@@ -550,6 +556,7 @@
 
 ! **********************************************************************************************************************************
  2092 FORMAT(4X,A44,20X,I2,':',I2,':',I2,'.',I3)
+ 9991 FORMAT(' *ERROR  9991: PROGRAMMING ERROR IN SUBROUTINE ',A,': INVALID BUCKLING LOAD_ISTEP = ',I0)
 
  9995 FORMAT(/,' PROCESSING ENDED IN LINK ',I3,' DUE TO ABOVE ',I8,' ERRORS')
 

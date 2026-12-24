@@ -329,12 +329,19 @@ i_do: DO I=1,NROW_A                                        ! Matrix multiply loo
 
       KTERM = 0
       I_MATOUT(1) = 1
+      IF ((SYM_OUT /= 'Y') .AND. (SYM_OUT /= 'N')) THEN
+         FATAL_ERR = FATAL_ERR + 1
+         WRITE(ERR,964) SUBR_NAME, SYM_OUT
+         WRITE(F06,964) SUBR_NAME, SYM_OUT
+         CALL OUTA_HERE ( 'Y' )
+         RETURN
+      ENDIF
       DO I=1,N
          ROW_I_NTERMS = 0
          I_MATOUT(I+1) = I_MATOUT(I)
          IF      (SYM_OUT == 'Y') THEN
             JSTART = I
-         ELSE IF (SYM_OUT == 'N') THEN
+         ELSE
             JSTART = 1
          ENDIF
          DO J=JSTART,M
@@ -364,6 +371,8 @@ i_do: DO I=1,NROW_A                                        ! Matrix multiply loo
   963 FORMAT(' *ERROR   993: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' THE CALCD NUMBER OF TERMS PUT INTO MATRIX "',A,'" WAS ',I12,' BUT THERE WERE ',I12,' ALLOCATED TO IT' &
                     ,/,14X,' BY THE CALLING SUBR: ',A)
+
+  964 FORMAT(' *ERROR     : INVALID SYMMETRY FLAG IN SUBROUTINE ',A,': "',A,'"; EXPECTED Y OR N.')
 
 ! **********************************************************************************************************************************
 

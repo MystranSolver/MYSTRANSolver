@@ -761,6 +761,7 @@
          WRITE(ERR,939) SUBR_NAME, WHAT
          WRITE(F06,939) SUBR_NAME, WHAT
          CALL OUTA_HERE ( 'Y' )
+         RETURN
       ENDIF
 
       IDOFG = 0

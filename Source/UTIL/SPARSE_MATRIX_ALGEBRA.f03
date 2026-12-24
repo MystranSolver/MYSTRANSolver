@@ -541,7 +541,7 @@ l_do:          DO L=B_COL_BEG,B_COL_END
       CHARACTER(LEN=*), INTENT(IN)    :: ALG                    ! Which algorithm is used (#1 for terms above diag when SYM_A='Y'
 !                                                                 or #2 for terms in row from diag out)
       CHARACTER( 1*BYTE)              :: WHICH                  ! Decides what to print out for this call to this subr
-      INTEGER(LONG)                   :: I,J,K                  ! Local loop indices
+      INTEGER(LONG)                   :: IDBG,KDBG              ! Local loop indices
 
 ! **********************************************************************************************************************************
       IF      (WHICH == '1') THEN
@@ -597,13 +597,13 @@ l_do:          DO L=B_COL_BEG,B_COL_END
 
          WRITE(F06,*)
          WRITE(F06,1091) MAT_C_NAME
-         DO I=1,NROW_A+1                                   ! The number of rows in C is the same as that in A
-            WRITE(F06,9192) I,I_C(I)
+         DO IDBG=1,NROW_A+1                                ! The number of rows in C is the same as that in A
+            WRITE(F06,9192) IDBG,I_C(IDBG)
          ENDDO
          WRITE(F06,*)
          WRITE(F06,1093)
-         DO K=1,NTERM_C
-            WRITE(F06,1094) K, J_C(K), C(K)
+         DO KDBG=1,NTERM_C
+            WRITE(F06,1094) KDBG, J_C(KDBG), C(KDBG)
          ENDDO
          WRITE(F06,*)
          WRITE(F06,1095)

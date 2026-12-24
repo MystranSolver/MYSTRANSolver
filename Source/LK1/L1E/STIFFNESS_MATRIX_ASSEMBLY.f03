@@ -56,7 +56,7 @@
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, LTERM_KGG, LTERM_KGGD, SOL_NAME
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LTERM_KGG, LTERM_KGGD, SOL_NAME
       USE PARAMS, ONLY                :  SETLKTK, SUPINFO, USR_LTERM_KGG
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE TIMDAT, ONLY                :  TSEC
@@ -98,6 +98,12 @@
 
          LTERM = USR_LTERM_KGG
 
+      ELSE
+         FATAL_ERR = FATAL_ERR + 1
+         WRITE(ERR,9991) SUBR_NAME, SETLKTK
+         WRITE(F06,9991) SUBR_NAME, SETLKTK
+         CALL OUTA_HERE ( 'Y' )
+         RETURN
       ENDIF
 
 ! Now use LTERM to be the estimate for the appropriate G-set stiffness:
@@ -113,6 +119,7 @@
       RETURN
 
  1001 FORMAT(' *INFORMATION: SETLKTK = ',I1,' REQUIRES REMOVED BANDIT DATA; USING THE SETLKTK = 0 ESTIMATE.')
+ 9991 FORMAT(' *ERROR  9991: PROGRAMMING ERROR IN SUBROUTINE ',A,': INVALID SETLKTK = ',I0)
 
 ! ##################################################################################################################################
 

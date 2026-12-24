@@ -40,7 +40,7 @@
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, LINKNO,   NDOFA, NDOFG, NDOFL, NDOFR, NSUB, SOL_NAME,                       &
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO, NDOFA, NDOFG, NDOFL, NDOFR, NSUB, SOL_NAME,              &
                                          NTERM_KAA , NTERM_KLL , NTERM_KRL , NTERM_KRR ,                                           &
                                          NTERM_KAAD, NTERM_KLLD, NTERM_KRLD, NTERM_KRRD,                                           &
                                          NTERM_MAA , NTERM_MLL , NTERM_MRL , NTERM_MRR ,                                           &
@@ -72,6 +72,7 @@
 
       USE SPARSE_FORMAT_CONVERSION, ONLY:  SPARSE_CRS_TO_FULL
       USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       IMPLICIT NONE
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
@@ -134,6 +135,12 @@
             DO_WHICH_CODE_FRAG = 1
          ELSE IF (LOAD_ISTEP == 2) THEN
             DO_WHICH_CODE_FRAG = 2
+         ELSE
+            FATAL_ERR = FATAL_ERR + 1
+            WRITE(ERR,9991) SUBR_NAME, LOAD_ISTEP
+            WRITE(F06,9991) SUBR_NAME, LOAD_ISTEP
+            CALL OUTA_HERE ( 'Y' )
+            RETURN
          ENDIF
       ELSE
          DO_WHICH_CODE_FRAG = 1
@@ -505,6 +512,7 @@
 
 ! **********************************************************************************************************************************
  2092 FORMAT(4X,A44,20X,I2,':',I2,':',I2,'.',I3)
+ 9991 FORMAT(' *ERROR  9991: PROGRAMMING ERROR IN SUBROUTINE ',A,': INVALID BUCKLING LOAD_ISTEP = ',I0)
 
  9995 FORMAT(/,' PROCESSING ENDED IN LINK ',I3,' DUE TO ABOVE ',I8,' ERRORS')
 

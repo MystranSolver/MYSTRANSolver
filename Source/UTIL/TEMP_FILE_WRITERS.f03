@@ -1438,6 +1438,7 @@ i_do:    DO I=1,NGRID
                   WRITE(F06,1327) SUBR_NAME,CHAR_SET
                   FATAL_ERR = FATAL_ERR + 1
                   CALL OUTA_HERE ( 'Y' )                   ! Coding error, so quit
+                  RETURN
                ENDIF
 
                IF (NUM_IN_SET > 0) THEN

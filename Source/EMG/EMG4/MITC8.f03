@@ -1346,21 +1346,26 @@
 
       ESH(:,:) = ZERO
 
-      DO IP=1,NTP
+      DO IP=1,8
          CALL MITC8_LOCAL_BASIS ( PR(IP), PS(IP), EL )
          E3 = MATMUL( EL(:,1:2), MATMUL( ET2, TRANSPOSE(EL(:,1:2)) ) )
          CALL MITC8_COVARIANT_BASIS ( PR(IP), PS(IP), ZERO, G0 )
-         IF (IP <= 8) THEN
-            CALL MITC8_COVARIANT_BASIS ( PR(IP), PS(IP), ONE , G1 )
-            GD(:,1:2) = G1(:,1:2) - G0(:,1:2)
-            EVM(1,1,IP) = DOT_PRODUCT( G0(:,1), MATMUL( E3, G0(:,1) ) )
-            EVM(2,1,IP) = DOT_PRODUCT( G0(:,2), MATMUL( E3, G0(:,2) ) )
-            EVM(3,1,IP) = TWO*DOT_PRODUCT( G0(:,1), MATMUL( E3, G0(:,2) ) )
-            EVB(1,1,IP) = TWO*DOT_PRODUCT( GD(:,1), MATMUL( E3, G0(:,1) ) )/EPROP(1)
-            EVB(2,1,IP) = TWO*DOT_PRODUCT( GD(:,2), MATMUL( E3, G0(:,2) ) )/EPROP(1)
-            EVB(3,1,IP) = TWO*( DOT_PRODUCT( GD(:,1), MATMUL( E3, G0(:,2) ) )                                                      &
-                              + DOT_PRODUCT( GD(:,2), MATMUL( E3, G0(:,1) ) ) )/EPROP(1)
-         ELSE IF (IP <= 14) THEN
+         CALL MITC8_COVARIANT_BASIS ( PR(IP), PS(IP), ONE , G1 )
+         GD(:,1:2) = G1(:,1:2) - G0(:,1:2)
+         EVM(1,1,IP) = DOT_PRODUCT( G0(:,1), MATMUL( E3, G0(:,1) ) )
+         EVM(2,1,IP) = DOT_PRODUCT( G0(:,2), MATMUL( E3, G0(:,2) ) )
+         EVM(3,1,IP) = TWO*DOT_PRODUCT( G0(:,1), MATMUL( E3, G0(:,2) ) )
+         EVB(1,1,IP) = TWO*DOT_PRODUCT( GD(:,1), MATMUL( E3, G0(:,1) ) )/EPROP(1)
+         EVB(2,1,IP) = TWO*DOT_PRODUCT( GD(:,2), MATMUL( E3, G0(:,2) ) )/EPROP(1)
+         EVB(3,1,IP) = TWO*( DOT_PRODUCT( GD(:,1), MATMUL( E3, G0(:,2) ) )                                                         &
+                           + DOT_PRODUCT( GD(:,2), MATMUL( E3, G0(:,1) ) ) )/EPROP(1)
+      ENDDO
+
+      DO IP=9,NTP
+         CALL MITC8_LOCAL_BASIS ( PR(IP), PS(IP), EL )
+         E3 = MATMUL( EL(:,1:2), MATMUL( ET2, TRANSPOSE(EL(:,1:2)) ) )
+         CALL MITC8_COVARIANT_BASIS ( PR(IP), PS(IP), ZERO, G0 )
+         IF (IP <= 14) THEN
             ESH(1,IP) = HALF*DOT_PRODUCT( G0(:,3), MATMUL( E3, G0(:,1) ) )
          ELSE
             ESH(1,IP) = HALF*DOT_PRODUCT( G0(:,3), MATMUL( E3, G0(:,2) ) )

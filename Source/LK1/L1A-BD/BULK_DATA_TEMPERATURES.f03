@@ -104,9 +104,9 @@
          ENDIF
       ENDDO
 
+      KEEP_IT = 'N'
       IF (JERR == 0) THEN                                  ! Overall format is OK
 
-         KEEP_IT = 'N'
          CALL I4FLD ( JCARD(2), JF(2), I4INP )             ! Read set ID
          IF (IERRFL(2) == 'N') THEN
             SID = I4INP

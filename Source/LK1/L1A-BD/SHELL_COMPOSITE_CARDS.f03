@@ -144,6 +144,8 @@
             FATAL_ERR = FATAL_ERR + 1
             WRITE (ERR,1196) JCARD(1), JCARD(2), JCARD(8)
             WRITE (F06,1196) JCARD(1), JCARD(2), JCARD(8)
+            INT41 = 0
+            INT42 = 0
 
          ELSE IF (TOKTYP == 'FL PT   ') THEN               ! -- Set keys based on "FL PT" number in material angle field
             NMATANGLE = NMATANGLE + 1
@@ -474,6 +476,8 @@
             FATAL_ERR = FATAL_ERR + 1
             WRITE (ERR,1196) JCARD(1), JCARD(2), JCARD(8)
             WRITE (F06,1196) JCARD(1), JCARD(2), JCARD(8)
+            INT41 = 0
+            INT42 = 0
 
           ELSE IF (TOKTYP == 'FL PT   ') THEN              ! -- Set keys based on "FL PT" number in material angle field
             NMATANGLE = NMATANGLE + 1
@@ -791,6 +795,8 @@
             FATAL_ERR = FATAL_ERR + 1
             WRITE (ERR,1196) JCARD(1), JCARD(2), JCARD(7)
             WRITE (F06,1196) JCARD(1), JCARD(2), JCARD(7)
+            INT41 = 0
+            INT42 = 0
 
          ELSE IF (TOKTYP == 'FL PT   ') THEN               ! -- Set keys based on "FL PT" number in material angle field
             NMATANGLE = NMATANGLE + 1
@@ -1409,8 +1415,8 @@
             PSHEAR(NPSHEAR,2) = MATERIAL_ID
          ELSE
             FATAL_ERR = FATAL_ERR + 1
-            WRITE(ERR,1193) JF(J),JCARD(1),MATERIAL_ID
-            WRITE(F06,1193) JF(J),JCARD(1),MATERIAL_ID
+            WRITE(ERR,1193) JF(3),JCARD(1),MATERIAL_ID
+            WRITE(F06,1193) JF(3),JCARD(1),MATERIAL_ID
          ENDIF
       ENDIF
 

@@ -1061,16 +1061,17 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  ERR, F06
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE PARAMS, ONLY                :  EPSIL, SUPINFO, TINY
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
 
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'CNT_NONZ_IN_FULL_MAT'
       CHARACTER(LEN=*), INTENT(IN)    :: MATIN_NAME        ! Name of the matrix
-      CHARACTER(LEN=*), INTENT(IN)    :: SYM               ! See above ('ALL' or 'UTR')
+      CHARACTER(LEN=*), INTENT(IN)    :: SYM               ! See above ('N' or 'Y')
 
       INTEGER(LONG), INTENT(IN)       :: NCOLS             ! Number of cols in the matrix
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in the matrix
@@ -1101,10 +1102,18 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
       NTERM_NONZERO = 0
 
+      IF ((SYM /= 'N') .AND. (SYM /= 'Y')) THEN
+         FATAL_ERR = FATAL_ERR + 1
+         WRITE(ERR,103) SUBR_NAME, SYM
+         WRITE(F06,103) SUBR_NAME, SYM
+         CALL OUTA_HERE ( 'Y' )
+         RETURN
+      ENDIF
+
       DO I=1,NROWS
          IF      (SYM == 'N') THEN
             JSTART = 1
-         ELSE IF (SYM == 'Y') THEN
+         ELSE
             JSTART = I
          ENDIF
          DO J=JSTART,NCOLS
@@ -1124,6 +1133,8 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
   102 FORMAT(' *INFORMATION: TERMS WHOSE ABS VALUE ARE < PARAM TINY =',1ES10.3,' ARE NOT INCLUDED IN MATRIX ',A,' IN SUBR ',A      &
                     ,/,14X,' AS THIS FULL MATRIX IS BEING CONVERTED TO A SPARSE MATRIX')
+
+  103 FORMAT(' *ERROR     : INVALID SYMMETRY FLAG IN SUBROUTINE ',A,': "',A,'"; EXPECTED Y OR N.')
 
 ! **********************************************************************************************************************************
 
@@ -1225,34 +1236,18 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       CHARACTER(LEN=*), INTENT(IN)    :: DATA_NAME_ShouldBe! Data set name that should be
       CHARACTER(LEN=*), INTENT(IN)    :: FILNAM            ! name of file data set was read from
 
-      INTEGER(LONG)                   :: I                 ! DO loop index
       INTEGER(LONG)                   :: NAME_Is_LEN       ! Length of DATA_NAME_Is       without trailing blanks
       INTEGER(LONG)                   :: NAME_ShouldBe_LEN ! Length of DATA_NAME_ShouldBe without trailing blanks
 
 ! **********************************************************************************************************************************
-      DO I=LEN(DATA_NAME_Is),1,-1
-         IF (DATA_NAME_Is(I:I) == ' ') THEN
-            CYCLE
-         ELSE
-            NAME_Is_LEN = I
-            EXIT
-         ENDIF
-      ENDDO
-
-      DO I=LEN(DATA_NAME_ShouldBe),1,-1
-         IF (DATA_NAME_ShouldBe(I:I) == ' ') THEN
-            CYCLE
-         ELSE
-            NAME_ShouldBe_LEN = I
-            EXIT
-         ENDIF
-      ENDDO
+      NAME_Is_LEN = LEN_TRIM(DATA_NAME_Is)
+      NAME_ShouldBe_LEN = LEN_TRIM(DATA_NAME_ShouldBe)
 
       WRITE(ERR,9001) DATA_NAME_ShouldBe(1:NAME_ShouldBe_LEN)
       CALL WRITE_FILNAM ( FILNAM, ERR, 15 )
       WRITE(ERR,9002) DATA_NAME_Is(1:NAME_Is_LEN)
 
-      WRITE(F06,9001) DATA_NAME_ShouldBe(1:NAME_Is_LEN)
+      WRITE(F06,9001) DATA_NAME_ShouldBe(1:NAME_ShouldBe_LEN)
       CALL WRITE_FILNAM ( FILNAM, F06, 15 )
       WRITE(F06,9002) DATA_NAME_Is(1:NAME_Is_LEN)
 
@@ -1290,24 +1285,12 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
       INTEGER(LONG)   , INTENT(IN)    :: INT1              ! Size of data variable that should have been read
       INTEGER(LONG)   , INTENT(IN)    :: INT2              ! Size of data variable read
-      INTEGER(LONG)                   :: I                 ! DO loop Index
       INTEGER(LONG)                   :: IEND1             ! Index
       INTEGER(LONG)                   :: IEND2             ! Index
 
 ! **********************************************************************************************************************************
-      DO I=LEN(FILNAM),1,-1
-         IF (FILNAM(I:I) /= ' ') THEN
-            IEND1 = I
-            EXIT
-         ENDIF
-      ENDDO
-
-      DO I=LEN(DATA_SET_NAME),1,-1
-         IF (DATA_SET_NAME(I:I) /= ' ') THEN
-            IEND2 = I
-            EXIT
-         ENDIF
-      ENDDO
+      IEND1 = LEN_TRIM(FILNAM)
+      IEND2 = LEN_TRIM(DATA_SET_NAME)
 
       WRITE(ERR,925) FILNAM(1:IEND1), DATA_SET_NAME(1:IEND2), DATA_NAME, INT1, INT2
       WRITE(F06,925) FILNAM(1:IEND1), DATA_SET_NAME(1:IEND2), DATA_NAME, INT1, INT2

@@ -1417,14 +1417,7 @@
 ! **********************************************************************************************************************************
 ! First, truncate trailing blanks in MESSAG
 
-      DO I=LEN(MESSAG),1,-1
-         IF (MESSAG(I:I) == ' ') THEN
-            CYCLE
-         ELSE
-            IEND = I
-            EXIT
-         ENDIF
-      ENDDO
+      IEND = LEN_TRIM(MESSAG)
 
 ! IOCHK < 0 is due to EOF/EOR during read. IOCHK > 0 is due to error during read.
 
@@ -1524,12 +1517,7 @@
 
 
 ! **********************************************************************************************************************************
-      DO I=FILE_NAM_MAXLEN,1,-1
-         IF (FILNAM(I:I) /= ' ') THEN
-            IEND = I
-            EXIT
-         ENDIF
-      ENDDO
+      IEND = LEN_TRIM(FILNAM(:MIN(LEN(FILNAM), FILE_NAM_MAXLEN)))
 
       DO I=1,2
          WRITE(OUNT(I),908) XTIME, STIME, FILNAM(1:IEND)
