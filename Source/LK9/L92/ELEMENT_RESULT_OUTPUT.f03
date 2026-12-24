@@ -782,8 +782,6 @@ elems_2: DO J = 1,NELE
 !                                                            (this can be > NUM_OGEL_ROWS since more than 1 row is written to OGEL
 !                                                            for ELFORCE(NODE) - elem nodal forces)
       INTEGER(LONG)                   :: NUM_PTS(METYPE)   ! Num diff force points for one element
-      integer(long)                   :: num_pcomp_elems   ! number of elements that are composites (used to prevent output of engr
-!                                                            forces for PCOMP elems until I fix that output)
 
                                                            ! Stress index (1 through 9) where poly fit err is max
       INTEGER(LONG)                   :: STRESS_OUT_ERR_INDEX(MAX_STRESS_POINTS)
@@ -841,27 +839,24 @@ elems_2: DO J = 1,NELE
          NELREQ(I) = 0
       ENDDO
 
-      num_pcomp_elems = 0                                  ! Remove lower case code when I fix engr force output for PCOMP's
+                                                           ! PCOMP shells are included: their engineering forces are the laminate
+                                                           ! resultants (all plies integrated, PLY_NUM = 0), printed in the same
+                                                           ! table as the PSHELL elements of that type, as MSC and NX do.
       DO I=1,METYPE
          DO J=1,NELE
             IF((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'QUAD8') .OR.                     &
                (ETYPE(J)(1:5) == 'SHEAR') .OR. (ETYPE(J)(1:6) == 'USERIN') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
                IF (ETYPE(J) == ELMTYP(I)) THEN
-                  call is_elem_pcomp_props ( j )
-                  if (pcomp_props == 'N') then
-                     IF ((FORC_LOC == 'CORNER  ') .OR.                                                                             &
-                         (ETYPE(J)(1:5) == 'QUAD8') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
-                        NUM_PTS(I) = NUM_SEi(I)
-                     ELSE
-                        NUM_PTS(I) = 1
-                     ENDIF
-                     ELOUT_ELFE = IAND(ELOUT(J,INT_SC_NUM),IBIT(ELOUT_ELFE_BIT))
-                     IF (ELOUT_ELFE > 0) THEN
-                        NELREQ(I) = NELREQ(I) + NUM_PTS(I)
-                     ENDIF
-                  else
-                     num_pcomp_elems = num_pcomp_elems + 1
-                  endif
+                  IF ((FORC_LOC == 'CORNER  ') .OR.                                                                                &
+                      (ETYPE(J)(1:5) == 'QUAD8') .OR. (ETYPE(J)(1:5) == 'TRIA6')) THEN
+                     NUM_PTS(I) = NUM_SEi(I)
+                  ELSE
+                     NUM_PTS(I) = 1
+                  ENDIF
+                  ELOUT_ELFE = IAND(ELOUT(J,INT_SC_NUM),IBIT(ELOUT_ELFE_BIT))
+                  IF (ELOUT_ELFE > 0) THEN
+                     NELREQ(I) = NELREQ(I) + NUM_PTS(I)
+                  ENDIF
                ENDIF
             ENDIF
          ENDDO
@@ -888,8 +883,6 @@ reqs3:DO I=1,METYPE
          NUM_OGEL = 0
 
 elems_3: DO J = 1,NELE
-            call is_elem_pcomp_props ( j )                 ! Remove lower case code when I fix engr force output for PCOMP's
-            if (pcomp_props == 'N') then
                EID   = EDAT(EPNT(J))
                TYPE  = ETYPE(J)
                IF((ETYPE(J)(1:5) == 'TRIA3') .OR. (ETYPE(J)(1:5) == 'QUAD4') .OR. (ETYPE(J)(1:5) == 'QUAD8') .OR.                  &
@@ -999,7 +992,6 @@ elems_3: DO J = 1,NELE
                      ENDIF
                   ENDIF
                ENDIF
-            ENDIF
          ENDDO elems_3
       ENDDO reqs3
 

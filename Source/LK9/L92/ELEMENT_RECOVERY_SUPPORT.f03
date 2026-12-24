@@ -59,7 +59,8 @@
       USE CONSTANTS_1, ONLY           :  ZERO, one, TWO, FOUR, NINE
       USE MODEL_STUF, ONLY            :  ALPVEC, BE1, BE2, BE3, DT, EM, EB, ES, ET, ELDOF, PEL, PHI_SQ, STRAIN, STRESS, SUBLOD,    &
                                          TREF, TYPE, UEL, UEB, SE1, SE2, SE3, STE1, STE2, STE3, ELGP, ISOLID,                      &
-                                         FCONV, PCOMP_PROPS, SHELL_B, SHELL_D, SHELL_BALP, SHELL_MB_COUPLING, TPLY, ZPLY
+                                         FCONV, PCOMP_PROPS, PLY_NUM, SHELL_B, SHELL_D, SHELL_BALP, SHELL_MB_COUPLING, TPLY, ZPLY,  &
+                                         SHELL_A, SHELL_T, SHELL_AALP, SHELL_DALP
       USE DEBUG_PARAMETERS
       USE PARAMS, ONLY                :  STR_CID, QUAD4TYP, TRIA3TYP
       USE MITC_STUF, ONLY             :  THERM_KAPPA, THERM_EPSM, THERM_GAM, THERM_EPSM_B, THERM_EPSM_4, THERM_KAPPA_4, MSTRPT
@@ -91,6 +92,7 @@
       REAL(DOUBLE)                    :: DUM33(3)          ! Array used in an intermediate calc
       REAL(DOUBLE)                    :: ET3(3,3)          ! Material matrix ET expanded TO 3x3
       REAL(DOUBLE)                    :: STRAIN1(3)        ! 1st 3 rows of array STRAIN
+      REAL(DOUBLE)                    :: STRAIN1_MID(3)    ! PCOMP membrane strain at the laminate reference surface
       REAL(DOUBLE)                    :: STRAIN2(3)        ! 2nd 3 rows of array STRAIN
       REAL(DOUBLE)                    :: STRAIN3(3)        ! 3rd 3 rows of array STRAIN
       REAL(DOUBLE)                    :: STRESS1(3)        ! 1st 3 rows of array STRESS
@@ -105,6 +107,7 @@
       REAL(DOUBLE)                    :: STRESS2_MECH(3)   ! Part of array STRESS2
       REAL(DOUBLE)                    :: STRESS3_MECH(3)   ! Part of array STRESS3
       REAL(DOUBLE)                    :: TBAR              ! Average elem temperature
+      REAL(DOUBLE)                    :: TBAR_MID          ! PCOMP temperature at the laminate reference surface
       REAL(DOUBLE)                    :: STR_TENSOR(3,3)   ! 2D stress or strain tensor
 
 
@@ -412,6 +415,45 @@
                   STRESS(I)   = STRESS(I)   + DUM31(I)/FCONV(1)
                   STRESS(I+3) = STRESS(I+3) - DUM32(I)/FCONV(2)
                ENDDO
+            ENDIF
+         ENDIF
+
+                                                           ! PCOMP with PLY_NUM = 0 (all plies integrated; used for the element
+                                                           ! engineering forces). EM, EB, ET hold the last ply's material here, not
+                                                           ! a laminate average, so the resultants are formed from the laminate
+                                                           ! matrices: N = [A]{e} + [B]{k}, M = [B]{e} + [D]{k}, Q = [T]{g}. They
+                                                           ! are stored divided by FCONV (subr SHELL_ENGR_FORCE_OGEL multiplies them
+                                                           ! back), with the same sign convention as the PSHELL MID4 block above.
+         IF ((PCOMP_PROPS == 'Y') .AND. (PLY_NUM == 0)) THEN
+                                                           ! The recovery strains and temperature are shifted to the last ply's
+                                                           ! mid-plane; laminate resultants require values at the reference surface.
+            STRAIN1_MID = STRAIN1
+            IF ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ')) THEN
+               STRAIN1_MID = STRAIN1_MID - ZPLY*STRAIN2
+            ENDIF
+            TBAR_MID = TBAR
+            IF ((SUBLOD(INT_SC_NUM,2) > 0) .AND. (.NOT.PRESENT(TEMP_Z)) .AND.                                         &
+                ((TYPE == 'TRIA6   ') .OR. (TYPE == 'QUAD8   ') .OR. (TYPE(1:5) == 'TRIA3') .OR. (TYPE(1:5) == 'QUAD4'))) THEN
+               TBAR_MID = TBAR_MID - ZPLY*DT(ELGP+1,JTSUB)
+            ENDIF
+            IF ((DABS(FCONV(1)) > ZERO) .AND. (DABS(FCONV(2)) > ZERO)) THEN
+               DUM31 = MATMUL(SHELL_A, STRAIN1_MID) + MATMUL(SHELL_B, STRAIN2)
+               DUM32 = MATMUL(SHELL_B, STRAIN1_MID)
+               DUM33 = MATMUL(SHELL_D, STRAIN2)
+               IF (SUBLOD(INT_SC_NUM,2) > 0) THEN          ! Less the thermal resultants of a uniform change and a gradient
+                  DUM31 = DUM31 - SHELL_AALP*(TBAR_MID - TREF(1)) - SHELL_BALP*DT(ELGP+1,JTSUB)
+                  DUM32 = DUM32 - SHELL_BALP*(TBAR_MID - TREF(1))
+                  DUM33 = DUM33 - SHELL_DALP*DT(ELGP+1,JTSUB)
+               ENDIF
+               DO I=1,3
+                  STRESS(I)   =  DUM31(I)/FCONV(1)
+                  STRESS(I+3) = -DUM33(I)/FCONV(2) - DUM32(I)/FCONV(2)
+               ENDDO
+            ENDIF
+            IF (DABS(FCONV(3)) > ZERO) THEN
+               STRESS(7) = PHI_SQ*(SHELL_T(1,1)*STRAIN3(1) + SHELL_T(1,2)*STRAIN3(2))/FCONV(3)
+               STRESS(8) = PHI_SQ*(SHELL_T(2,1)*STRAIN3(1) + SHELL_T(2,2)*STRAIN3(2))/FCONV(3)
+               STRESS(9) = ZERO
             ENDIF
          ENDIF
 
