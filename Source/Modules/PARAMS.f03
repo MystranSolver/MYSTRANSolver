@@ -225,7 +225,7 @@
       INTEGER(LONG)            :: OTMSKIP        =     0     ! Number of lines to skip between segments of OTM text file output
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      INTEGER(LONG)            :: PBARLDEC       =     5     ! Num of dec digits when writing PBAR equivs for PBARL entry real data
+      INTEGER(LONG)            :: PBARLDEC       =     5     ! Retained for input compatibility; no effect on output
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       CHARACTER(  1*BYTE)      :: PBARLSHR       = 'Y'       ! Include K1, K2 for PBAR equiv to PBARL BAR props

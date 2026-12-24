@@ -1797,14 +1797,6 @@ D_do1:   DO J=2,9                                          ! --- Read cross-sect
 
       ENDIF
 
-! Write PBAR equivalent Bulk Data entries:
-!
-!     IF (ECHO(1:4) /= 'NONE') THEN
-!        CALL WRITE_PBAR_EQUIV
-!     ENDIF
-!
-
-
       RETURN
 
 ! **********************************************************************************************************************************
@@ -1831,113 +1823,6 @@ D_do1:   DO J=2,9                                          ! --- Read cross-sect
 ! **********************************************************************************************************************************
 
       CONTAINS
-
-! ##################################################################################################################################
-
-      SUBROUTINE WRITE_PBAR_EQUIV
-
-      USE PARAMS, ONLY                :  PBARLDEC, PBARLSHR
-      USE SCONTR, ONLY                :  JCARD_LEN
-
-      IMPLICIT NONE
-
-      CHARACTER( 6*BYTE)              :: FMT0              ! Format used in writing data to char array ICARD
-      CHARACTER( 8*BYTE)              :: FMT1              ! Format used in writing data to char array ICARD
-      CHARACTER(LEN=JCARD_LEN)        :: ICARD(2:9)        ! Char array for fields 2-9 of equiv PBAR B.D. entries
-
-! **********************************************************************************************************************************
-      WRITE(F06,101)
-      WRITE(F06,102) ID
-      WRITE(F06,104)
-
-      FMT0 = '(8X)'
-
-      IF      (PBARLDEC == 0) THEN
-         FMT1 = '(F8.0)'
-      ELSE IF (PBARLDEC == 1) THEN
-         FMT1 = '(F8.1)'
-      ELSE IF (PBARLDEC == 2) THEN
-         FMT1 = '(F8.2)'
-      ELSE IF (PBARLDEC == 3) THEN
-         FMT1 = '(F8.3)'
-      ELSE IF (PBARLDEC == 4) THEN
-         FMT1 = '(F8.4)'
-      ELSE IF (PBARLDEC == 5) THEN
-         FMT1 = '(F8.5)'
-      ELSE IF (PBARLDEC == 6) THEN
-         FMT1 = '(F8.6)'
-      ELSE
-         FMT1 = FMT0                                       ! Write blank fields if PBARLDEC is not caught being out of range 0-6
-      ENDIF
-
-      WRITE(ICARD(2),201)  PROP_ID   ;   CALL LEFT_ADJ_BDFLD ( ICARD(2) )
-      WRITE(ICARD(3),201)  MATL_ID   ;   CALL LEFT_ADJ_BDFLD ( ICARD(3) )
-      WRITE(ICARD(4),FMT1) AREA      ;   CALL LEFT_ADJ_BDFLD ( ICARD(4) )
-      WRITE(ICARD(5),FMT1) I1;       ;   CALL LEFT_ADJ_BDFLD ( ICARD(5) )
-      WRITE(ICARD(6),FMT1) I2;       ;   CALL LEFT_ADJ_BDFLD ( ICARD(6) )
-      WRITE(ICARD(7),FMT1) JTOR;     ;   CALL LEFT_ADJ_BDFLD ( ICARD(7) )
-      WRITE(ICARD(8),FMT1) NSM;      ;   CALL LEFT_ADJ_BDFLD ( ICARD(8) )
-      WRITE(ICARD(9),FMT0)
-      WRITE(F06,301) (ICARD(I),I=2,8)                      ! Write parent entry
-
-      WRITE(ICARD(2),FMT1) Y(1)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(2) )
-      WRITE(ICARD(3),FMT1) Z(1)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(3) )
-      WRITE(ICARD(4),FMT1) Y(2)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(4) )
-      WRITE(ICARD(5),FMT1) Z(2)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(5) )
-      WRITE(ICARD(6),FMT1) Y(3)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(6) )
-      WRITE(ICARD(7),FMT1) Z(3)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(7) )
-      WRITE(ICARD(8),FMT1) Y(4)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(8) )
-      WRITE(ICARD(9),FMT1) Z(4)      ;   CALL LEFT_ADJ_BDFLD ( ICARD(9) )
-      WRITE(F06,302) (ICARD(I),I=2,9)                      ! Write 1st cont entry
-
-      IF (PBARLSHR == 'Y') THEN                            ! Don't write K1, K2 if param PBARLSHR = 'N'
-         WRITE(ICARD(2),FMT1) K1     ;   CALL LEFT_ADJ_BDFLD ( ICARD(2) )
-         WRITE(ICARD(3),FMT1) K2     ;   CALL LEFT_ADJ_BDFLD ( ICARD(3) )
-      ELSE
-         WRITE(ICARD(2),FMT0)        ;   CALL LEFT_ADJ_BDFLD ( ICARD(2) )
-         WRITE(ICARD(3),FMT0)        ;   CALL LEFT_ADJ_BDFLD ( ICARD(3) )
-      ENDIF
-      WRITE(ICARD(4),FMT1) I12       ;   CALL LEFT_ADJ_BDFLD ( ICARD(4) )
-      WRITE(ICARD(5),FMT0)
-      WRITE(ICARD(6),FMT0)
-      WRITE(ICARD(7),FMT0)
-      WRITE(ICARD(8),FMT0)
-      WRITE(ICARD(9),FMT0)
-      IF ((PBARLSHR == 'Y') .OR. (DABS(I12) > 0)) THEN     ! Only write 2nd cont entry if we want K1, K2 included or I12 is /= 0.
-         WRITE(F06,302) (ICARD(I),I=2,9)
-      ENDIF
-
-      WRITE(F06,101)
-
-! **********************************************************************************************************************************
-  101 FORMAT('$*******************************************************************************')
-
-  102 FORMAT('$ PBAR equivalent for PBARL ',A)
-
-  104 FORMAT('$--1---|-------2-------|-------3-------|-------4-------|-------5-------|-------6-------|-------7-------|-------8---',&
-                 '----|-------9-------|--10---|')
-
-  201 FORMAT(I8)
-
-  210 FORMAT(F8.0)
-
-  211 FORMAT(F8.1)
-
-  212 FORMAT(F8.2)
-
-  213 FORMAT(F8.3)
-
-  214 FORMAT(F8.4)
-
-  215 FORMAT(F8.5)
-
-  216 FORMAT(F8.6)
-
-  301 FORMAT('PBAR    ',7A8)
-
-  302 FORMAT('        ',8A8)
-
-      END SUBROUTINE WRITE_PBAR_EQUIV
 
 ! ##################################################################################################################################
 

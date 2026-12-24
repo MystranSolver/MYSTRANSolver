@@ -1318,7 +1318,7 @@
          CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
          CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
 
-! PBARLDEC is the the number of decimal digits to use when writing the PBAR equivalents for PBARL entry real data
+! PBARLDEC is retained for input compatibility; it has no effect on output.
 
       ELSE IF (JCARD(2)(1:8) == 'PBARLDEC') THEN
          PARNAM = 'PBARLDEC'

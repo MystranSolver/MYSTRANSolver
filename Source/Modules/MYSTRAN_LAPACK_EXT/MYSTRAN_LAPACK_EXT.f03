@@ -209,7 +209,7 @@
       PARAMETER          ( ZERO = 0.0D+0, ONE = 1.0D+0 )
 !     ..
 !     .. Local Scalars ..
-      LOGICAL            ALLEIG, INDEIG, UPPER, VALEIG, WANTZ
+      LOGICAL            ALLEIG, INDEIG, LOWER, NOJOB, UPPER, VALEIG, WANTZ
       CHARACTER          ORDER, VECT
       INTEGER            I, IINFO, INDD, INDE, INDEE, INDIBL, INDISP,   &
      &                   INDIWO, INDWRK, ITMP1, J, JJ, NSPLIT
@@ -240,13 +240,15 @@
       ALLEIG = LSAME( RANGE, 'A' )
       VALEIG = LSAME( RANGE, 'V' )
       INDEIG = LSAME( RANGE, 'I' )
+      NOJOB  = LSAME( JOBZ,  'N' )
+      LOWER  = LSAME( UPLO,  'L' )
 
       INFO = 0
-      IF( .NOT.( WANTZ .OR. LSAME( JOBZ, 'N' ) ) ) THEN
+      IF( .NOT.( WANTZ .OR. NOJOB ) ) THEN
          INFO = -1
       ELSE IF( .NOT.( ALLEIG .OR. VALEIG .OR. INDEIG ) ) THEN
          INFO = -2
-      ELSE IF( .NOT.( UPPER .OR. LSAME( UPLO, 'L' ) ) ) THEN
+      ELSE IF( .NOT.( UPPER .OR. LOWER ) ) THEN
          INFO = -3
       ELSE IF( N.LT.0 ) THEN
          INFO = -4

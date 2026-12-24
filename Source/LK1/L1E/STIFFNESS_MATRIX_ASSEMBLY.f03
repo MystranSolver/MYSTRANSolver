@@ -344,47 +344,6 @@ kgg_cols:   DO K=KSTART,ELDOF
 
       END SUBROUTINE ESP0_3
 
-! ##################################################################################################################################
-
-      SUBROUTINE DUMPSTF0 ( WHAT, J, K, KGG_ROW, KGG_COL )
-
-! Prints out info on the formulation of stiffness arrays for subr ESP0_3 which estimates LTERM for subr ESP
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
-      USE MODEL_STUF, ONLY            :  EID
-
-      IMPLICIT NONE
-
-      CHARACTER(1*BYTE), INTENT(IN)   :: WHAT              ! Indicator of where this subr was called from in subr ESP0_3
-
-      INTEGER(LONG)    , INTENT(IN)   :: J                 ! Row number of elem stiff matrix term, KE(J,K)
-      INTEGER(LONG)    , INTENT(IN)   :: K                 ! Col number of elem stiff matrix term, KE(J,K)
-      INTEGER(LONG)    , INTENT(IN)   :: KGG_COL           ! Row number of KGG matrix where KE(J,K) goes
-      INTEGER(LONG)    , INTENT(IN)   :: KGG_ROW           ! Col number of KGG matrix where KE(J,K) goes
-
-! **********************************************************************************************************************************
-      IF      (WHAT == '0') THEN
-
-         WRITE(F06,8910)
-
-      ELSE IF (WHAT == 'A') THEN
-
-         WRITE(F06,8930) EID, J, K, KGG_ROW, KGG_COL
-
-      ENDIF
-
-      RETURN
-
-! **********************************************************************************************************************************
- 8910 FORMAT(1X,'     ELEM        J        K  KGG_ROW  KGG_COL')
-
- 8930 FORMAT(1X,'A',I8,I8,I8,I8,I8)
-
-! **********************************************************************************************************************************
-
-      END SUBROUTINE DUMPSTF0
-
       END SUBROUTINE ESP0
 
 
