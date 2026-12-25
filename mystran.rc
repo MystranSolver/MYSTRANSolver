@@ -1,8 +1,8 @@
 #include <winver.h>
 
 1 VERSIONINFO
-FILEVERSION 19,0,0,0
-PRODUCTVERSION 19,0,0,0
+FILEVERSION 20,0,0,0
+PRODUCTVERSION 20,0,0,0
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 #ifdef _DEBUG
 FILEFLAGS VS_FF_DEBUG
@@ -19,9 +19,9 @@ BEGIN
     BLOCK "040904E4"
     BEGIN
       VALUE "FileDescription", "MYSTRAN Finite Element Solver"
-      VALUE "FileVersion", "19.0.0"
+      VALUE "FileVersion", "20.0.0"
       VALUE "ProductName", "MYSTRAN"
-      VALUE "ProductVersion", "19.0.0"
+      VALUE "ProductVersion", "20.0.0"
       VALUE "CompanyName", "The MYSTRAN Project"
       VALUE "OriginalFilename", "mystran.exe"
       VALUE "InternalName", "mystran"
