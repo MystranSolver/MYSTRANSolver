@@ -25,12 +25,17 @@
 
 ! End MIT license text.
 
+      MODULE DSBAND_PREFAC_MOD
+      IMPLICIT NONE
+      PRIVATE
+      PUBLIC :: DSBAND_PREFAC
+      CONTAINS
 c
 c     DSBAND_PREFAC: Version of DSBAND that assumes the matrix has already been factored.
 c
 c     For BANDED solver: RFAC must contain the factored form (output from dgbtrf/dpbtrf)
 c                        IWORK must contain the pivot indices from factorization
-c     For SPARSE solver: SLU_FACTORS must be set up by prior call to SYM_MAT_DECOMP_SUPRLU
+c     For SPARSE solver: factors must be set up by SYM_MAT_DECOMP_SPARSE
 c
 c     This routine is used by EIG_LANCZOS_ARPACK_ADAPTIVE to avoid re-factoring the same
 c     matrix when iterating with increasing NEV values.
@@ -47,7 +52,7 @@ c
      &                                   NTERM_KMSMn, NTERM_ALL
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  EIG_MSGLVL, EIG_LAP_MAT_TYPE
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
       USE PARAMS, ONLY                :  SOLLIB
       USE SPARSE_MATRICES, ONLY       :  I_KLLDn, J_KLLDn, KLLDn,
      &                                   I_MLLn , J_MLLn , MLLn,
@@ -55,10 +60,9 @@ c
 
       USE ARPACK_LANCZOS_EIG, ONLY    :  dsaupd, dseupd, cr13_a
 
-      USE OURTIM_Interface
-      USE MATMULT_SFF_Interface
-      USE ARPACK_INFO_MSG_Interface
-      USE FBS_SUPRLU_Interface
+      USE SPARSE_FULL_MULTIPLICATION, ONLY: MATMULT_SFF
+      USE ARPACK_DIAGNOSTICS, ONLY : ARPACK_INFO_MSG
+      USE SPARSE_SOLVER_ADAPTERS, ONLY     :  FBS_SPARSE
 
       IMPLICIT NONE
 
@@ -89,8 +93,8 @@ c
       real(double)
      &                 d(*), resid(*), v(ldv,*), z(ldz,*),
      &                 rfac(lda,*), workd(*), workl(*)
-      integer nev_user
-      real(double) eig_old(n)
+      integer nev_user, numout
+      real(double) eig_old(n), eig_pc(n)
 
       integer iter, iter_old
 
@@ -131,6 +135,7 @@ c
       enddo
 
       nev_user = nev
+      numout = 0
 
 c     %----------------------------------------------------------------%
 c     | Set type of the problem to be solved.                          |
@@ -184,7 +189,7 @@ c     %-------------------------------------------------------------------%
 c     | FACTORIZATION IS SKIPPED IN THIS VERSION.                         |
 c     | The caller must ensure that:                                      |
 c     |   - For BANDED: RFAC contains factored matrix, IWORK has pivots   |
-c     |   - For SPARSE: SLU_FACTORS is set up from SYM_MAT_DECOMP_SUPRLU  |
+c     |   - For SPARSE: SYM_MAT_DECOMP_SPARSE has set up the factors     |
 c     %-------------------------------------------------------------------%
 
       IF (EIG_MSGLVL > 0) THEN
@@ -222,6 +227,7 @@ c     |  M A I N   L O O P (reverse communication) |
 c     %--------------------------------------------%
 c
       iter_old          = 0
+      iter              = 0
       dsaupd_loop_count = 0
       write(sc1, * )
   90  continue
@@ -232,10 +238,10 @@ c
      &                    eig_lap_mat_type(1:3)
       ENDIF
 c
-      iter = 0
       call dsaupd ( ido, bmat, n, which, nev, tol, resid, ncv,
      &              v, ldv, iparam, ipntr, workd, workl, lworkl,
-     &              info, nev_user, sigma, eig_old, iter, piters )
+     &              info, nev_user, sigma, eig_old, iter, piters,
+     &              eig_pc, numout )
 c
       if (iter > iter_old) then
          dsaupd_loop_count = 1
@@ -281,10 +287,10 @@ c
      &         KLLDn_DIAG,MLLn_DIAG,KMSMn_DIAG,WORKD1,WORKD2,RFAC,IMID)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -343,10 +349,10 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB_PREFAC(1,N,IDO,IPNTR,
      &         KLLDn_DIAG,MLLn_DIAG,KMSMn_DIAG,WORKD1,WORKD2,RFAC,IMID)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -408,10 +414,10 @@ c
      &         KLLDn_DIAG,MLLn_DIAG,KMSMn_DIAG,WORKD1,WORKD2,RFAC,IMID)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -450,10 +456,10 @@ c
 
             call dcopy(n, workd(ipntr(3)), 1, workd(ipntr(2)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -727,3 +733,5 @@ c
       END SUBROUTINE ARP_DEB_PREFAC
 
       end subroutine dsband_prefac
+
+      END MODULE DSBAND_PREFAC_MOD

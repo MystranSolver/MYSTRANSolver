@@ -61,7 +61,8 @@ NOTE: Default values of parameters are: N for Char, 0 for Int and 0.0 for real
 |         | Int  | Field 8: Format for how to write the comp numbers (1 thru 6) for each grid of the CUSERIN elem. If 0, write them in compact form (e.g. 1356). If > 0 write them in expanded form (1 3 56), default = 0 |
 | DARPACK | Int | Default = 2  |
 |         |     | how many extra modes to find above EIG_N2 on the EIGRL entry. These few  highest mode are not used due to difficulty with getting good GP force balance.  |
-| DELBAN | Int | Default 1. If equal to 1 delete the bandit output files on exit  |
+| GRIDSEQ | Char | Default = INPUT. GRID uses numerical grid order; INPUT uses input order. BANDIT is no longer supported and is rejected. |
+| SETLKTK | Int | Values 1 and 2 use the same estimate as 0 because BANDIT is no longer available. Value 3 is unsupported and rejected; use 0 for a conservative estimate. |
 | EIGESTL | Int | Default 5000  |
 |         |     | For eigenvalue problems by the Lanczos method, if the number of L-set DOF’s exceed EIGESTL the method for specifying the search range will be changed from F1 to F2 to N (see EIGRL Bulk Data entry) to avoid excessive run times (since the code to estimate the number of eigens in the F1 to F2 range can be excessive).  |
 | EIGNORM2 | Char | Default = N.  If 'Y' then eigenvectors will be renormalized a last time by multiplying by a set of scale factors (1 per eigenvector) supplied in a file with the same name as the input file and extension 'EIN' (if it exists) |
@@ -79,3 +80,7 @@ NOTE: Default values of parameters are: N for Char, 0 for Int and 0.0 for real
 |          |      | 5) EPSIL(5) (default 1.x10-6) is used in BAR and ROD margin of safety calculations.  If a stress magnitude is less than EPSIL(5) a 1.x1010 margin of safety will printed out for that stress (in other words, an infinite margin of safety) |
 |          |      | 6) EPSIL(6) (default 1.x10-15) is used in BAR margin of safety calculations
 | EQCHECK  | Int  | Field 3: Default = 0 (basic origin) or reference grid to use in calculating the rigid body displacement matrix for the equilibrium check |
+| COUPMASS | Int | Default = -1. For CQUAD4, CTRIA3, CTRIA6 and CQUAD8, values <= 0 use lumped mass in all solutions; values > 0 use consistent mass in modal analysis and row-sum lumping otherwise. CQUAD8 lumped mass is assigned to its midside grids. Other element types retain their existing mass behavior. |
+| K6ROT | Real | Default = 100. Scales the drilling penalty stiffness for CQUAD4 and CTRIA3; set to 0 to disable it. It has no effect on CTRIA6 or CQUAD8. |
+| QUAD4TYP | Char | Default = MITC4+. Selects the QUAD4 formulation: MITC4+, MIN4 or MIN4T. |
+| TRIA6TYP | Char | Default = MITC6. Selects the CTRIA6 transverse shear field: MITC6 or MITC6B. |

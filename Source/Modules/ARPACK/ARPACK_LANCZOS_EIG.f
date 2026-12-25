@@ -7,14 +7,16 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
       USE MODEL_STUF, ONLY            :  EIG_MSGLVL
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS, SLU_INFO
+      USE SuperLU_STUF, ONLY          :  SLU_INFO
       USE PARAMS, ONLY                :  SOLLIB
       USE ARPACK_UTIL
+      USE SPARSE_SOLVER_ADAPTERS, ONLY       :  FBS_SPARSE,                                  &
+     &                                   SYM_MAT_DECOMP_SPARSE
 
-      USE OURTIM_Interface
-      USE MATMULT_SFF_Interface
-      USE ARPACK_INFO_MSG_Interface
-      USE LINK_MESSAGE_Interface
+      USE DATE_TIME_UTILS, ONLY     : OURTIM
+      USE SPARSE_FULL_MULTIPLICATION, ONLY: MATMULT_SFF
+      USE ARPACK_DIAGNOSTICS, ONLY : ARPACK_INFO_MSG
+      USE DIAGNOSTICS_MEMORY_REPORTING, ONLY: LINK_MESSAGE
 
       character(1*byte), parameter   :: cr13_a = char(13)
       CHARACTER(44*BYTE)             :: MODNAM1            ! Name to write to screen to describe module being run.
@@ -532,8 +534,8 @@ c
      &                 d(*), resid(*), v(ldv,*), z(ldz,*),
      &                 rfac(lda,*), workd(*), workl(*)
 ! B 05/24/04 //////////////////////////////////////////////////////////B
-      integer nev_user
-      real(double) eig_old(n)
+      integer nev_user, numout
+      real(double) eig_old(n), eig_pc(n)
 ! E ///////////////////////////////////////////////////////////////////E
 
 ! B 06/08/08 //////////////////////////////////////////////////////////B
@@ -589,6 +591,7 @@ c
       enddo
 
       nev_user = nev
+      numout = 0
 
 ! E ///////////////////////////////////////////////////////////////////E
 
@@ -659,11 +662,11 @@ c        | and Call LAPACK routine dpbtrf to factor rfac|
 c        %----------------------------------------------%
 c
 
-         IF(SOLLIB(1:6) == 'SPARSE') THEN
+         IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             !todo not sure about MATIN_SET = 'L '
             SLU_INFO = 0
-            call SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME , 'KMSM',  'L ',
+            call SYM_MAT_DECOMP_SPARSE ( SUBR_NAME , 'KMSM',  'L ',
      &                                   n, NTERM_KMSMn, I_KMSMn,
      &                                   J_KMSMn,  KMSMn,  SLU_INFO )
 
@@ -705,11 +708,11 @@ c        | Construct and factor (A - sigma*M). |
 c        %-------------------------------------%
 c
 
-         IF(SOLLIB(1:6) == 'SPARSE') THEN
+         IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
             !todo not sure about MATIN_SET = 'L '
             SLU_INFO = 0
-            call SYM_MAT_DECOMP_SUPRLU ( SUBR_NAME , 'KMSM',  'L ',
+            call SYM_MAT_DECOMP_SPARSE ( SUBR_NAME , 'KMSM',  'L ',
      &                                   n, NTERM_KMSMn, I_KMSMn,
      &                                   J_KMSMn,  KMSMn,  SLU_INFO )
 
@@ -774,6 +777,7 @@ c     |  M A I N   L O O P (reverse communication) |
 c     %--------------------------------------------%
 c
       iter_old          = 0
+      iter              = 0
       dsaupd_loop_count = 0
       write(sc1, * )
   90  continue
@@ -784,9 +788,6 @@ c
      &                    eig_lap_mat_type(1:3)
       ENDIF
 c
-! B 04/16/10 //////////////////////////////////////////////////////////B
-      iter = 0
-! E ///////////////////////////////////////////////////////////////////E
       call dsaupd ( ido, bmat, n, which, nev, tol, resid, ncv,
      &              v, ldv, iparam, ipntr, workd, workl, lworkl,
 ! B 05/24/04 //////////////////////////////////////////////////////////B
@@ -794,7 +795,8 @@ c
 !    &              info, nev_user, sigma, eig_old )
 ! E ///////////////////////////////////////////////////////////////////E
 ! B 06/08/08 //////////////////////////////////////////////////////////B
-     &              info, nev_user, sigma, eig_old, iter, piters )
+     &              info, nev_user, sigma, eig_old, iter, piters,
+     &              eig_pc, numout )
 ! E ///////////////////////////////////////////////////////////////////E
 c
       if (iter > iter_old) then
@@ -841,10 +843,10 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -901,10 +903,10 @@ c
             enddo
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -964,10 +966,10 @@ c
             IF (EIG_MSGLVL > 0) CALL ARP_DEB(1,N,IDO,IPNTR)
             call dcopy(n, workd(ipntr(2)), 1, workd(ipntr(1)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -1005,10 +1007,10 @@ c
 
             call dcopy(n, workd(ipntr(3)), 1, workd(ipntr(2)), 1)
 
-            IF(SOLLIB(1:6) == 'SPARSE') THEN
+            IF(SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
 
                SLU_INFO = 0
-               call FBS_SUPRLU ( SUBR_NAME, 'KMSMn', n,
+               call FBS_SPARSE ( SUBR_NAME, 'KMSMn', n,
      &                        NTERM_KMSMn, I_KMSMn, J_KMSMn, KMSMn,
      &                        0, workd(ipntr(2)), SLU_INFO )
 
@@ -1690,7 +1692,7 @@ c
 ! E ///////////////////////////////////////////////////////////////////E
 ! B 06/08/08 //////////////////////////////////////////////////////////B
      &     ipntr, workd, workl, lworkl, info, nev_user, sigma, eig_old,
-     &     iter, piters )
+     &     iter, piters, eig_pc, numout )
 ! E ///////////////////////////////////////////////////////////////////E
 
 
@@ -1699,8 +1701,8 @@ c
 ! E ///////////////////////////////////////////////////////////////////E
 
 ! B 05/24/04 //////////////////////////////////////////////////////////B
-      integer n, nev_user
-      real(double) sigma, eig_old(n)
+      integer n, nev_user, numout
+      real(double) sigma, eig_old(n), eig_pc(n)
 ! E ///////////////////////////////////////////////////////////////////E
 
 ! B 11/30/09 //////////////////////////////////////////////////////////B
@@ -1913,7 +1915,8 @@ c
 !    &     info )
 !    &     info, nev_user, sigma, eig_old )
 ! B 06/08/08 //////////////////////////////////////////////////////////B
-     &     info, nev_user, sigma, eig_old, iter, piters )
+     &     info, nev_user, sigma, eig_old, iter, piters,
+     &     eig_pc, numout )
 
 ! E ///////////////////////////////////////////////////////////////////E
 c
@@ -2523,7 +2526,7 @@ c
          numcnv = 0
          do 11 j = 1,ncv
             temp1 = max(eps23, abs(workl(irz+ncv-j)) )
-            jj = workl(bounds + ncv - j)
+            jj = int(workl(bounds + ncv - j))
             if (numcnv .lt. nconv .and.
      &          workl(ibd+jj-1) .le. tol*temp1) then
                select(jj) = .true.
@@ -3079,12 +3082,12 @@ c
 ! E ///////////////////////////////////////////////////////////////////E
 ! B 06/08/08 //////////////////////////////////////////////////////////B
      &     q, ldq, workl, ipntr, workd, info, nev_user, sigma, eig_old,
-     &     iter, piters )   ! 11/30/09: add piters
+     &     iter, piters, eig_pc, numout )
 ! E ///////////////////////////////////////////////////////////////////E
 
 ! B 05/24/04 //////////////////////////////////////////////////////////B
 
-      integer(long) n, numout, num_left, jj, jstart, nev_user
+      integer(long) n, numout, jj, jstart, nev_user
       real(double)  sigma
       real(double) eigout(n)
       real(double) eig_new(n)
@@ -3429,17 +3432,10 @@ c
             Write(f06,99101)iter,(eigout(j),j=1,numout)
          else
             Write(f06,99101)iter,(eigout(j),j=1,10)
-            num_left = numout - 10
-            jstart = 11
-            do j=11,numout
-               Write(f06,99102) (eigout(jj),jj=jstart,jstart+9)
-               jstart   = jstart + 10
-               num_left = num_left - 10
-               if (num_left < 10) exit
+            do jstart=11,numout,10
+               Write(f06,99102)
+     &              (eigout(jj),jj=jstart,min(jstart+9,numout))
             enddo
-            if (num_left > 0) then
-               Write(f06,99102) (eigout(j),j=jstart,numout)
-            endif
             Write(f06,*)
          endif
 
@@ -3834,23 +3830,16 @@ c
       ido = 99
 ! B 05/24/04 //////////////////////////////////////////////////////////B
                                  ! 11/30/09: change debug(47) to piters
-      if ((piters > 0) .and. (mxiter > 1)) then
+      if ((piters > 0) .and. (mxiter > 1) .and. (numout > 0)) then
          Write(f06,*)
          if (numout <= 10) then
             Write(f06,99201) (eig_pc(j),j=1,numout)
          else
             Write(f06,99201 ) (eig_pc(j),j=1,10)
-            num_left = numout - 10
-            jstart = 11
-            do j=11,numout
-               Write(f06,99202) (eig_pc(jj),jj=jstart,jstart+9)
-               jstart   = jstart + 10
-               num_left = num_left - 10
-               if (num_left < 10) exit
+            do jstart=11,numout,10
+               Write(f06,99202)
+     &              (eig_pc(jj),jj=jstart,min(jstart+9,numout))
             enddo
-            if (num_left > 0) then
-               Write(f06,99202) (eig_pc(j),j=jstart,numout)
-            endif
          endif
       endif
 

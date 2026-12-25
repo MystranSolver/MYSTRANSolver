@@ -377,8 +377,9 @@
 ! Element pressure data
 ! ----------------------
 
-      CHARACTER( 1*BYTE), ALLOCATABLE :: PTYPE(:)            ! NELE x 1 array of how many pressures there are in PDATA for an elem.
-!                                                              ('6' for PLOAD1, '1' for PLOAD2, and '3' or '4' for PLOAD4)
+      CHARACTER( 1*BYTE), ALLOCATABLE :: PTYPE(:,:)          ! NELE x NSUB array of how many pressures there are in PDATA for an
+!                                                              elem in a S/C ('2' for PLOAD1, '1' for PLOAD2, '3' or '4' for PLOAD4)
+!                                                              Like PPNT, it is by S/C since the entry type can differ between S/C's
 
       INTEGER(LONG), ALLOCATABLE      :: PPNT(:,:)           ! NELE x 1 array of pointers to where in PDATA the elem pressure data
 !                                                              begins for an element
@@ -1203,7 +1204,8 @@
                                                                  'TRIA3K  ',      & !         20
                                                                  'TRIA3   ',      & !         21
                                                                  'USER1   ',      & !         22
-                                                                 'USERIN  '/)       !         23
+                                                                 'USERIN  ',      & !         23
+                                                                 'TRIA6   '/)       !         24
 
                                                              ! Character name for output purposed in LINK9 WRTELi subr's
       CHARACTER(13*BYTE)              :: ELEM_ONAME(METYPE)  = (/'B A R        ', & !          1
@@ -1228,7 +1230,8 @@
                                                                  'T R I A 3 K  ', & !         20
                                                                  'T R I A 3    ', & !         21
                                                                  'U S E R 1    ', & !         22
-                                                                 'U S E R I N  '/)  !         23
+                                                                 'U S E R I N  ', & !         23
+                                                                 'T R I A 6    '/)  !         24
 
                                                              ! Array of number of grid points for the various element types
       INTEGER(LONG)                   :: NELGP(METYPE)       =  (/ 2,             & ! BAR      1
@@ -1253,7 +1256,8 @@
                                                                    3,             & ! TRIA3K  20
                                                                    3,             & ! TRIA3   21
                                                                    4,             & ! USER1   22
-                                                                   0/)              ! USERIN  23
+                                                                   0,             & ! USERIN  23
+                                                                   6/)              ! TRIA6   24
 
                                                              ! Array of number of stress recovery points for various elem types
       INTEGER(LONG)                   :: NUM_SEi(METYPE)     =  (/ 1,             & ! BAR      1
@@ -1278,7 +1282,8 @@
                                                                    1,             & ! TRIA3K  20
                                                                    1,             & ! TRIA3   21
                                                                    1,             & ! USER1   22
-                                                                   0/)              ! USERIN  23
+                                                                   0,             & ! USERIN  23
+                                                                   4/)              ! TRIA6   24 (centroid + 3 corners)
 
 ! **********************************************************************************************************************************
 ! Individual element data generated one element at a time (in subr EMG)
@@ -1305,6 +1310,11 @@
       CHARACTER(3*BYTE)               :: PCOMP_LAM           = '   '
                                                              ! If 'SYM' then PCOMP is a symmetric layup, otherwise it is nonsym
 
+      CHARACTER(1*BYTE)               :: SHELL_MB_COUPLING   = 'N'
+                                                             ! 'Y' if the shell has membrane-bending coupling (SHELL_B /= 0):
+                                                             ! a nonsymmetric PCOMP layup or a PSHELL with MID4. Set in subr
+                                                             ! SHELL_ABD_MATRICES.
+
       CHARACTER(1*BYTE)               :: SHELL_T_MOD         = 'N'
                                                              ! Reset to 'Y' if SHELL_T is modified (as for example when
                                                              ! INTL_MID(3) = 0 or G1Z, G2Z transverse shear modulii = 0 (in order
@@ -1330,10 +1340,10 @@
       INTEGER(LONG)                   :: ELNO                = 0
                                                              ! The internal elem ID ( 1 to NELE) of the current element
 
-      INTEGER(LONG)                   :: EMG_IFE(MEFE,MEFEI) = RESHAPE ( (/(ZERO, I=1,MEFE*MEFEI)/), (/MEFE,MEFEI/) )
+      INTEGER(LONG)                   :: EMG_IFE(MEFE,MEFEI) = 0
                                                               ! Array of integer data for EMG errors
 
-      INTEGER(LONG)                   :: EMG_IWE(MEWE,MEWEI) = RESHAPE ( (/(ZERO, I=1,MEWE*MEWEI)/), (/MEWE,MEWEI/) )
+      INTEGER(LONG)                   :: EMG_IWE(MEWE,MEWEI) = 0
                                                              ! Array of integer data for EMG warnings
 
       INTEGER(LONG)                   :: NUM_EMG_FATAL_ERRS  = 0
@@ -1421,6 +1431,7 @@
 
       REAL(DOUBLE)                    :: FCONV(3)            = (/(ZERO, I=1,3)/)
                                                              ! Array of constants to convert stresses to engr forces for elem
+                                                             ! Except CELAS where it converts force to stress
 
       REAL(DOUBLE)                    :: HBAR                = ZERO
                                                              ! For the quad elem, the dist from the mean plane to the G.P.'s
@@ -1511,6 +1522,7 @@
 
       REAL(DOUBLE)                    :: STRESS(9)           = (/(ZERO, I=1,9)/)
                                                              ! Array of elem stresses for one S/C
+                                                             ! Except CELAS where it is force, not stress.
 
       REAL(DOUBLE)                    :: TE(3,3)             = RESHAPE ( (/(ZERO, I=1,3*3)/), (/3,3/) )
                                                              ! Coord system transformation matrix (3 x 3) such that UEL = TE*UEB
@@ -1638,10 +1650,13 @@
       REAL(DOUBLE) , ALLOCATABLE      :: SE3(:,:,:)          ! Array of elem transv shear strain per unit displ for elem
 
       REAL(DOUBLE) , ALLOCATABLE      :: STE1(:,:,:)         ! Elem thermal stress corrections for membrane stress
+!                                                              (3D solids: internal-mode thermal normal strains)
 
       REAL(DOUBLE) , ALLOCATABLE      :: STE2(:,:,:)         ! Elem thermal stress corrections for bending stress
+!                                                              (3D solids: internal-mode thermal shear strains)
 
       REAL(DOUBLE) , ALLOCATABLE      :: STE3(:,:,:)         ! Elem thermal stress corrections for transv shear stress
+!                                                              (3D solids: row 1 = temperature - TREF at the point)
 
       REAL(DOUBLE) , ALLOCATABLE      :: UGG(:)              ! Array of displs at grids of one elem in global coords for one S/C
                                                              ! UGG is a partition of the G-set global displs solved for in MYSTRAN

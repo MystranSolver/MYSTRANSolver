@@ -35,7 +35,7 @@ For anyone familiar with the popular NASTRAN computer program developed by NASA
 in several commercial versions since, the input to MYSTRAN will look quite
 familiar. Many structural analyses modeled for execution in NASTRAN will
 execute in MYSTRAN with little, or no, modification. MYSTRAN, however, is not
-NASTRAN. It is an independent program written in modern Fortran 95.
+NASTRAN. It is an independent program written in modern Fortran 2003.
 
 # Features
 
@@ -59,6 +59,48 @@ straightforward.
 
 The end user documentation is located the [MYSTRAN_Documentation](https://github.com/MYSTRANsolver/MYSTRAN_Documentation) repository.
 This includes a Quick Setup Guide, User Manual, and Theory Manual.
+
+## Command-line usage
+
+```text
+mystran deck.bdf
+mystran deck.bdf smp=8
+mystran --version
+mystran --licenses
+mystran --help
+mystran -h
+```
+
+Keyword=value pairs must follow the deck name. Keywords are case-sensitive;
+unknown, malformed, or repeated options are errors. `smp` accepts a non-negative
+integer within the supported integer range. When omitted or set to `0`, it
+uses the physical core count (or a fallback estimate if detection fails).
+It controls LDLT's OpenMP solver threads and SuperLU_MT threads; serial
+SuperLU is unaffected.
+MYSTRAN requests one BLAS thread outside the solver when runtime control is available.
+Help, version, and license options must be used alone. Running without arguments
+preserves the interactive prompt for a deck name.
+
+After building, run the focused parser checks with
+`bash tests/command_line.sh Binaries/mystran` (requires GNU Fortran).
+For solver threading checks, run `bash tests/smp_threads.sh Binaries/mystran`
+with an LDLT-enabled build containing debug information and GDB.
+
+## Performance options
+
+- LDLT is the default solver. Use `PARAM,SOLLIB,SPARSE` to select SuperLU; see
+  [BUILD.md](BUILD.md#optional-ldlt-solver) for build and thread options.
+- `PARAM,SKIPMGG,A` is the default. It skips unused G-set mass-matrix
+  assembly for statics without GRAV/RFORCE loads, OUTPUT4 requests, mass
+  matrix or element-mass output, or `CHKPNT`. Grid-point weight generation
+  remains available. `SKIPMGG=N` forces assembly; explicit `SKIPMGG=Y`
+  retains its saved-matrix behavior.
+- The `WINAMEM` allocation guard has been removed. Available memory and
+  allocation success now limit matrix storage; decks specifying WINAMEM
+  receive the ordinary unrecognized-PARAM warning.
+- Internal matrix scratch data uses checked block records. Regenerate
+  checkpoint/restart files with this executable rather than reusing files
+  produced before the scratch-format changes.
 
 # Five Repositories
 

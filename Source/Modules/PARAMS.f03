@@ -1,0 +1,507 @@
+! ##################################################################################################################################
+! Begin MIT license text.
+! _______________________________________________________________________________________________________
+
+! Copyright 2022 Dr William R Case, Jr (mystransolver@gmail.com)
+
+! Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+! associated documentation files (the "Software"), to deal in the Software without restriction, including
+! without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+! copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to
+! the following conditions:
+
+! The above copyright notice and this permission notice shall be included in all copies or substantial
+! portions of the Software and documentation.
+
+! THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+! OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+! FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+! AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+! LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+! OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+! THE SOFTWARE.
+! _______________________________________________________________________________________________________
+
+! End MIT license text.
+
+      MODULE PARAMS
+
+! Variables that can be set by Bulk Data PARAM cards. Most are actual PARAM names; however, a few are variables set on a PARAM card.
+
+      USE PENTIUM_II_KIND, ONLY :  BYTE, LONG, DOUBLE
+      USE CONSTANTS_1, ONLY     :  ONEPM5, ONEPM6, ONEPM8, ONEPM15, ONEPM14, ZERO, QUARTER, TENTH, ONE, TWO, THREEP6, FIVE, SIX,   &
+                                   ONEPP6, ONEPP7, ONE_THOUSAND
+      USE SCONTR, ONLY          :  MEPSIL, TSET_CHR_LEN
+
+      IMPLICIT NONE
+
+      SAVE
+
+      INTEGER(LONG), PRIVATE   :: I                          ! Only use is in implied DO loops below to initialize variables
+
+! **********************************************************************************************************************************
+
+! Parameters used ------------------------------------------------------------------------------------------------------------------
+! >>>>>>>>>>>>>>>
+
+      REAL(DOUBLE)             :: ARP_TOL        =   1.0E-09 ! Input to ARPACK subr dsband to decide convergence in subr dsconv.
+!                                                              NOTE: if a value of -1. is input on a PARAM ARP_TOL entry, then the
+!                                                                    Lanczos algorithm will use machine precision for ARP_TOL
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: ART_KED        =    'N'    ! Indicates whether to add artificial differ stiff terms to KED
+      REAL(DOUBLE)             :: ART_TRAN_KED   =   ONEPM6  ! Artificial differ stiff for translational DOF's
+      REAL(DOUBLE)             :: ART_ROT_KED    =   ONEPM6  ! Artificial differ stiff for rotational DOF's
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: ART_MASS       =    'N'    ! Indicates whether to add artificial mass terms to transl or rot DOF's
+      REAL(DOUBLE)             :: ART_TRAN_MASS  =   ONEPM6  ! Artificial mass for translational DOF's
+      REAL(DOUBLE)             :: ART_ROT_MASS   =   ONEPM6  ! Artificial mass for rotational DOF's
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: AUTOSPC        =    'Y'    ! 'Y'/'N' indicates whether to use automatic SPC for singular DOF's
+      REAL(DOUBLE)             :: AUTOSPC_RAT    =   ONEPM8
+                                                             !*For each of the 2 3x3 (K33) stiffness matrices for a grid, the ratio
+!                                                              of each of the 3 eigenvalues of K33 to the max eigenvalue is calc'd.
+!                                                              For any ratio <= AUTOSPC_RAT, a component will be AUTOSPC'd. The
+!                                                              grid comp that is AUTOSPC'd is the one whose eigenvector value for
+!                                                              that eigenvalue is maximum.
+      INTEGER(LONG)            :: AUTOSPC_NSET   =     1     !*If = 1, SPC KNN for null rows. If 2, SPC KNN for small diag terms
+!                                                              If = 3, do both
+      CHARACTER(  1*BYTE)      :: AUTOSPC_INFO   =    'N'    ! If 'Y' print information on AUTOSPC's
+      CHARACTER(  1*BYTE)      :: AUTOSPC_SPCF   =    'N'    ! If 'Y' write SPC forces on SA DOF's in subr OFP2
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: BAILOUT        =     0     ! If >= 0 quit if a singularity in decomposing a matrix is detected
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: CBMIN3         =  TWO      ! Trans shear factor for MIN3  triangle elems (TRIA3)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: CBMIN4         =  THREEP6  ! Trans shear factor for MIN4  quad    elems (QUAD4, QUAD4TYP='MIN4  ')
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: CBMIN4T        =  THREEP6  ! Trans shear factor for MIN4T quad    elems (QUAD4, QUAD4TYP='MIN4T ')
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: CHKGRDS        =    'Y'    ! If 'Y' call GET_ELEM_AGRID_BGRID to check all grids on elems exist
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  3*BYTE)      :: CRS_CCS        =  'CRS'    ! If CRS matrices are stored in compressed row storage
+!                                                              If CCS matrices are stored in compressed col storage
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: CUSERIN        =    'N'    ! If 'Y' write CUSERIN B.D. card images
+      INTEGER(LONG)            :: CUSERIN_EID    =  9999999  ! USERIN elem ID if CUSERIN B.D. card images written to F06
+      INTEGER(LONG)            :: CUSERIN_PID    =  9999999  ! USERIN prop ID if CUSERIN B.D. card images written to F06
+      INTEGER(LONG)            :: CUSERIN_SPNT_ID=    1001   ! USERIN SPOINT beginning ID if CUSERIN B.D. card images written to F06
+      INTEGER(LONG)            :: CUSERIN_IN4    =  9999999  ! USERIN IN4 index ID if CUSERIN B.D. card images written to F06
+      CHARACTER(LEN(TSET_CHR_LEN))                                                                                                 &
+                               :: CUSERIN_XSET   =   '  '    ! Displ set to use when gen tables of grids/comps for a USERIN elem
+      INTEGER(LONG)            :: CUSERIN_COMPTYP=     0     ! If 0, write components on CUSERIN B.D. entries in compacted form,
+!                                                              otherwise write out in expanded form of 6 characters
+!                                                              (i.e 1346 would be written as 1 34 6)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: DARPACK        =     2     ! Delta to add to EIG_N2 so that ARPACK will find a few more eigens
+!                                                              than user requested (since higher ones seem to be a little bad)
+
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: EIGESTL        =  5000     ! Upper limit on NDOFL for running code to est # eigens below EIG_FRQ2
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: EIGNORM2       =    'N'    ! If 'Y' then eigenvectors will be renormed a last time by multiplying
+!                                                              by a set of scale factors (1 per eigenvector) supplied in a file with
+!                                                              the same name as the input file and extension 'EIN' (if it exists)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: ELFORCEN       = 'GLOBAL'  ! Coord sys for calc elem nodal forces ('GLOBAL', 'LOCAL', 'BASIC')
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: EPSERR         =    'Y'    ! 'Y'/'N' indicates whether to calc epsilon error estimate
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: EPSIL(MEPSIL)  =  (/ONEPM15,ONEPM14,ONEPM5,TENTH,ONEPM6,ONEPM15/)
+                                                             ! Roundoff parameters:
+!                                                              (1) EPSIL(1) - will change to LAPACK MACH_PREC in LINK1
+!                                                              (2) EPSIL(2) - used in subr DGETF2 for testing convergence
+!                                                              (3) EPSIL(3) - used in subr EIG_INV_PWR for testing convergence
+!                                                              (4) EPSIL(4) - used in QUAD element warping warning message
+!                                                              (5) EPSIL(5) - used in BAR and ROD element margin of safety calcs
+!                                                              (6) EPSIL(6) - used in BAR margin of safety calcs
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: EQCHK_REF_GRID =     0     ! Ref grid for stiffness matrix equilibrium check
+      INTEGER(LONG)            :: EQCHK_OUTPUT(5)=     (/0,0,0,0,0/)
+!                                                              I = 1 is G-set, 2 is N-set, 3 is F-set and 4 is A-set and 5 is L-set
+!                                                              EQCHK_OUTPUT(I) = 1 print loads due to rigid body displ RBGLOBAL
+!                                                                              = 2 print strain energy due to RBGLOBAL
+!                                                                              = 3 print both
+      REAL(DOUBLE)             :: EQCHK_TINY     =  ONEPM5   ! When equil check is done, forces smaller than this won't be printed
+      CHARACTER(  1*BYTE)      :: EQCHK_NORM     =    'N'    ! 'Y'/'N' indicates whether to norm the equil check on stiff mat diags
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: PRTNEU         =    'N'    ! 'Y', 'N' flag to write all neu outputs
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: GRDPNT         =    -1     ! Ref grid for GPWG (neg integer so 0 can be interp as basic origin)
+      INTEGER(LONG)            :: COUPMASS       =    -1     ! Shell mass matrix: <= 0 lumped (MSC default), > 0 coupled (consistent)
+
+      INTEGER(LONG)            :: GRDPNT_IN      =    -1     ! Value of GRDPNT read in the Bulk Data File
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  8*BYTE)      :: GRIDSEQ        = 'INPUT   '! Method for sequencing grids:
+!                                                              GRID for grid numerical order
+!                                                              INPUT for grid input order
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: HEXAXIS        = 'SPLITD'  ! 'SIDE12', use side 1-2 as the local elem x axis.
+!                                                              'SPLITD', use angle that splits the 2 diags to define the elem x axis
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: IORQ1M         =     2     ! Integration order for membrane         strains for QUAD4,4K
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: IORQ1S         =     1     ! Integration order for in-plane shear   strains for QUAD4,4K
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: IORQ1B         =     2     ! Integration order for bending          strains for QUAD4K
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: IORQ2B         =     2     ! Integration order for bending          strains for QUAD4
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: IORQ2T         =     3     ! Integration order for transverse shear strains for QUAD4
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: ITMAX          =     5     ! Max iter's used in refining the soln when LAPACK is used in LINK3
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: KLLRAT         =    'Y'    ! 'Y', 'N' to tell whether to calc ratio of max/min KLL diagonal terms
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: KOORAT         =    'Y'    ! 'Y', 'N' to tell whether to calc ratio of max/min KOO diagonal terms
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: MATSPARS       =    'Y'    ! 'Y' for use of sparse SFF, SFS, SSS or 'N' for full matrix add/mult
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: MAXRATIO       =  ONEPP7   ! Max value of matrix diagonal to factor diagonal before messages are
+!                                                              written and BAILOUT tested for aborting run
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  3*BYTE)      :: MIN4TRED       =   'STC'   ! How to reduce the 5 node MIN4T element to 4 nodes
+!                                                              'B54': Use Tessler's reduction with Kirchoff constraints
+!                                                              'STC': Use static (Guyan) condensation
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: MEFMCORD       =     0     ! Coordinate system for output of modal effective masses
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: MEFMLOC        = 'GRDPNT'  ! Ref loc for calc modal effective mass (can be 'CG', 'GRID', 'GRDPNT'
+      INTEGER(LONG)            :: MEFMGRID       =     0     ! Ref grid for calc modal effec mass (if MEFMLOC = 'GRID' pr 'GRDPNT'
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: MEMAFAC        = 0.9       ! Factor to multiply the size request of memory to be allocated when
+!                                                              looping to find an allowable amount of memory to allocate. Used when
+!                                                              the initial request for memory (in subrs ESP or EMP) cannot be met
+!                                                              and we know that the request is conservative.
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: MPFOUT         =    '6'    ! MPFACTOR's can be output for 6 components (rel to MEFMGRID)
+!                                                              or for all NDOFR (MPFOUT = 'R') DOF's
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: MXALLOCA       =    10     ! Max number of attempts to allow when trying to allocate memory
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: MXITERI        =    50     ! Max number of iterations in Inverse Power eigenvalue method
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: MXITERL        =    300     ! Max number of iterations in Lanczos eigenvalue method
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: OTMSKIP        =     0     ! Number of lines to skip between segments of OTM text file output
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PBARLDEC       =     5     ! Retained for input compatibility; no effect on output
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: PBARLSHR       = 'Y'       ! Include K1, K2 for PBAR equiv to PBARL BAR props
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: PCHSPC1        =    'N'    ! 'Y', 'N' indicator to write file with SPC's from G.P. sing. proc.
+      INTEGER(LONG)            :: SPC1SID        =  9999999  !*Set ID to use on SPC1's from G.P. singularity processor
+!                                                              (goes in field 4 of PARAM PCHSPC1 entry)
+      CHARACTER(  1*BYTE)      :: SPC1QUIT       =    'N'    ! 'Y', 'N' indicator to stop processing if G.P. singularities found
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PCOMPEQ        =     0     ! Indicator to write equiv PSHELL, MAT2 to F06 for PCOMP's. If > 0,
+!                                                              write the equivalent PSHELL amd MAT2 Bulk Data entries for the PCOMP.
+!                                                              If > 1 also write the data in a format with a greater number of
+!                                                              digits of accuracy
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: PCMPTSTM       = FIVE/SIX  ! Ratio: (shear thick/total plate thick) for a plate using PCOMP props.
+!                                                              A value of (pi^2)/12 is more accurate for Mindlin plates but 5/6
+!                                                              seems to be a more popular value in other FEA programs
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: POST           =  9999999  ! If = -1 write to OP2 for all output requests
+      CHARACTER(  1*BYTE)      :: OGEOM          = 'Y'       ! If 'Y' (and POST = -1) write the model data tables (GEOM1, GEOM2, EPT,
+!                                                              MPT) to the OP2 so the file is self contained. 'N' leaves them out
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTBASIC       =     0     ! If = 1, print grids in the basic coordinate system
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTCGLTM       =     0     ! If = 1, print CB matrix CG_LTM
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTCONN        =     0     ! If = 1, print table of elements connected to each grid
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTCORD        =     0     ! If = 1, print coord sys transform data. If 2 print more detailed info
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTDISP(5)     =     (/0,0,0,0,0/)
+!                                                                   PRTDISP (1) = 1 prints UG
+!                                                                   PRTDISP (2) = 1 or 3 prints sparse  UN, 2 or 3 prints  UM
+!                                                                   PRTDISP (3) = 1 or 3 prints sparse  UF, 2 or 3 prints  US
+!                                                                   PRTDISP (4) = 1 or 3 prints sparse  UA, 2 or 3 prints  UO
+!                                                                   PRTDISP (5) = 1 or 3 prints sparse  UL, 2 or 3 prints  UR
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTDOF         =     0     ! If = 1, print TDOF. If 2, print TDOFI. If 3, print both
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTDLR         =     0     ! PRTDLR  = 1 prints DLR
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTFOR(5)      =     (/0,0,0,0,0/)
+!                                                                   PRTFOR  (1) = 1 prints PG
+!                                                                   PRTFOR  (2) = 1 or 3 prints sparse  PN, 2 or 3 prints  PM
+!                                                                   PRTFOR  (3) = 1 or 3 prints sparse  PF, 2 or 3 prints  PS
+!                                                                   PRTFOR  (4) = 1 or 3 prints sparse  PA, 2 or 3 prints  PO
+!                                                                   PRTFOR  (5) = 1 or 3 prints sparse  PL, 2 or 3 prints  PR
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTGMN         =     0     ! PRTGMN  = 1 prints GMN
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTGOA         =     0     ! PRTGOA  = 1 prints GOA
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTHMN         =     0     ! If = 1, print HMN constraint matrix
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTIFLTM       =     0     ! If = 1, print CB matrix IF_LTM
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTKXX         =     0     ! If = 1, print CB matrix KXX
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTMASS(5)     =     (/0,0,0,0,0/)
+!                                                                   PRTMASS(1) = 1 prints sparse MGG, 2 also MGGC, MGGE, MGGS
+!                                                                   PRTMASS(2) = 1 or 3 prints sparse MNN, 2 or 3 prints MNM, MMM
+!                                                                   PRTMASS(3) = 1 or 3 prints sparse MFF, 2 or 3 prints MFS, MSS
+!                                                                   PRTMASS(4) = 1 or 3 prints sparse MAA, 2 or 3 prints MAO, MOO
+!                                                                   PRTMASS(5) = 1 or 3 prints sparse MLL, 2 or 3 prints MRL, MRR
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTMASSD(5)    =     (/0,0,0,0,0/)
+!                                                                   PRTMASSD(1) = 1 prints diag of MGG
+!                                                                   PRTMASSD(2) = 1 prints diag of MNN
+!                                                                   PRTMASSD(3) = 1 prints diag of MFF
+!                                                                   PRTMASSD(4) = 1 prints diag of MAA
+!                                                                   PRTMASSD(5) = 1 prints diag of MLL
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTMXX         =     0     ! If = 1, print CB matrix MXX
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTOU4         =     0     ! If > 0, print all OU4 matrices written to OPi files for a run
+      INTEGER(LONG)            :: PRTOU4_FMT     =     0     ! Format to write OU4 matrices
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTPHIXA       =     0     ! If = 1, print CB matrix PHIXA
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTPHIZL       =     0     ! If = 1, print CB matrix PHIZL
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTQSYS        =     0     ! Print QSYS matrix
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTRMG         =     0     ! Print RMG matrix and/or it's partitions
+!                                                                    PRTRMG = 1 prints RMG
+!                                                                    PRTRMG = 2 prints partitions RMM, RMN of RMG
+!                                                                    PRTRMG = 3 prints both RMG and it's partitions RMM, RMN
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTSCP         =     0     ! If = 1, print data generated in the subcase processor
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTPSET        =     0     ! If > 0, print PSET tables
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTTSET        =     0     ! If > 0, print TSET table
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTUSET        =     0     ! If > 0, print USET tables
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTSTIFD(5)    =     (/0,0,0,0,0/)
+!                                                                   PRTSTIFD(1) = 1 prints diag of KGG
+!                                                                   PRTSTIFD(2) = 1 prints diag of KNN
+!                                                                   PRTSTIFD(3) = 1 prints diag of KFF
+!                                                                   PRTSTIFD(4) = 1 prints diag of KAA
+!                                                                   PRTSTIFD(5) = 1 prints diag of KLL
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTSTIFF(5)    =     (/0,0,0,0,0/)
+!                                                                   PRTSTIFF(1) = 1 prints sparse KGG
+!                                                                   PRTSTIFF(2) = 1 or 3 prints sparse KNN, 2 or 3 prints KNM, KMM
+!                                                                   PRTSTIFF(3) = 1 or 3 prints sparse KFF, 2 or 3 prints KFS, KSS
+!                                                                   PRTSTIFF(4) = 1 or 3 prints sparse KAA, 2 or 3 prints KAO, KOO
+!                                                                   PRTSTIFF(5) = 1 or 3 prints sparse KLL, 2 or 3 prints KRL, KRR
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTUO0         =     0     ! Print UO0  matrix
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: PRTYS          =     0     ! Print YS   matrix of enforced displs
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: Q4SURFIT       =     3     ! Number of terms in the polynomial surface fit for extrapolating
+!                                                              QUAD4 stress/strain to element corners.
+!                                                                    Q4SURFIT = 1: Constant fit
+!                                                                    Q4SURFIT = 3: Bi-linear function without a cross term
+!                                                                    Q4SURFIT = 6: Bi-quadratic function
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: QUADAXIS       = 'SPLITD'  ! 'SIDE12', use side 1-2 as the local elem x axis.
+!                                                              'SPLITD', use angle that splits the 2 diags to define the elem x axis
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: QUAD4TYP       =  'MITC4+' ! Which element to use in MYSTRAN as the QUAD4 element
+!                                                              'MIN4T ': Use Tessler's MIN4T element made up of 4 MIN3 triangles
+!                                                              'MIN4  ': Use Tessler's MIN4 element
+!                                                              'MITC4+': Use Ko/Bathe's 2nd MITC4+ (Nov 2016) (default)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: TRIA3TYP       =  'MITC3+' ! Which element to use in MYSTRAN as the TRIA3 element
+!                                                              'MIN3  ': Use Tessler's MIN3 plate + constant strain membrane (TPLT2/TMEM1)
+!                                                              'MITC3+': Use Lee/Lee/Bathe's MITC3+ (2014) degenerated shell (default)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: TRIA6TYP       =  'MITC6 ' ! CTRIA6 transverse shear interpolation
+!                                                              'MITC6 ': Quadratic field tied on the edges and at the centroid
+!                                                              'MITC6B': Experimental linear field tied on the edges
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: RELINK3        =    'N'    ! 'Y', 'N' indicator to redo LINK3,5 on a restart
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: RCONDK         =    'N'    ! 'Y', 'N' indicator to calc KLL LAPACK cond no. (needed for error est)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: SETLKTK        =     0     ! Integer option for how to calculate LTERM for G-set stiff matrices
+!                                                              If = 0 then estimate of LTERM is based on full elem KE
+!                                                                     matrices unconnected (i.e. connected DOF's recounted)
+!                                                              Values 1 and 2 use the same estimate as 0.
+!                                                              If = 3 then use actual element stiffness matrices.
+!                                                              If = 4 then use the value in field 5.
+      CHARACTER(  1*BYTE)      :: ESP0_PAUSE     =    'N'    !*Flag to indicate "PAUSE" LINK1 after subr ESP0
+!                                                              (goes in field 4 of PARAM SETLKTK entry)
+      INTEGER(LONG)            :: USR_LTERM_KGG  =     0     ! User supplied value for LTERM_KGG (via PARAM SETLKT B.D. card)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: SETLKTM         =    0     ! Integer option number for how to calculate LTERM_MGGE
+!                                                              If = 0 then estimate of LTERM_MGGE is based on full elem ME
+!                                                                     matrices unconnected (i.e. connected DOF's recounted)
+!                                                              If = 3 then estimate of LTERM_MGGE is based on actual elem ME
+!                                                                     matrices unconnected.
+      CHARACTER(  1*BYTE)      :: EMP0_PAUSE     =    'N'    !*Flag to indicate "PAUSE" LINK1 after subr EMP0
+!                                                             (goes in field 4 of PARAM SETLKTM entry)
+
+      INTEGER(LONG)            :: USR_LTERM_MGG  =     0     ! User supplied value for LTERM_MGG (via PARAM SETLKT B.D. card)
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: SHRFXFAC       =  ONEPP6   ! Factor used to adjust transverse shear stiffness when user has
+!                                                              indicated zero shear flexibility for shell elements. The shear
+!                                                              stiffness will be reset from infinite (zero flexibility) to
+!                                                              SHRFXFAC times the average of the bending stiffnesses in the 2 planes
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: SKIPMGG        =    'A'    ! 'A': skip unused MGG; 'N': calculate; 'Y': reuse saved LINK1R
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  8*BYTE)      :: SOLLIB         = 'LDLT    '! BANDED, SPARSE (SuperLU), or LDLT
+
+      CHARACTER(  8*BYTE)      :: SPARSE_FLAVOR  = 'SUPERLU '! This denotes which SPARSE SOLLIB to use. Currently SuperLU is the
+!                                                              only option
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: SORT_MAX       =     5     ! Max number of times to run sort algorithm before stopping with error.
+!                                                              SORT_MAX can be changed with a B.D. PARAM SORT_MAX card
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  6*BYTE)      :: SPARSTOR       = 'NONSYM'  ! If 'SYM', compressed storage for matrices is done in symmetric form
+!                                                              where only nonzero terms on and above the diagonal are stored.
+!                                                              If 'NONSYM', all nonzero terms are stored
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: STR_CID        =    -2     ! Indicator for the coordinate system to use ID for elem stress, strain
+!                                                              and emgineering force output:
+!                                                              -2 is material coordinate system for solids and local element
+!                                                                 coord system for other element types (default)
+!                                                              -1 is local element coord system
+!                                                               0 is basic coord system
+!                                                               j (any other integer) is a defined coord system for output
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: SUPINFO        =    'Y'    ! 'Y', 'N' indicator to supress info msg's in the F06 file
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: SUPWARN        =    'Y'    ! 'Y', 'N' indicator to supress warn msg's in the F06 file
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: THRESHK        =  TENTH    !*Actual value used for threshold in deciding whether to equilibrate
+!                                                              stiffness matrix in LAPACK subr DLAQSB in module LAPACK_BLAS_AUX_1
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: TINY           =  ZERO     ! Filter for small terms in matrix print
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: TSTM_DEF       =  FIVE/SIX ! Default value for TS/TM on PSHEL cards. Can be reset with PARAM card
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      INTEGER(LONG)            :: USR_JCT        =     0     ! User supplied (PARAM B.D. card) value for JCT - used in sort subr's
+
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: WTMASS         =   ONE     ! Value from PARAM WTMASS Bulk Data card
+! ----------------------------------------------------------------------------------------------------------------------------------
+      REAL(DOUBLE)             :: K6ROT          = 100.0     ! Drilling penalty stiffness factor for CQUAD4/CTRIA3 (MSC Nastran default)
+      REAL(DOUBLE)             :: SNORM_ANGLE    =   0.0     ! PARAM SNORM: max angle (deg) between the CQUAD4/CTRIA3 corner normals
+                                                             ! at a grid and the grid point normal generated there (MSC uses 20).
+                                                             ! <= 0 (default) turns automatic grid point normals off.
+      INTEGER(LONG)            :: SNORMPRT       =     0     ! PARAM SNORMPRT: > 0 prints the grid point normals (SNORM) to F06
+! ----------------------------------------------------------------------------------------------------------------------------------
+      CHARACTER(  1*BYTE)      :: NOCOUNTS        =    'N'   ! 'Y' supresses the "counter" non-advance writes to stdout.
+                                                             ! Good for debugging or when writing to a log file.
+
+! Fixed values ---------------------------------------------------------------------------------------------------------------------
+! >>>>>>>>>>>>
+
+      REAL(DOUBLE) , PARAMETER :: THRESHK_LAP    =  TENTH    ! LAPACK suggested value for threshold used in equilibrate decision for
+!                                                              stiffness matrix in LAPACK subr DLAQSB in module LAPACK_BLAS_AUX_1
+
+! Obsolete, or not used ------------------------------------------------------------------------------------------------------------
+! >>>>>>>>>>>>>>>>>>>>>
+
+      INTEGER(LONG)            :: F06_COL_START  =     0     ! 1st col in F06 file for output data to begin. If it is not > 2, then
+!                                                              output will be written with each main header centered on one another
+
+      INTEGER(LONG)            :: SPIENV6        =   50     ! Memory growth factor for SuperLU_MT -- corresponds to -sp_ienv(6)
+      INTEGER(LONG)            :: SPIENV7        =   50     ! Memory growth factor for SuperLU_MT -- corresponds to -sp_ienv(7)
+      INTEGER(LONG)            :: SPIENV8        =   30     ! Memory growth factor for SuperLU_MT -- corresponds to -sp_ienv(8)
+
+                                                             ! Using 0 will use as many threads as the system has.
+
+      END MODULE PARAMS

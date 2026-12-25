@@ -44,7 +44,6 @@
       CHARACTER(  7*BYTE), PARAMETER :: PROG_NAME        = 'MYSTRAN'         ! This computer program's name
       CHARACTER( 31*BYTE), PARAMETER :: BLNK_SUB_NAM     = ' '               ! Blank subr name
 
-      CHARACTER(  1*BYTE)            :: BANDIT_IMPROVE   = 'N'               ! Set to 'Y' if Bandit improves bandwidth
       CHARACTER(  1*BYTE)            :: BARTOR           = 'N'               ! Set to 'Y' if any BAR elem has tor stress coeff
       CHARACTER(  1*BYTE)            :: BEAMTOR          = 'N'               ! Set to 'Y' if any BEAM elem has tor stress coeff
       CHARACTER(  8*BYTE)            :: CC_CMD_DESCRIBERS(NCCCD)             ! Array of words from data in between () on CC entry
@@ -77,12 +76,13 @@
       INTEGER(LONG), PARAMETER :: MAX_INTEGER_LEN     =  10      ! Max number of digits in any integer to keep integers <= 4 bytes
       INTEGER(LONG), PARAMETER :: NUM_TRIA_ORDERS     =   3      ! Num of triangular integration orders for isoparametric elems
 
-      INTEGER(LONG)            :: BANDIT_ERR          =   0      ! Error report from Bandit
       INTEGER(LONG)            :: DEMO_GRID_LIMIT     =  10      ! Max number of grids allowed in demo ver of the program
       INTEGER(LONG)            :: FATAL_ERR           =   0      ! Fatal err count from input (Exec & Case Control, Bulk Data)
       INTEGER(LONG)            :: WARN_ERR            =   0      ! Warn err count from input (Exec & Case Control, Bulk Data)
+      INTEGER(LONG)            :: SMP                 =   0      ! Solver thread count; 0 selects physical cores
 
       INTEGER(LONG)            :: INT_SC_NUM          =   0      ! Internal subcase number
+      CHARACTER(1*BYTE)        :: CC_HAS_SUBCASE      = 'N'      ! 'Y' if Case Control has at least one SUBCASE entry
       INTEGER(LONG)            :: INT_EIG_NUM         =   0      ! Per-subcase local eigenvector index (resets to 1 at each subcase)
       INTEGER(LONG)            :: JTSUB               =   0      ! Internal thermal array col no. corresponding to INT_SC_NUM
 
@@ -92,7 +92,6 @@
       INTEGER(LONG)            :: KOO_SDIA            =   0      ! Number of super-diagonals in matrix KOO
       INTEGER(LONG)            :: KRRcb_SDIA          =   0      ! Number of super-diagonals in matrix KRRcb
 
-      INTEGER(LONG)            :: KMAT_BW             =   0      ! 6 times grid BW returned from subr BANDIT called in subr LINK1
 
       INTEGER(LONG)            :: LINKNO              =   0      ! LINK num being run
       INTEGER(LONG)            :: LINKNO_L1A          =   0      ! LINK num MYSTRAN was executing when file LINK1A was written
@@ -211,6 +210,7 @@
       INTEGER(LONG)            :: NCTETRA10           =   0      ! Count of no. of CTETRA  elems with 10 nodes
       INTEGER(LONG)            :: NCTRIA3             =   0      ! Count of no. of CTRIA3  elems
       INTEGER(LONG)            :: NCTRIA3K            =   0      ! Count of no. of CTRIA3K elems
+      INTEGER(LONG)            :: NCTRIA6             =   0      ! Count of no. of CTRIA6  elems
       INTEGER(LONG)            :: NCUSER1             =   0      ! Count of no. of CUSER1  elems
       INTEGER(LONG)            :: NCUSERIN            =   0      ! Count of no. of CUSERIN elems
 
@@ -436,6 +436,11 @@
       INTEGER(LONG), PARAMETER :: DEDAT_T3_POFFS_KEY  =   7      ! Delta in EDAT for TRIA3 to get from EID to the offset key
       INTEGER(LONG), PARAMETER :: DEDAT_T3_SHELL_KEY  =   8      ! Delta in EDAT for TRIA3 to get from EID to the shell/pcomp key
       INTEGER(LONG), PARAMETER :: DEDAT_T3_THICK_KEY  =   9      ! Delta in EDAT for TRIA3 to get from EID to the thickness key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_MATANG_KEY =   8      ! Delta in EDAT for TRIA6 to get from EID to the matl angle key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_POFFS_KEY  =  10      ! Delta in EDAT for TRIA6 to get from EID to the offset key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_SHELL_KEY  =  11      ! Delta in EDAT for TRIA6 to get from EID to the shell/pcomp key
+      INTEGER(LONG), PARAMETER :: DEDAT_T6_THICK_KEY  =  12      ! Delta in EDAT for TRIA6 to get from EID to the thickness key
+      INTEGER(LONG), PARAMETER :: DEDAT_Q8_MATANG_KEY =  10      ! Delta in EDAT for QUAD8 to get from EID to the matl angle key
       INTEGER(LONG), PARAMETER :: DEDAT_Q8_POFFS_KEY  =  12      ! Delta in EDAT for QUAD8 to get from EID to the offset key
       INTEGER(LONG), PARAMETER :: DEDAT_Q8_SHELL_KEY  =  13      ! Delta in EDAT for QUAD8 to get from EID to the shell/pcomp key
       INTEGER(LONG), PARAMETER :: DEDAT_Q8_THICK_KEY  =  14      ! Delta in EDAT for QUAD8 to get from EID to the thickness key
@@ -467,6 +472,7 @@
       INTEGER(LONG), PARAMETER :: MEDAT_CTETRA4       =   6      ! No. terms that go into EDAT array for CTETRA elems with  4 nodes
       INTEGER(LONG), PARAMETER :: MEDAT_CTETRA10      =  12      ! No. terms that go into EDAT array for CTETRA elems with 10 nodes
       INTEGER(LONG), PARAMETER :: MEDAT_CTRIA         =  10      ! No. terms that go into EDAT array for CTRIA  elems
+      INTEGER(LONG), PARAMETER :: MEDAT_CTRIA6        =  13      ! No. terms that go into EDAT array for CTRIA6 elems
       INTEGER(LONG), PARAMETER :: MEDAT_CUSER1        =  11      ! No. terms that go into EDAT array for CUSER1 elems
       INTEGER(LONG), PARAMETER :: MEDAT0_CUSERIN      =   5      ! No. terms that go into EDAT array for USERIN not incl grids/comps
       INTEGER(LONG), PARAMETER :: MEDAT_PLOTEL        =   4      ! No. terms that go into EDAT array for PLOTEL elems
@@ -481,7 +487,7 @@
       INTEGER(LONG), PARAMETER :: MEOFIL              =   4      ! Max no. elem disk debug output files
       INTEGER(LONG), PARAMETER :: MEPROP              =  50      ! Max no. element properties that cab be stored in array EPROP
       INTEGER(LONG), PARAMETER :: MEPSIL              =   6      ! Max no. variables in EPSIL array
-      INTEGER(LONG), PARAMETER :: METYPE              =  23      ! Max number of element types
+      INTEGER(LONG), PARAMETER :: METYPE              =  24      ! Max number of element types
       INTEGER(LONG), PARAMETER :: MFIJ                =   5      ! Max number of disk files for WRT_FIJ (F21, F22, etc files)
       INTEGER(LONG), PARAMETER :: MGRID               =   6      ! No. cols allowed in dimensioning array GRID
       INTEGER(LONG), PARAMETER :: MGROUTS             =   6      ! No. of types of grid related outputs
@@ -501,10 +507,11 @@
       INTEGER(LONG), PARAMETER :: MPCOMP_PLIES        =   2      ! No. integer data for each layer on PCOMP (MIDi, SOUTi)
       INTEGER(LONG), PARAMETER :: MPELAS              =   1      ! No. cols allowed in dimensioning array PELAS
       INTEGER(LONG), PARAMETER :: MPMASS              =   1      ! No. cols allowed in dimensioning array PMASS
-      INTEGER(LONG), PARAMETER :: MPRESS              =   3      ! No. rows allowed in dimensioning array PRESS
+      INTEGER(LONG), PARAMETER :: MPRESS              =   7      ! No. rows allowed in dimensioning array PRESS
+                                                                 ! (rows 4-7: PLOAD4 corner pressures of TRIA3/QUAD4)
       INTEGER(LONG), PARAMETER :: MPROD               =   2      ! No. cols allowed in dimensioning array PROD
       INTEGER(LONG), PARAMETER :: MPSHEAR             =   2      ! No. cols allowed in dimensioning array PSHEAR
-      INTEGER(LONG), PARAMETER :: MPSHEL              =   6      ! No. cols allowed in dimensioning array PSHEL
+      INTEGER(LONG), PARAMETER :: MPSHEL              =   7      ! No. cols allowed in dimensioning array PSHEL
       INTEGER(LONG), PARAMETER :: MPSOLID             =   6      ! No. cols allowed in dimensioning array PSOLID
       INTEGER(LONG), PARAMETER :: MPUSER1             =   2      ! No. cols allowed in dimensioning array PUSER1
       INTEGER(LONG), PARAMETER :: MPUSERIN            =   2      ! No. cols allowed in dimensioning array PUSERIN
@@ -513,7 +520,7 @@
       INTEGER(LONG), PARAMETER :: MRGRID              =   3      ! No. cols allowed in dimensioning array RGRID
       INTEGER(LONG), PARAMETER :: MRMATLC             =  30      ! No. cols allowed in dimensioning array RMATL
       INTEGER(LONG), PARAMETER :: MRSNORM             =   3      ! No. cols allowed in dimensioning array RSNORM
-      INTEGER(LONG), PARAMETER :: MGRID_SNORM         =   3      ! No. cols allowed in dimensioning array GRID_SNORM
+      INTEGER(LONG), PARAMETER :: MGRID_SNORM         =   4      ! No. cols in GRID_SNORM: normal (basic) and source (0 none,1 SNORM entry,2 auto)
       INTEGER(LONG), PARAMETER :: MSNORM              =   2      ! No. cols allowed in dimensioning array SNORM
       INTEGER(LONG), PARAMETER :: MEMATR              = MRMATLC+2! No. rows allowed in dimensioning array EMAT
       INTEGER(LONG), PARAMETER :: MEMATC              =   4      ! No. cols allowed in dimensioning array EMAT
@@ -570,7 +577,6 @@
 
 
       REAL(DOUBLE) , PARAMETER :: FEMAP_VERSION       = 8.2      ! FEMAP   Version number
-      REAL(SINGLE)             :: KMAT_DEN            = ZERO     ! Stiffness matrix density from BANDIT
       REAL(DOUBLE)             :: TOT_MB_MEM_ALLOC    = ZERO     ! The total amount of memory, in MB, allocated at any time
 
       INTEGER(LONG)            :: COUNTER_VALUE       = ZERO     ! Current value of the counter

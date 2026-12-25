@@ -24,7 +24,9 @@
 | CELAS3  | Support for Grounding? |
 | CELAS4  | Support for Grounding? |
 | CTRIA3  | [No MCID support](https://github.com/MYSTRANsolver/MYSTRAN/issues/15) <br> No differential thickness  |
+| CTRIA6  | All six grids required; grid thickness fields and TFLAG are unsupported. MITC6 or MITC6B via PARAM,TRIA6TYP; see [shell elements](./shell_elements.md). |
 | CQUAD4  | [No MCID support](https://github.com/MYSTRANsolver/MYSTRAN/issues/15) <br> No differential thickness  |
+| CQUAD8  | Grid-varying thickness not supported. THETA convention differs from Simcenter in a distorted-element comparison; see [shell elements](./shell_elements.md). |
 | CQUAD4K | Not a Nastran card  |
 | CTRIA3K | Not a Nastran card  |
 | CTETRA  |                     |
@@ -95,7 +97,7 @@
 | PBARL    | DBOX (MSC), HAT1 (MSC), TUBE2 (MSC) not supported |
 | PBUSH    | B and mass options not supported  |
 | PSHEAR   |                    |
-| PSHELL   | No MID4            |
+| PSHELL   | MID4 requires MITC3+ CTRIA3, MITC4+ CQUAD4, CTRIA6 or CQUAD8. |
 | PCOMP    | No SOUT support    |
 | PCOMP1   | Not a Nastran card |
 | PCOMPG   | Not supported      |

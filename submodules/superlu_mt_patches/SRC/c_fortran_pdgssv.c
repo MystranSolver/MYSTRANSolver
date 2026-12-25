@@ -223,9 +223,7 @@ int sys_nproc() { return omp_get_max_threads(); }
 int sys_nproc() { return 1; }
 #endif
 
-/* this can also be called from Fortran, to set the number of threads via
- * the SLU_NTHR PARAM.
- */
+/* Called from Fortran to set the solver thread count at startup. */
 void slu_set_nthr_(int *nthr)
 {
   if (*nthr > 0)
