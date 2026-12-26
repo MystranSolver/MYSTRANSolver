@@ -50,19 +50,16 @@
 !     deallocated MPC_IND_GRIDS immediately after SPARSE_KGGD; for a single-shot invocation (the legacy path) that dealloc
 !     happens in LINK1 just after this routine returns, preserving prior behavior.
 !
-! Re-entry safety: any pre-existing sparse KGGD (I_KGGD, J_KGGD, KGGD) and STF linked-list arrays (STFKEY, STF3) are deallocated
-! before fresh allocation so this routine is safe to call multiple times in a row.
+! Re-entry safety: any pre-existing sparse KGGD (I_KGGD, J_KGGD, KGGD) is deallocated before ESP allocates it again, so this
+! routine is safe to call multiple times in a row.
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, LTERM_KGGD
-      USE PARAMS, ONLY                :  ESP0_PAUSE
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE SPARSE_MATRICES, ONLY       :  I_KGGD, J_KGGD, KGGD
-      USE STF_ARRAYS, ONLY            :  STFKEY, STF3
       USE MODEL_STUF, ONLY            :  AGRID, BGRID
 
-      USE STIFFNESS_MATRIX_ASSEMBLY, ONLY:  ESP0, ESP, SPARSE_KGGD
-      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  ALLOCATE_STF_ARRAYS, DEALLOCATE_STF_ARRAYS
+      USE STIFFNESS_MATRIX_ASSEMBLY, ONLY:  ESP, SPARSE_KGGD
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
       USE MODEL_STORAGE_ALLOCATION, ONLY:  ALLOCATE_MODEL_STUF
       USE MODEL_STORAGE_DEALLOCATION, ONLY:  DEALLOCATE_MODEL_STUF
@@ -73,9 +70,6 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'BUILD_KGGD_FROM_UG'
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)
-      CHARACTER( 1*BYTE)              :: RESPONSE          ! Used only if ESP0_PAUSE == 'Y'
-
-      INTEGER(SPARSE_INDEX)           :: LTERM             ! Local copy of LTERM_KGGD for optional interactive override
       LOGICAL                         :: WE_ALLOCD_SINGLE_ELEM_ARRS
 
 
@@ -88,31 +82,7 @@
          CALL DEALLOCATE_SPARSE_MAT ( 'KGGD' )
       ENDIF
 
-! 2) Drop any stale STF linked-list arrays. ALLOCATE_STF_ARRAYS FATALs if its target is already allocated, so deallocate first.
-
-      IF (ALLOCATED(STFKEY)) CALL DEALLOCATE_STF_ARRAYS ( 'STFKEY' )
-      IF (ALLOCATED(STF3))   CALL DEALLOCATE_STF_ARRAYS ( 'STF3' )
-
-! 3) Estimate LTERM_KGGD (subr ESP0 sizes the linked-list storage for the element merge pass).
-
-      CALL ESP0
-      CALL LINK_MESSAGE('CALCULATE ESTIMATE OF KGGD MATRIX SIZE        ')
-      LTERM = LTERM_KGGD
-
-      IF (ESP0_PAUSE == 'Y') THEN
-         WRITE(SC1,'(A,A,I12)') ' From ESP0: ', 'LTERM_KGGD', ' = ', LTERM
-         WRITE(SC1,'(A,A)') ' Do you want to change ', 'LTERM_KGGD estimate? (Y/N)'
-         READ(*,*) RESPONSE
-         IF ((RESPONSE == 'Y') .OR. (RESPONSE == 'y')) THEN
-            WRITE(SC1,'(A)') 'Enter new LTERM_KGGD'
-            WRITE(SC1,*)
-            READ(*,*) LTERM
-            LTERM_KGGD = LTERM
-            WRITE(SC1,'(A,I12)') 'New LTERM_KGGD will be = ', LTERM
-         ENDIF
-      ENDIF
-
-! 4) Allocate STF linked-list workspace, run ESP (element-by-element KED merge), then condense to sparse KGGD.
+! 2) Run ESP (allocates KGGD with its exact pattern and assembles the element KED's into it), then strip near-zero terms.
 !    SINGLE ELEMENT ARRAYS (AGRID, BGRID, DT, etc.) may have already been deallocated by LINK1 if we are being
 !    invoked re-entrantly from LINK4 for a multi-buckling-subcase rebuild. Re-allocate them just for this assembly
 !    pass and deallocate again on exit, so the legacy single-shot path's allocation state is preserved.
@@ -123,18 +93,11 @@
          WE_ALLOCD_SINGLE_ELEM_ARRS = .TRUE.
       ENDIF
 
-      CALL LINK_MESSAGE('ALLOCATE MEM FOR STFKEY, STFCOL, STFPNT, STF')
-      CALL ALLOCATE_STF_ARRAYS ( 'STFKEY', SUBR_NAME )
-      CALL ALLOCATE_STF_ARRAYS ( 'STF3',   SUBR_NAME )
-
       CALL LINK_MESSAGE('G-SET STIFFNESS MATRIX PROCESSOR            ')
       CALL ESP
 
       CALL LINK_MESSAGE('SPARSE KGGD PROCESSOR                       ')
       CALL SPARSE_KGGD
-
-      CALL DEALLOCATE_STF_ARRAYS ( 'STFKEY' )
-      CALL DEALLOCATE_STF_ARRAYS ( 'STF3' )
 
       IF (WE_ALLOCD_SINGLE_ELEM_ARRS) THEN
          CALL DEALLOCATE_MODEL_STUF ( 'SINGLE ELEMENT ARRAYS' )

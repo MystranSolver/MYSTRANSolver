@@ -26,22 +26,15 @@
 
       MODULE STF_ARRAYS
 
-! Initial, linked list, representation of the G-set stiffness matrix. This is the form in which the individual element stiffness
-! matrices are assembled into the system stiffness matrix in subr ESP. Subr SPARSE_KGG taskes this form and creates the sparse
-! CRS (compressed row storage) form (I_KGG, J_KGG, KGG) for use in LINK2 and later.
+! Legacy linked list representation of the G-set stiffness matrix (STFKEY, STFCOL, STFPNT, STF). Subr ESP now assembles the
+! element stiffness matrices directly into the sparse CRS (compressed row storage) form (I_KGG, J_KGG, KGG), so these arrays are
+! no longer used for assembly. The explanation below documents the former scheme.
 
       USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE, SPARSE_INDEX
 
       IMPLICIT NONE
 
       SAVE
-
-      TYPE STF_TERM
-         INTEGER(LONG)               :: Col_1
-         INTEGER(SPARSE_INDEX)       :: Col_2
-         REAL(DOUBLE)                :: Col_3
-      END TYPE STF_TERM
-      TYPE(STF_TERM), ALLOCATABLE     :: STF3(:)
 
       INTEGER(LONG), ALLOCATABLE      :: STFCOL(:)         ! See explanation below
       INTEGER(SPARSE_INDEX), ALLOCATABLE :: STFPNT(:)      ! See explanation below

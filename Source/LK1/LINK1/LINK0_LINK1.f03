@@ -1510,13 +1510,13 @@ res20:IF (RESTART == 'N') THEN
 
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, CHKPNT, COMM, ELDT_BUG_ME_BIT, ELDT_F21_P_T_BIT, ELDT_F22_ME_BIT, ELDT_F23_KE_BIT, &
                                          ELDT_F24_SE_BIT,                                                                          &
-                                         FATAL_ERR, IBIT, LINKNO, LTERM_KGG, LTERM_KGGD, LTERM_MGGE, NDOFM, NFORCE,                &
+                                         FATAL_ERR, IBIT, LINKNO, LTERM_KGG, LTERM_KGGD, NDOFM, NFORCE,                            &
                                          NGRAV, NMPC, NPLOAD, NRFORCE, NRIGEL, NSLOAD, NTERM_RMG, NTSUB, NUM_BUCKLING_SUBS,        &
                                          RESTART, SOL_NAME
 
       USE DOF_TABLES, ONLY            :  TDOFI
 
-      USE PARAMS, ONLY                :  EMP0_PAUSE, ESP0_PAUSE, PRTMASS, PRTMASSD, SETLKTK, SKIPMGG, SUPINFO
+      USE PARAMS, ONLY                :  PRTMASS, PRTMASSD, SKIPMGG, SUPINFO
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE MODEL_STUF, ONLY            :  OELDT
       USE OUTPUT4_MATRICES, ONLY      :  NUM_OU4_REQUESTS
@@ -1531,12 +1531,12 @@ res20:IF (RESTART == 'N') THEN
       USE SPARSE_LOAD_CONSTRAINTS, ONLY:  SPARSE_PG, SPARSE_RMG
       USE FORCE_MOM_PROCESSING, ONLY  :  FORCE_MOM_PROC
       USE LINK1_LOAD_SUPPORT, ONLY    :  EPTL, SLOAD_PROC
-      USE MASS_MATRIX_ASSEMBLY, ONLY  :  EMP0, EMP, MGGC_MASS_MATRIX, SPARSE_MGG
-      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  ALLOCATE_EMS_ARRAYS, ALLOCATE_L1_MGG, ALLOCATE_STF_ARRAYS, DEALLOCATE_EMS_ARRAYS, DEALLOCATE_L1_MGG, DEALLOCATE_STF_ARRAYS
+      USE MASS_MATRIX_ASSEMBLY, ONLY  :  EMP, MGGC_MASS_MATRIX, SPARSE_MGG
+      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  DEALLOCATE_L1_MGG
       USE MODEL_STORAGE_DEALLOCATION, ONLY:  DEALLOCATE_MODEL_STUF
       USE GRAV_PROCESSING, ONLY       :  GRAV_PROC
       USE RFORCE_PROCESSING, ONLY     :  RFORCE_PROC
-      USE STIFFNESS_MATRIX_ASSEMBLY, ONLY:  ESP0, ESP, SPARSE_KGG, SPARSE_KGGD
+      USE STIFFNESS_MATRIX_ASSEMBLY, ONLY:  ESP, SPARSE_KGG, SPARSE_KGGD
       USE IN4_FILE_LIFECYCLE, ONLY    :  DEALLOCATE_IN4_FILES
       USE TEMP_FILE_WRITERS, ONLY     :  WRITE_DOF_TABLES
       USE ELEMENT_MODEL_INDEXING, ONLY:  ELSAVE
@@ -1551,15 +1551,12 @@ res20:IF (RESTART == 'N') THEN
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'LINK1'
       CHARACTER( 1*BYTE)              :: CALC_MGG          ! 'Y' if the G-set mass matrix is to be calculated in this run
-      CHARACTER(10*BYTE)              :: LTERM_NAME        ! Name for an LTERM value
-      CHARACTER( 1*BYTE)              :: RESPONSE          ! User response ('Y' or 'N') to a screen prompt
 
       INTEGER(LONG)                   :: BUCKLING_STEP     ! If SOL is BUCKLING then this is step 1 or 2 in the process, otherwise 0
       INTEGER(LONG)                   :: I1                ! Intermediate integer variable
       INTEGER(LONG)                   :: I2                ! Intermediate integer variable
       INTEGER(LONG)                   :: I3                ! Intermediate integer variable
       INTEGER(LONG)                   :: I4                ! Intermediate integer variable
-      INTEGER(SPARSE_INDEX)           :: LTERM             ! Value for LTERM_KGGD or LTERM_KGG
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG), PARAMETER        :: P_LINKNO    = 0   ! Prior LINK no's that should have run before this LINK can execute
 
@@ -1702,23 +1699,6 @@ res19:IF (RESTART == 'N') THEN
 
          IF (CALC_MGG == 'Y') THEN
 
-            CALL LINK_MESSAGE('CALCULATE ESTIMATE OF MASS MATRIX SIZE      ')
-            CALL EMP0                                        ! Calcs estimate of LTERM_MGGE
-            IF (EMP0_PAUSE == 'Y') THEN
-               WRITE(SC1,'(A,I12)') 'From EMP0: LTERM_MGGE  = ',LTERM_MGGE
-               WRITE(SC1,*) 'Do you want to change LTERM_MGGE estimate? (Y/N)'
-               READ(*,*) RESPONSE
-               IF ((RESPONSE == 'Y') .OR. (RESPONSE == 'y')) THEN
-                  WRITE(SC1,*) 'Enter new LTERM_MGGE'
-                  WRITE(SC1,*)
-                  READ (*,*) LTERM_MGGE
-                  WRITE(SC1,'(A,I12)') 'New LTERM_MGGE will be = ',LTERM_MGGE
-               ENDIF
-            ENDIF
-
-            CALL LINK_MESSAGE('ALLOCATE MEM FOR EMSKEY, EMSCOL, EMSPNT, EMS')
-            CALL ALLOCATE_EMS_ARRAYS ( SUBR_NAME )
-
             CALL LINK_MESSAGE('ELEMENT MASS MATRIX PROCESSOR               ')
             CALL EMP
             INQUIRE ( FILE=F22FIL, EXIST=LEXIST, OPENED=LOPEN )
@@ -1733,15 +1713,11 @@ res19:IF (RESTART == 'N') THEN
             CALL LINK_MESSAGE('CONCENTRATED MASS MATRIX PROCESSOR          ')
             CALL MGGC_MASS_MATRIX
 
-            CALL LINK_MESSAGE('ALLOCATE MEMORY FOR ELEM MASS ARRAYS        ')
-            CALL ALLOCATE_L1_MGG ( 'MGGE', SUBR_NAME )
-
-! Convert system mass matrix from linked list format to sparse format
+! Add element, concentrated and scalar mass to get MGG
 
             CALL LINK_MESSAGE('SPARSE MGG PROCESSOR                        ')
             CALL SPARSE_MGG
 
-            CALL DEALLOCATE_EMS_ARRAYS
             CALL DEALLOCATE_L1_MGG ( 'MGGE'   )
             CALL DEALLOCATE_L1_MGG ( 'MGGC'   )
             CALL DEALLOCATE_L1_MGG ( 'MGGS'   )
@@ -1814,13 +1790,13 @@ res19:IF (RESTART == 'N') THEN
             CALL DEALLOCATE_MODEL_STUF ( 'SYS_LOAD' )
          ENDIF
 
-! Estimate LTERM so arrays can be allocated for G-set stiffness matrix
+! Assemble the G-set stiffness matrix
 
          IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
 
 ! KGGD assembly path: delegated to a re-entrant helper so the Phase 4 multi-buckling-subcase driver can rebuild KGGD
 ! once per buckling subcase (each with its own preload UG_COL) without re-entering all of LINK1. For the single-shot legacy
-! path this is behaviorally identical to the previous inline ESP0 / ALLOCATE_STF_ARRAYS / ESP / SPARSE_KGGD sequence.
+! path this is behaviorally identical to the previous inline ESP / SPARSE_KGGD sequence.
 
             CALL BUILD_KGGD_FROM_UG
 
@@ -1857,34 +1833,7 @@ res19:IF (RESTART == 'N') THEN
 
          ELSE
 
-            CALL ESP0
-            CALL LINK_MESSAGE('CALCULATE ESTIMATE OF KGG MATRIX SIZE         ')
-            LTERM_NAME = 'LTERM_KGG'
-            LTERM      =  LTERM_KGG
-
-            IF (ESP0_PAUSE == 'Y') THEN
-               WRITE(SC1,'(A,A,A,I12)') ' From ESP0: ', LTERM_NAME,' = ',LTERM
-               WRITE(SC1,'(A,A,A)') ' Do you want to change ',LTERM_NAME,' estimate? (Y/N)'
-               READ(*,*) RESPONSE
-               IF ((RESPONSE == 'Y') .OR. (RESPONSE == 'y')) THEN
-                  WRITE(SC1,'(A,A)') 'Enter new ', LTERM_NAME
-                  WRITE(SC1,*)
-                  READ (*,*) LTERM
-                  LTERM_KGG  = LTERM
-                  WRITE(SC1,'(A,A,A,I12)') 'New ', LTERM_NAME,' will be = ',LTERM
-               ENDIF
-            ENDIF
-
-            if (setlktk /= 3) then                            ! Subr ESP0 estimated LTERM conservatively. Now allocate this amount
-               CALL LINK_MESSAGE('ALLOCATE MEM FOR STFKEY, STFCOL, STFPNT, STF')
-               CALL ALLOCATE_STF_ARRAYS ( 'STFKEY', SUBR_NAME )
-               CALL ALLOCATE_STF_ARRAYS ( 'STF3', SUBR_NAME )
-            else
-               Write(err,*) '*ERROR     : PROGRAMMING ERROR IN SUBR ',SUBR_NAME,' SETLKTK CANNOT = 3'
-               Write(f06,*) '*ERROR     : PROGRAMMING ERROR IN SUBR ',SUBR_NAME,' SETLKTK CANNOT = 3'
-            endif
-
-! Compute element stiffness and merge into system stiffness matrix.
+! Compute element stiffness and assemble it directly into the sparse system stiffness matrix.
 
             CALL LINK_MESSAGE('G-SET STIFFNESS MATRIX PROCESSOR            ')
             CALL ESP
@@ -1914,13 +1863,11 @@ res19:IF (RESTART == 'N') THEN
                CALL FILE_CLOSE ( F24, F24FIL, 'DELETE' )
             ENDIF
 
-! Convert system stiff matrix from linked list format to sparse format (SPARSE_KGG calls grid singularity check subr)
+! Strip near-zero terms from KGG and write it to file (SPARSE_KGG calls grid singularity check subr)
 
             CALL LINK_MESSAGE('SPARSE KGG PROCESSOR                        ')
             CALL SPARSE_KGG
             CALL DEALLOCATE_MODEL_STUF ( 'MPC_IND_GRIDS' )
-            CALL DEALLOCATE_STF_ARRAYS ( 'STFKEY' )
-            CALL DEALLOCATE_STF_ARRAYS ( 'STF3' )
 
          ENDIF
 

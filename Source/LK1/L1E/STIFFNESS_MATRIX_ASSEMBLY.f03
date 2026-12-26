@@ -29,544 +29,26 @@
    USE ELEMENT_TRANSFORMATIONS, ONLY:  ELEM_TRANSFORM_LBG
    USE PENTIUM_II_KIND, ONLY:  SPARSE_INDEX
    USE STF_ARRAYS, ONLY:  STF_CRS_COUNT_FITS
+   USE ASSEMBLY_PATTERN, ONLY:  GRID_PAIR_PATTERN, PATTERN_INIT, PATTERN_ADD_ELEM, PATTERN_NTERM, PATTERN_FILL, PATTERN_FREE,   &
+                                CSR_SLOT, COMPACT_CSR
 
    IMPLICIT NONE
 
    PRIVATE
 
-   PUBLIC :: ESP0, ESP, SPARSE_KGG, SPARSE_KGGD
+   PUBLIC :: ESP, SPARSE_KGG, SPARSE_KGGD
 
    CONTAINS
-
-      SUBROUTINE ESP0
-
-! Provides an estimate of the size that is required for array KGG or KGGD. The estimate is needed so that the G-set stiffness
-! matrix can be allocated. There are 4 possible means of providing the estimate of this size, and they all use Bulk Data
-! PARAM SETLKTK. The variable used here to estimate the size of either the KGG or KGGD stiffness matrix is LTERM. After all
-! processing in subr ESP0, LTERM will be set to be either LTERM_KGG or LTERM_LGGD, depending on which matrix is being processed
-
-! Bulk Data PARAM card SETLKTK is used to control how LTERM is estimated. Field 3 of the B.D. PARAM SETLKTK card can
-! be 0, 1, 2 or 4:
-
-! If field 3 of PARAM SETLKTK is 0: then the estimate of LTERM is based
-!    on full elem KE matrices unconnected (i.e. connected DOF's recounted). If the value in field 3 of the PARAM SETLKTK
-!    card is PAUSE then LINK1 is PAUSE'd after subr ESP0 so user can change the estimate of LTERM
-
-! SETLKTK values 1 and 2 use the same estimate as 0 because BANDIT is no longer available.
-! SETLKTK = 3 is rejected; 4 uses the user-supplied estimate.
-
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LTERM_KGG, LTERM_KGGD, SOL_NAME
-      USE PARAMS, ONLY                :  SETLKTK, SUPINFO, USR_LTERM_KGG
-      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
-      USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO
-
-      USE ELEMENT_LOOKUPS, ONLY       :  GET_ELGP
-      USE EMG_MOD, ONLY               :  EMG
-   USE ELEMENT_TRANSFORMATIONS, ONLY:  ELEM_TRANSFORM_LBG
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
-
-      IMPLICIT NONE
-
-      CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP0'
-
-      INTEGER(SPARSE_INDEX)           :: LTERM             ! Count of number of estimated terms in KGG or KGGD
-
-
-
-
-! **********************************************************************************************************************************
-      IF      (SETLKTK == 0) THEN                          ! LTERM based on full elem stiffness matrices unconnected
-
-          CALL ESP0_0 ( LTERM )
-
-      ELSE IF ((SETLKTK == 1) .OR. (SETLKTK == 2)) THEN
-         WRITE(ERR,1001) SETLKTK
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,1001) SETLKTK
-         ENDIF
-         CALL ESP0_0 ( LTERM )
-
-      ELSE IF (SETLKTK == 3) THEN                          ! LTERM based on actual elem KE matrices unconnected
-
-         CALL ESP0_3 ( LTERM )
-
-      ELSE IF (SETLKTK == 4) THEN                          ! Use estimate from user
-
-         LTERM = USR_LTERM_KGG
-
-      ELSE
-         FATAL_ERR = FATAL_ERR + 1
-         WRITE(ERR,9991) SUBR_NAME, SETLKTK
-         WRITE(F06,9991) SUBR_NAME, SETLKTK
-         CALL OUTA_HERE ( 'Y' )
-         RETURN
-      ENDIF
-
-! Now use LTERM to be the estimate for the appropriate G-set stiffness:
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         LTERM_KGGD = LTERM
-      ELSE
-         LTERM_KGG  = LTERM
-      ENDIF
-
-
-
-      RETURN
-
- 1001 FORMAT(' *INFORMATION: SETLKTK = ',I1,' REQUIRES REMOVED BANDIT DATA; USING THE SETLKTK = 0 ESTIMATE.')
- 9991 FORMAT(' *ERROR  9991: PROGRAMMING ERROR IN SUBROUTINE ',A,': INVALID SETLKTK = ',I0)
-
-! ##################################################################################################################################
-
-      CONTAINS
-
-! ##################################################################################################################################
-
-      SUBROUTINE ESP0_0 ( LTERM )
-
-! Estimates LTERM based on full elem stiffness matrices in an unassembled state (not connected)
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, DBL_LONG
-      USE IOUNT1, ONLY                :  ERR, F06, WRT_ERR
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, NELE, SOL_NAME
-      USE TIMDAT, ONLY                :  TSEC
-      USE PARAMS, ONLY                :  SPARSTOR
-      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
-      USE MODEL_STUF, ONLY            :  EDAT, EPNT, ETYPE, ELGP, TYPE
-      use model_stuf, only            :  eid
-
-      IMPLICIT NONE
-
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP0_0'
-
-      INTEGER(SPARSE_INDEX), INTENT(OUT) :: LTERM          ! Count of number of estimated terms in KGG or KGGD
-      INTEGER(DBL_LONG)               :: DELTA_LTERM       ! Increment of LTERM for one element
-      INTEGER(DBL_LONG)               :: SUM_LTERM         ! Estimate summed without SPARSE_INDEX overflow
-      INTEGER(LONG)                   :: I                 ! DO loop index
-
-
-
-
-
-! **********************************************************************************************************************************
-! Process the elements: Asume each is has a stiffness matrix that is completely full
-
-
-      SUM_LTERM = 0
-      DO I = 1,NELE
-
-         CALL GET_ELGP ( I )
-
-         IF (SPARSTOR == 'SYM   ') THEN
-            DELTA_LTERM = 3_DBL_LONG*ELGP*(6_DBL_LONG*ELGP + 1)
-            SUM_LTERM = SUM_LTERM + DELTA_LTERM        ! SYM has terms only on diag and above
-         ELSE
-            DELTA_LTERM = (6_DBL_LONG*ELGP)**2
-            SUM_LTERM = SUM_LTERM + DELTA_LTERM        ! NONSYM can have full matrix
-         ENDIF
-
-
-      ENDDO
-                                                           ! Shared terms are recounted, so assembly may still fit when capped
-      LTERM = INT(MIN(SUM_LTERM, INT(HUGE(0_SPARSE_INDEX),DBL_LONG)),SPARSE_INDEX)
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         WRITE(ERR,4321) LTERM, SETLKTK
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4321) LTERM, SETLKTK
-         ENDIF
-      ELSE
-         WRITE(ERR,4322) LTERM, SETLKTK
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4322) LTERM, SETLKTK
-         ENDIF
-      ENDIF
-
-
-
-      RETURN
-
-! **********************************************************************************************************************************
- 4321 FORMAT(' *INFORMATION: IN ESPO_0: ESTIMATE OF NUMBER OF NONZEROS IN STIFF MATRIX KGGD IS      = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3)
-
- 4322 FORMAT(' *INFORMATION: IN ESPO_0: ESTIMATE OF NUMBER OF NONZEROS IN STIFF MATRIX KGG IS       = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3)
-
-! **********************************************************************************************************************************
-
-      END SUBROUTINE ESP0_0
-
-! ##################################################################################################################################
-
-
-! ##################################################################################################################################
-
-      SUBROUTINE ESP0_3 ( LTERM )
-
-! Estimates LTERM based on actual element stiffness matrices unconnected.
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  ERR, F06
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, MELDOF, NELE, NSUB, SOL_NAME
-      USE PARAMS, ONLY                :  EPSIL, SETLKTK, SPARSTOR
-      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
-      USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO
-      USE MODEL_STUF, ONLY            :  ELDOF, NUM_EMG_FATAL_ERRS, PLY_NUM, KE, TYPE
-
-      IMPLICIT NONE
-
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP0_3'
-      CHARACTER( 1*BYTE)              :: OPT(6)            ! Option flags for subr EMG (to tell it what to calc)
-
-      INTEGER(SPARSE_INDEX), INTENT(OUT) :: LTERM          ! Count of number of estimated terms in KGG or KGGD
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices
-      INTEGER(LONG)                   :: IERROR            ! Local error indicator
-      INTEGER(LONG)                   :: KSTART            ! Index
-
-
-      REAL(DOUBLE)                    :: DQE(MELDOF,NSUB)  ! Dummy array in call to ELEM_TRANSFORM_LBG
-      REAL(DOUBLE)                    :: EPS1              ! A small number to compare real zero
-
-      INTRINSIC                       :: DABS
-
-
-
-! **********************************************************************************************************************************
-!xx   WRITE(SC1, * )                                       ! Advance 1 line for screen messages
-
-      EPS1 = EPSIL(1)
-
-! Null dummy array DQE used in call to ELEM_TRANSFORM_LBG
-
-      DO I=1,MELDOF
-         DO J=1,NSUB
-            DQE(I,J) = ZERO
-         ENDDO
-      ENDDO
-
-! Set up the option flags for EMG:
-
-      OPT(1) = 'N'                                         ! OPT(1) is for calc of ME
-      OPT(2) = 'N'                                         ! OPT(2) is for calc of PTE
-      OPT(3) = 'N'                                         ! OPT(3) is for calc of SEi, STEi
-      OPT(5) = 'N'                                         ! OPT(5) is for calc of PPE
-
-      IF      ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         OPT(4) = 'N'                                      ! OPT(4) is for calc of KE-linear
-         OPT(6) = 'Y'                                      ! OPT(6) is for calc of KE-nonlinear
-      ELSE IF ((SOL_NAME(1:8) == 'DIFFEREN') .OR. (SOL_NAME(1:8) == 'NLSTATIC')) THEN
-         OPT(4) = 'Y'                                      ! OPT(4) is for calc of KE-linear
-         OPT(6) = 'Y'                                      ! OPT(6) is for calc of KE-nonlinear
-      ELSE
-         OPT(4) = 'Y'                                      ! OPT(4) is for calc of KE-linear
-         OPT(6) = 'N'                                      ! OPT(6) is for calc of KE-nonlinear
-      ENDIF
-
-! Process the elements:
-
-      IERROR = 0
-      LTERM  = 0
-      CALL COUNTER_INIT('Estimate size of KGG: process elem  ', NELE)
-elems:DO I=1,NELE
-
-         PLY_NUM = 0
-         CALL EMG ( I   , OPT, 'N', SUBR_NAME, 'N' )       ! 'N' means do not write to BUG file
-
-         IF (NUM_EMG_FATAL_ERRS /=0) THEN
-            IERROR = IERROR + NUM_EMG_FATAL_ERRS
-            CYCLE elems
-         ENDIF
-
-! Transform KE from local at the elem ends to basic at elem ends to global at elem ends to global at grids.
-                                                           ! Transform PTE from local-basic-global
-         IF ((TYPE(1:4) /= 'ELAS') .AND. (TYPE /= 'USERIN  '))THEN
-            CALL ELEM_TRANSFORM_LBG ( 'KE', KE, DQE )
-         ENDIF
-
-! Count nonzero terms in transformed KE
-
-kgg_rows:DO J=1,ELDOF
-            IF (SPARSTOR == 'SYM') THEN
-               KSTART = J
-            ELSE
-               KSTART = 1
-            ENDIF
-kgg_cols:   DO K=KSTART,ELDOF
-               IF (DABS(KE(J,K)) < EPS1) THEN
-                  CYCLE kgg_cols
-               ELSE
-                  LTERM = LTERM + 1
-               ENDIF
-            ENDDO kgg_cols
-         ENDDO kgg_rows
-         CALL COUNTER_PROGRESS(I)
-      ENDDO elems
-      WRITE(SC1,*) CR13
-
-! Quit if IERROR > 0
-
-      IF (IERROR > 0) THEN
-         WRITE(ERR,9876) IERROR
-         WRITE(F06,9876) IERROR
-         CALL OUTA_HERE ( 'Y' )                            ! IERROR is count of all subr EMG errors, so quit
-      ENDIF
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         WRITE(ERR,4321) LTERM, SETLKTK
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4321) LTERM, SETLKTK
-         ENDIF
-      ELSE
-         WRITE(ERR,4322) LTERM, SETLKTK
-         IF (SUPINFO == 'N') THEN
-            WRITE(F06,4322) LTERM, SETLKTK
-         ENDIF
-      ENDIF
-
-
-
-      RETURN
-
-! **********************************************************************************************************************************
- 4321 FORMAT(' *INFORMATION: IN ESP0_3: INITIAL EST. OF NUMBER OF NONZEROS IN STIFF MATRIX KGGD IS  = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3)
-
- 4322 FORMAT(' *INFORMATION: IN ESP0_3: INITIAL EST. OF NUMBER OF NONZEROS IN STIFF MATRIX KGG IS   = ',I12,                       &
-                           ' BASED ON PARAM SETLKTK = ',I3)
-
- 9876 FORMAT(/,' PROCESSING ABORTED DUE TO ABOVE ',I8,' ELEMENT GENERATION ERRORS')
-
-! **********************************************************************************************************************************
-
-      END SUBROUTINE ESP0_3
-
-      END SUBROUTINE ESP0
-
-
-      SUBROUTINE ESP0_FINAL
-
-! Estimate number of terms in stiffness matrix by going through the complete process of generating it except that terms are not put
-! into array STF. This way, we only need to allocate arrays STFCOL, STFPNT with the conservative estimate of LTERM_KGG. Once this
-! subr finishes, we will hae an exact value of LTERM_KGG at which time we deallocate STFCOL, STFPNT and allocate them plus STF with
-! the exact LTERM_KGG and then calculate them in subr ESP.
-
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  ERR, F06, SC1
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, IBIT, LTERM_KGG, MELDOF, NELE, NGRID, NTERM_KGG, NSUB
-      USE PARAMS, ONLY                :  EPSIL, SPARSTOR, SUPINFO
-      USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO
-      USE DOF_TABLES, ONLY            :  TDOF, TDOF_ROW_START
-      USE MODEL_STUF, ONLY            :  AGRID, ELDT, ELDOF, ELGP, GRID_ID, NUM_EMG_FATAL_ERRS, PLY_NUM, KE, TYPE
-      USE STF_ARRAYS, ONLY            :  STFKEY, STF3
-      USE DEBUG_PARAMETERS, ONLY      :  DEBUG
-   USE ELEMENT_TRANSFORMATIONS, ONLY:  ELEM_TRANSFORM_LBG
-
-      USE EMG_MOD, ONLY               :  EMG
-      USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM, GET_GRID_NUM_COMPS
-      USE DOF_NUMBERING, ONLY         :  TDOF_COL_NUM
-      USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
-
-      IMPLICIT NONE
-
-      CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP0_FINAL'
-      CHARACTER( 1*BYTE)              :: OPT(6)            ! Option flags for subr EMG (to tell it what to calc)
-
-      INTEGER(LONG)                   :: EDOF(MELDOF)      ! A list of the G-set DOF's for an elem
-      INTEGER(LONG)                   :: EDOF_ROW_NUM      ! Row number in array EDOF
-      INTEGER(LONG)                   :: G_SET_COL_NUM     ! Col no. in array TDOF where G-set DOF's are kept
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices
-      INTEGER(LONG)                   :: IDUM              ! Dummy variable used when flipping DOF's
-      INTEGER(LONG)                   :: IGRID             ! Internal grid ID
-      INTEGER(SPARSE_INDEX)           :: IS                ! A pointer into array STF3
-      INTEGER(SPARSE_INDEX)           :: ISS               ! A particular value of IS
-      INTEGER(LONG)                   :: KGG_ROW           ! A row no. in KGG
-      INTEGER(LONG)                   :: KGG_ROWJ          ! Another row no. in KGG
-      INTEGER(LONG)                   :: KGG_COL           ! A col no. in KGG
-      INTEGER(LONG)                   :: KSTART            ! Used in deciding whether to process all elem stiffness terms or only
-!                                                            the ones on and above the diagonal (controlled by param SPARSTOR)
-      INTEGER(LONG)                   :: NUM_COMPS         ! 6 if GRID is a physical grid, 1 if a scalar point
-      INTEGER(LONG)                   :: ROW_NUM_START     ! DOF number where TDOF data begins for a grid
-      INTEGER(LONG)                   :: TDOF_ROW_NUM      ! Row number in array TDOF
-                                                           ! Indicator for output of elem data to BUG file
-
-
-      REAL(DOUBLE)                    :: DQE(MELDOF,NSUB)  ! Dummy array in call to ELEM_TRANSFORM_LBG
-      REAL(DOUBLE)                    :: EPS1              ! A small number to compare real zero
-
-      INTRINSIC                       :: DABS
-
-
-
-! **********************************************************************************************************************************
-!xx   WRITE(SC1, * )                                       ! Advance 1 line for screen messages
-
-      EPS1 = EPSIL(1)
-
-! Null dummy array DQE used in call to ELEM_TRANSFORM_LBG
-
-      DO I=1,MELDOF
-         DO J=1,NSUB
-            DQE(I,J) = ZERO
-         ENDDO
-      ENDDO
-
-! Set up the option flags for EMG:
-
-      OPT(1) = 'N'                                         ! OPT(1) is for calc of ME
-      OPT(2) = 'N'                                         ! OPT(2) is for calc of PTE
-      OPT(3) = 'N'                                         ! OPT(3) is for calc of SEi, STEi
-      OPT(4) = 'Y'                                         ! OPT(4) is for calc of KE-linear
-      OPT(5) = 'N'                                         ! OPT(5) is for calc of PPE
-      OPT(6) = 'N'                                         ! OPT(6) is for calc of KE-diff stiff
-
-! Process the elements:
-
-      IS  = 0
-      ISS = IS
-      LTERM_KGG = 0
-      CALL COUNTER_INIT('Estimate size of KGG: process elem  ', NELE)
-elems:DO I=1,NELE
-
-         PLY_NUM = 0
-         CALL EMG ( I   , OPT, 'N', SUBR_NAME, 'N' )       ! 'N' means do not write to BUG file
-
-         EDOF_ROW_NUM = 0                                  ! Generate element DOF'S
-         DO J = 1,ELGP
-!xx         CALL CALC_TDOF_ROW_NUM ( AGRID(J), ROW_NUM_START, 'N' )
-            CALL GET_ARRAY_ROW_NUM ( 'GRID_ID', SUBR_NAME, NGRID, GRID_ID, AGRID(J), IGRID )
-            ROW_NUM_START = TDOF_ROW_START(IGRID)
-            CALL GET_GRID_NUM_COMPS ( IGRID, NUM_COMPS, SUBR_NAME )
-            DO K = 1,NUM_COMPS
-               CALL TDOF_COL_NUM ( 'G ',  G_SET_COL_NUM )
-               TDOF_ROW_NUM       = ROW_NUM_START + K - 1
-               EDOF_ROW_NUM       = EDOF_ROW_NUM + 1
-               EDOF(EDOF_ROW_NUM) = TDOF(TDOF_ROW_NUM, G_SET_COL_NUM)
-            ENDDO
-         ENDDO
-
-! Transform KE from local at the elem ends to basic at elem ends to global at elem ends to global at grids.
-                                                           ! Transform PTE from local-basic-global
-         IF ((TYPE(1:4) /= 'ELAS') .AND. (TYPE /= 'USERIN  '))THEN
-            CALL ELEM_TRANSFORM_LBG ( 'KE', KE, DQE )
-         ENDIF
-
-! Put the element stiff matrix, KE (now in global coords), into STF array. J ranges over rows, K over cols of elem stiff matrix, KE
-
-kgg_rows:DO J = 1,ELDOF
-            KGG_ROWJ  = EDOF(J)
-
-            IF (SPARSTOR == 'SYM') THEN                    ! Set KSTART depending on SPARSTOR
-               KSTART = J                                  ! Process only upper right portion of ME
-            ELSE
-               KSTART = 1                                  ! Process all of ME
-            ENDIF
-
-kgg_cols:   DO K = KSTART,ELDOF
-               KGG_ROW  = KGG_ROWJ                         ! Make sure we have correct row num. It may have been flipped w/ col
-               KGG_COL  = EDOF(K)
-               IF (DABS(KE(J,K)) < EPS1) THEN
-                  CYCLE kgg_cols
-               ENDIF
-
-               IF (SPARSTOR == 'SYM') THEN                 ! If 'SYM', Flip KGG_COL,KGG_ROW if KGG_COL < KGG_ROW
-                  IF (KGG_COL < KGG_ROW) THEN
-                     IDUM    = KGG_ROW
-                     KGG_ROW = KGG_COL
-                     KGG_COL = IDUM
-                  ENDIF
-               ENDIF
-
-               IS = STFKEY(KGG_ROW)                        ! Get pointer to first term in row KGG_ROW of global stiff matrix
-
-               IF (IS == 0) THEN                           ! STFKEY(KGG_ROW)=0 means no current terms in global stiff matrix at row
-                                                           ! KGG_ROW update NTERM_KGG and reset STFKEY, STFCOL, STFPNT, STF arrays
-                  LTERM_KGG = LTERM_KGG + 1
-
-                  STFKEY(KGG_ROW)       = LTERM_KGG
-                  STF3(LTERM_KGG)%Col_1 = KGG_COL
-                  STF3(LTERM_KGG)%Col_2 = 0
-
-               ELSE                                        ! STFKEY(KGG_ROW) /= 0 means there are already some terms in row KGG_ROW
-
-stfpnt0:          DO                                       ! so, run this loop until we find a place to put KE(J,K). If there is
-                                                           ! already a term in this row w/ same DOF's as KE(J,K), loop runs once.
-                                                           ! If not, then this loop runs until it finds STFPNT=0, and inserts term.
-
-                     IF (KGG_COL == STF3(IS)%Col_1) THEN   ! There is a term that exists with same DOF's as KE(J,K) so add terms
-
-                        CYCLE kgg_cols                     ! We have added a term to STF so exit this loop and go to next col of KGG
-
-                     ELSE                                  ! This is a new term for row J. Need to cycle until we find STFPNT = 0.
-                                                           ! Then we can put KE(J,K) in STF
-                        ISS = IS
-                        IS  = STF3(IS)%Col_2
-                        IF (IS == 0) THEN                  ! We are at end of where terms are in this row, so KE(J,K) goes here
-                           LTERM_KGG         = LTERM_KGG+1 ! Increment LTERM_KGG
-                           STF3(ISS)%Col_2       = LTERM_KGG! STFPNT for the current KE(J,K) term
-                           STF3(LTERM_KGG)%Col_2 = 0       ! Latest STFPNT is set to 0 so we will know when to insert next KE(J,K)
-                           STF3(LTERM_KGG)%Col_1 = KGG_COL ! STFCOL always is KGG_COL
-
-                           CYCLE kgg_cols                  ! We put KE(J,K) into STF so exit this loop and go to next col of KGG
-                        ELSE                               ! STFPNT /= 0 so cycle this loop until we get it = 0
-                           CYCLE stfpnt0
-                        ENDIF
-
-                     ENDIF
-
-                  ENDDO stfpnt0
-
-               ENDIF
-
-            ENDDO kgg_cols
-
-         ENDDO kgg_rows
-         CALL COUNTER_PROGRESS(I)
-      ENDDO elems
-      WRITE(SC1,*) CR13
-
-! Reset subr EMG option flags:
-
-      OPT(3) = 'N'
-      OPT(4) = 'N'
-
-      WRITE(ERR,4321) LTERM_KGG
-      IF (SUPINFO == 'N') THEN
-         WRITE(F06,4321) LTERM_KGG
-      ENDIF
-
-
-
-      RETURN
-
-! **********************************************************************************************************************************
- 4321 FORMAT(' *INFORMATION: FINAL   LTERM_KGG EST OF THE NUMBER OF NONZEROS IN STIFF MATRIX KGG IS = ',I12)
-
-! **********************************************************************************************************************************
-
-      END SUBROUTINE ESP0_FINAL
-
 
       SUBROUTINE ESP
 
 ! Element stiffness processor
 
-! ESP generates the G-set stiffness matrix and puts it into the 1D array STF of nonzero stiffness terms above the
-! diagonal.
-
-! ESP processes the elements sequentially to generate element KE matrix using the EMG set of routines. The element
-! stiffness are transformed from local to basic to global coords for each grid and then merged into the system
-! stiffness, STF, array. See explanation, with an example, in module STF_ARRAYS
+! ESP generates the G-set stiffness matrix (KGG, or KGGD for buckling) directly in compressed row storage. Subr ESP_SYMBOLIC
+! first finds the exact pattern of the assembled matrix and allocates it. ESP then processes the elements sequentially to
+! generate the element KE (or KED) matrix using the EMG set of routines, transforms it from local to basic to global coords
+! for each grid and adds each term into its slot. Terms are summed in element order, as in the former linked-list assembly.
+! Subr SPARSE_KGG (or SPARSE_KGGD) then strips the assembled terms that are below EPSIL(1).
 
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
@@ -582,12 +64,11 @@ stfpnt0:          DO                                       ! so, run this loop u
       USE DOF_TABLES, ONLY            :  TDOF, TDOF_ROW_START
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE MODEL_STUF, ONLY            :  AGRID, ELDT, ELDOF, ELGP, GRID_ID, NUM_EMG_FATAL_ERRS, PLY_NUM, OELDT, KE, KED, TYPE
-      USE STF_ARRAYS, ONLY            :  STFKEY, STF3
+      USE SPARSE_MATRICES, ONLY       :  I_KGG, J_KGG, KGG, I_KGGD, J_KGGD, KGGD
       USE STF_TEMPLATE_ARRAYS, ONLY   :  CROW, TEMPLATE
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
-      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  ALLOCATE_STF_ARRAYS, ALLOCATE_TEMPLATE, DEALLOCATE_STF_ARRAYS, DEALLOCATE_TEMPLATE
-      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  GROW_STF3
+      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  ALLOCATE_TEMPLATE, DEALLOCATE_TEMPLATE
       USE EMG_MOD, ONLY               :  EMG
       USE TEMP_FILE_WRITERS, ONLY     :  WRITE_FIJFIL
       USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM, GET_GRID_NUM_COMPS
@@ -614,14 +95,11 @@ stfpnt0:          DO                                       ! so, run this loop u
       INTEGER(LONG)                   :: IERROR            ! Local error indicator
       INTEGER(LONG)                   :: IGRID             ! Internal grid ID
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when opening a file
-      INTEGER(SPARSE_INDEX)           :: IS                ! A pointer into arrays STFKEY and STFPNT
-      INTEGER(SPARSE_INDEX)           :: ISS               ! A particular value of IS
       INTEGER(LONG)                   :: KGG_ROW           ! A row no. in KGG or KGGD
       INTEGER(LONG)                   :: KGG_ROWJ          ! Another row no. in KGG or KGGD
       INTEGER(LONG)                   :: KGG_COL           ! A col no. in KGG or KGGD
       INTEGER(LONG)                   :: KSTART            ! Used in deciding whether to process all elem stiffness terms or only
 !                                                            the ones on and above the diagonal (controlled by param SPARSTOR)
-      INTEGER(SPARSE_INDEX)           :: MAX_NUM, STF_I    ! Debug loop bound and index
       INTEGER(SPARSE_INDEX)           :: NTERM             ! Number of unpruned stiffness terms
       INTEGER(LONG)                   :: NUM_COMPS         ! 6 if GRID is a physical grid, 1 if a scalar point
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to.
@@ -629,9 +107,9 @@ stfpnt0:          DO                                       ! so, run this loop u
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading a file
       INTEGER(LONG)                   :: ROW_NUM_START     ! DOF number where TDOF data begins for a grid
       INTEGER(LONG)                   :: TDOF_ROW_NUM      ! Row number in array TDOF
-                                                           ! Indicator for output of elem data to BUG file
-      INTEGER(SPARSE_INDEX)           :: LTERM             ! Either LTERM_KGGD (BUCKLING) or LTERM_KGG otherwise
+      INTEGER(SPARSE_INDEX)           :: POS               ! Slot of a term in J_KGG/KGG (or J_KGGD/KGGD)
 
+      LOGICAL                         :: KGGD_MODE         ! .TRUE. if assembling KGGD (BUCKLING step 2)
 
       REAL(DOUBLE)                    :: DQE(MELDOF,NSUB)  ! Dummy array in call to ELEM_TRANSFORM_LBG
       REAL(DOUBLE)                    :: EPS1              ! A small number to compare real zero
@@ -659,14 +137,7 @@ stfpnt0:          DO                                       ! so, run this loop u
          ENDDO
       ENDDO
 
-! LTERM is used in this subr to make sure we do not try to use more array dimension than was allocated. So here, set LTERM to be
-! either LTERM_KGG or LTERM_KGGD depending on BUCKLING
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         LTERM = LTERM_KGGD
-      ELSE
-         LTERM = LTERM_KGG
-      ENDIF
+      KGGD_MODE = ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2))
 
 
 ! DEBUG(10) = 13 or 33 requests that array TEMPLATE be printed
@@ -693,12 +164,14 @@ stfpnt0:          DO                                       ! so, run this loop u
          OPT(6) = 'N'                                      ! OPT(6) is for calc of KE-nonlinear
       ENDIF
 
+! Find the exact pattern of the assembled matrix and allocate it
+
+      CALL ESP_SYMBOLIC ( OPT, KGGD_MODE, NTERM )
+
 ! Process the elements:
 
-      IS  = 0
-      ISS = IS
       IF ((DEBUG(10) == 12) .OR. (DEBUG(10) == 13) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
-         CALL DUMPSTF ( '0', 0, 0, 0, 0, IS, ISS )
+         CALL DUMPSTF ( '0', 0, 0, 0, 0, 0_SPARSE_INDEX )
       ENDIF
 
       IERROR = 0
@@ -834,119 +307,28 @@ kgg_cols:   DO K = KSTART,ELDOF
                   ENDIF
                ENDIF
 
-               IS = STFKEY(KGG_ROW)                        ! Get pointer to first term in row KGG_ROW of global stiff matrix
+               IF (KGGD_MODE) THEN
+                  POS = CSR_SLOT ( I_KGGD, J_KGGD, KGG_ROW, KGG_COL )
+                  KGGD(POS) = KGGD(POS) + KED(J,K)
+               ELSE
+                  POS = CSR_SLOT ( I_KGG, J_KGG, KGG_ROW, KGG_COL )
+                  KGG(POS) = KGG(POS) + KE(J,K)
+               ENDIF
 
-               IF (IS == 0) THEN                           ! STFKEY(KGG_ROW)=0 means no current terms in global stiff matrix at row
-                                                           ! KGG_ROW so update NTERM & reset STF arrays
-                  IF ((DEBUG(10) == 13) .OR. (DEBUG(10) == 33)) THEN
-                     IF (ALLOCATED(TEMPLATE)) THEN
-                        TEMPLATE(KGG_ROW,KGG_COL) = .TRUE.
-                     ELSE
-                        NAME = 'TEMPLATE                '
-                        WRITE(ERR,1628) SUBR_NAME,DEB_NUM,NAME
-                        WRITE(F06,1628) SUBR_NAME,DEB_NUM,NAME
-                        FATAL_ERR = FATAL_ERR + 1
-                        CALL OUTA_HERE ( 'Y' )             ! Coding error (TEMPLATE should be allocated), so quit
-                     ENDIF
-                  ENDIF
-
-                  IF (NTERM >= LTERM) THEN
-                     WRITE(ERR,1624) SUBR_NAME, 'STIFFNESS','LTERM', LTERM
-                     WRITE(F06,1624) SUBR_NAME, 'STIFFNESS','LTERM', LTERM
-                     FATAL_ERR = FATAL_ERR + 1
-                     CALL OUTA_HERE ( 'Y' )                ! MYSTRAN limitation, so quit
-                  ENDIF
-
-                  IF (NTERM == SIZE(STF3,KIND=SPARSE_INDEX)) CALL GROW_STF3 ( LTERM, SUBR_NAME )
-                  NTERM = NTERM + 1
-                  STFKEY(KGG_ROW)   = NTERM
-                  STF3(NTERM)%Col_1 = KGG_COL
-                  STF3(NTERM)%Col_2 = 0
-                  IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-                     STF3(NTERM)%Col_3 = KED(J,K)
+               IF ((DEBUG(10) == 13) .OR. (DEBUG(10) == 33)) THEN
+                  IF (ALLOCATED(TEMPLATE)) THEN
+                     TEMPLATE(KGG_ROW,KGG_COL) = .TRUE.
                   ELSE
-                     STF3(NTERM)%Col_3 = KE(J,K)
+                     NAME = 'TEMPLATE                '
+                     WRITE(ERR,1628) SUBR_NAME,DEB_NUM,NAME
+                     WRITE(F06,1628) SUBR_NAME,DEB_NUM,NAME
+                     FATAL_ERR = FATAL_ERR + 1
+                     CALL OUTA_HERE ( 'Y' )                ! Coding error (TEMPLATE should be allocated), so quit
                   ENDIF
+               ENDIF
 
-                  IF ((DEBUG(10) == 12) .OR. (DEBUG(10) == 13) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
-                     CALL DUMPSTF ( 'A', J, K, KGG_ROW, KGG_COL, IS, ISS )
-                  ENDIF
-
-               ELSE                                        ! STFKEY(KGG_ROW) /= 0 means there are already some terms in row KGG_ROW
-
-stfpnt0:          DO                                       ! so, run this loop until we find a place to put stiff(J,K). If there is
-                                                           ! already a term in this row w/ same DOF's as stiff(J,K), loop runs once.
-                                                           ! If not, then this loop runs until it finds STFPNT=0, and inserts term.
-
-                     IF (KGG_COL == STF3(IS)%Col_1) THEN   ! There is a term that exists with same DOF'S as stiff(J,K) so add terms
-
-                        IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-                           STF3(IS)%Col_3 = STF3(IS)%Col_3 + KED(J,K)
-                        ELSE
-                           STF3(IS)%Col_3 = STF3(IS)%Col_3 + KE(J,K)
-                        ENDIF
-                        IF ((DEBUG(10) == 13) .OR. (DEBUG(10) == 33)) THEN
-                           IF (ALLOCATED(TEMPLATE)) THEN
-                              TEMPLATE(KGG_ROW,KGG_COL) = .TRUE.
-                           ELSE
-                              NAME = 'TEMPLATE                '
-                              WRITE(ERR,1628) SUBR_NAME,DEB_NUM,NAME
-                              WRITE(F06,1628) SUBR_NAME,DEB_NUM,NAME
-                              FATAL_ERR = FATAL_ERR + 1
-                              CALL OUTA_HERE ( 'Y' )       ! Coding error (TEMPLATE should be allocated), so quit
-                           ENDIF
-                        ENDIF
-                        IF ((DEBUG(10) == 12) .OR. (DEBUG(10) == 13) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
-                           CALL DUMPSTF ( 'B', J, K, KGG_ROW, KGG_COL, IS, ISS )
-                        ENDIF
-
-                        CYCLE kgg_cols                     ! We have added a term to STF so exit this loop and go to next col of KGG
-
-                     ELSE                                  ! This is a new term for row J. Need to cycle until we find STFPNT = 0.
-                                                           ! Then we can put KE(J,K), or KED(J,K) in STF
-                        ISS = IS
-                        IS  = STF3(IS)%Col_2
-                        IF (IS == 0) THEN                  ! We are at end of where terms are in this row, so stiff(J,K) goes here
-                           IF ((DEBUG(10) == 13) .OR. (DEBUG(10) == 33)) THEN
-                              IF (ALLOCATED(TEMPLATE)) THEN
-                                 TEMPLATE(KGG_ROW,KGG_COL) = .TRUE.
-                              ELSE
-                                 NAME = 'TEMPLATE                '
-                                 WRITE(ERR,1628) SUBR_NAME,DEB_NUM,NAME
-                                 WRITE(F06,1628) SUBR_NAME,DEB_NUM,NAME
-                                 FATAL_ERR = FATAL_ERR + 1
-                                 CALL OUTA_HERE ( 'Y' )    ! Coding error (TEMPLATE should be allocated), so quit
-                              ENDIF
-                           ENDIF
-                           IF (NTERM >= LTERM) THEN
-                              WRITE(ERR,1624) SUBR_NAME, 'STIFFNESS','LTERM', LTERM
-                              WRITE(F06,1624) SUBR_NAME, 'STIFFNESS','LTERM', LTERM
-                              FATAL_ERR = FATAL_ERR + 1
-                              CALL OUTA_HERE ( 'Y' )       ! MYSTRAN limitation, so quit
-                           ENDIF
-                           IF (NTERM == SIZE(STF3,KIND=SPARSE_INDEX)) CALL GROW_STF3 ( LTERM, SUBR_NAME )
-                           NTERM = NTERM+1                 ! Increment NTERM
-                           STF3(ISS)%Col_2   = NTERM       ! STFPNT for the current stiff(J,K) term
-                           STF3(NTERM)%Col_2 = 0           ! Latest STFPNT is set to 0 so we will know when to insert next term
-                           STF3(NTERM)%Col_1 = KGG_COL     ! STFCOL always is KGG_COL
-                           IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-                              STF3(NTERM)%Col_3 = KED(J,K)
-                           ELSE
-                              STF3(NTERM)%Col_3 = KE(J,K)
-                           ENDIF
-                           IF ((DEBUG(10) == 12) .OR. (DEBUG(10) == 13) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
-                              CALL DUMPSTF ( 'C', J, K, KGG_ROW, KGG_COL, IS, ISS )
-                           ENDIF
-
-                           CYCLE kgg_cols                  ! We put stiff(J,K) into STF so exit this loop and go to next col of KGG
-                        ELSE                               ! STFPNT /= 0 so cycle this loop until we get it = 0
-                           CYCLE stfpnt0
-                        ENDIF
-
-                     ENDIF
-
-                  ENDDO stfpnt0
-
+               IF ((DEBUG(10) == 12) .OR. (DEBUG(10) == 13) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
+                  CALL DUMPSTF ( 'A', J, K, KGG_ROW, KGG_COL, POS )
                ENDIF
 
             ENDDO kgg_cols
@@ -1018,14 +400,6 @@ stfpnt0:          DO                                       ! so, run this loop u
          CALL DEALLOCATE_TEMPLATE
       ENDIF
 
-! Carry the unpruned count to the CRS conversion without narrowing.
-
-      IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         LTERM_KGGD = NTERM
-      ELSE
-         LTERM_KGG = NTERM
-      ENDIF
-
 
 ! **********************************************************************************************************************************
 ! Debug output:
@@ -1033,22 +407,11 @@ stfpnt0:          DO                                       ! so, run this loop u
       IF((DEBUG(10) == 11) .OR. (DEBUG(10) == 12) .OR. (DEBUG(10) == 13) .OR.                                                     &
          (DEBUG(10) == 31) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
          WRITE(F06,1260)
-         MAX_NUM = MAX(NTERM,INT(NDOFG,SPARSE_INDEX))
-         DO STF_I=1,MAX_NUM
-            IF      (MAX_NUM == NTERM) THEN
-               IF (NDOFG >= STF_I) THEN
-                  WRITE(F06,1261) STF_I,STFKEY(STF_I),STF3(STF_I)
-               ELSE
-                  WRITE(F06,1262) STF_I,STF3(STF_I)
-               ENDIF
-            ELSE IF (MAX_NUM == NDOFG) THEN
-               IF (NTERM >= STF_I) THEN
-                  WRITE(F06,1261) STF_I,STFKEY(STF_I),STF3(STF_I)
-               ELSE
-                  WRITE(F06,1263) STF_I,STFKEY(STF_I)
-               ENDIF
-            ENDIF
-         ENDDO
+         IF (KGGD_MODE) THEN
+            CALL DUMP_CSR ( I_KGGD, J_KGGD, KGGD )
+         ELSE
+            CALL DUMP_CSR ( I_KGG, J_KGG, KGG )
+         ENDIF
          WRITE(F06,*)
       ENDIF
 
@@ -1057,16 +420,7 @@ stfpnt0:          DO                                       ! so, run this loop u
       RETURN
 
 ! **********************************************************************************************************************************
- 1260 FORMAT(/,'            I   STFKEY(I)   STFCOL(I)   STFPNT(I)           STF(I)')
-
- 1261 FORMAT(1X,I12,I12,I12,I12,3X,1ES21.14)
-
- 1262 FORMAT(1X,I12,12X,I12,I12,3X,1ES21.14)
-
- 1263 FORMAT(1X,I12,I12)
-
- 1624 FORMAT(' *ERROR  1624: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
-                    ,/,14X,' TOO MANY NON-ZERO TERMS IN THE ',A,' MATRIX. LIMIT IS ',A,'    = ',I12)
+ 1260 FORMAT(/,'          ROW              POS          COL            VALUE')
 
  1628 FORMAT(' *ERROR  1628: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' BASED ON DEBUG ',I3,' VALUE, ARRAY ',A,' SHOULD BE ALLOCATED BUT IT IS NOT')
@@ -1096,65 +450,65 @@ stfpnt0:          DO                                       ! so, run this loop u
 
 ! ##################################################################################################################################
 
-      SUBROUTINE DUMPSTF ( WHAT, J, K, KGG_ROW, KGG_COL, IS, ISS )
+      SUBROUTINE DUMPSTF ( WHAT, J, K, KGG_ROW, KGG_COL, POS )
 
-! Prints out info on the formulation of stiffness arrays for subr ESP, which generates the arrays
+! Prints out info on the assembly of the stiffness matrix in subr ESP
 
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  WRT_BUG, WRT_ERR, ERR, F06
-      use model_stuf, only            :  eid
-      USE STF_ARRAYS, ONLY            :  STF3
+      USE IOUNT1, ONLY                :  F06
+      USE MODEL_STUF, ONLY            :  EID
 
       IMPLICIT NONE
 
-      CHARACTER(1*BYTE), INTENT(IN)   :: WHAT              ! Indicator of where this subr was called from in subr ESP
-
-      INTEGER(SPARSE_INDEX)           :: IS                ! A pointer into arrays STFKEY and STFPNT
-      INTEGER(SPARSE_INDEX)           :: ISS               ! A particular value of IS
+      CHARACTER(1*BYTE), INTENT(IN)   :: WHAT              ! '0' writes the header, 'A' writes one assembled term
       INTEGER(LONG)    , INTENT(IN)   :: J                 ! Row number of elem stiff matrix term, KE(J,K), or KED(J,K)
       INTEGER(LONG)    , INTENT(IN)   :: K                 ! Col number of elem stiff matrix term, KE(J,K), or KED(J,K)
-      INTEGER(LONG)    , INTENT(IN)   :: KGG_COL           ! Row number of KGG matrix where KE(J,K), or KED(J,K), goes
-      INTEGER(LONG)    , INTENT(IN)   :: KGG_ROW           ! Col number of KGG matrix where KE(J,K), or KED(J,K), goes
+      INTEGER(LONG)    , INTENT(IN)   :: KGG_COL           ! Col number of KGG matrix where KE(J,K), or KED(J,K), goes
+      INTEGER(LONG)    , INTENT(IN)   :: KGG_ROW           ! Row number of KGG matrix where KE(J,K), or KED(J,K), goes
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: POS             ! Slot in the CRS arrays where the term was added
+
+      CHARACTER(LEN=*), PARAMETER     :: HDR = "(4X,'ELEM       J       K KGG_ROW KGG_COL          POS         SUM')"
+      CHARACTER(LEN=*), PARAMETER     :: ROW = "(1X,'A',I6,I8,I8,I8,I8,I13,1ES12.3)"
 
 ! **********************************************************************************************************************************
       IF      (WHAT == '0') THEN
-
-         WRITE(F06,8910)
-
+         WRITE(F06,HDR)
       ELSE IF (WHAT == 'A') THEN
-
-         WRITE(F06,8930) EID,J,K,KGG_ROW,KGG_COL,STFKEY(KGG_ROW),NTERM,STF3(NTERM)%Col_1,STF3(NTERM)%Col_2,                        &
-                         STF3(NTERM)%Col_3,IS,ISS
-
-      ELSE IF (WHAT == 'B') THEN
-
-         WRITE(F06,8940) EID,J,K,KGG_ROW,KGG_COL,STFKEY(KGG_ROW),NTERM,STF3(NTERM)%Col_1,STF3(NTERM)%Col_2,                        &
-                         STF3(NTERM)%Col_3,IS ,ISS,STF3(ISS)%Col_2,STF3(IS)%Col_3
-
-      ELSE IF (WHAT == 'C') THEN
-
-         WRITE(F06,8950) EID,J,K,KGG_ROW,KGG_COL,STFKEY(KGG_ROW),NTERM,STF3(NTERM)%Col_1,STF3(NTERM)%Col_2,                        &
-                         STF3(NTERM)%Col_3,IS,ISS
-
+         IF (KGGD_MODE) THEN
+            WRITE(F06,ROW) EID,J,K,KGG_ROW,KGG_COL,POS,KGGD(POS)
+         ELSE
+            WRITE(F06,ROW) EID,J,K,KGG_ROW,KGG_COL,POS,KGG(POS)
+         ENDIF
       ENDIF
 
       RETURN
 
 ! **********************************************************************************************************************************
- 8910 FORMAT(4X,'ELEM       J       K KGG_ROW KGG_COL  STFKEY  NKTERM  STFCOL  STFPNT      STF         IS     ISS  STFPNT     STF'&
-          ,/,4X,' ID                                 (KGG_ROW)       (NKTERM) (NKTERM)   (NKTERM)                   (ISS)     (IS)')
-
- 8920 FORMAT(1X,'---------------------------------------------------------------------------------------------------------------', &
-'--------')
-
- 8930 FORMAT(1X,'A',I6,I8,I8,I8,I8,I8,I8,I8,I8,1ES12.3,I8,I8)
-
- 8940 FORMAT(1X,'B',I6,I8,I8,I8,I8,I8,I8,I8,I8,1ES12.3,I8,I8,I8,1ES12.3)
-
- 8950 FORMAT(1X,'C',I6,I8,I8,I8,I8,I8,I8,I8,I8,1ES12.3,I8,I8)
-
-! **********************************************************************************************************************************
       END SUBROUTINE DUMPSTF
+
+! ##################################################################################################################################
+
+      SUBROUTINE DUMP_CSR ( IA, JA, VA )
+
+! Prints the assembled (unpruned) CRS stiffness arrays
+
+      USE IOUNT1, ONLY                :  F06
+
+      IMPLICIT NONE
+
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: IA(:)           ! Row offsets
+      INTEGER(LONG)        , INTENT(IN) :: JA(:)           ! Col numbers
+      REAL(DOUBLE)         , INTENT(IN) :: VA(:)           ! Values
+      INTEGER(LONG)                     :: R               ! Row number
+      INTEGER(SPARSE_INDEX)             :: P               ! Slot in JA, VA
+
+      DO R=1,NDOFG
+         DO P=IA(R),IA(R+1)-1
+            WRITE(F06,'(1X,I12,1X,I16,1X,I12,3X,1ES21.14)') R, P, JA(P), VA(P)
+         ENDDO
+      ENDDO
+
+      END SUBROUTINE DUMP_CSR
 
 ! ##################################################################################################################################
 
@@ -1253,6 +607,116 @@ stfpnt0:          DO                                       ! so, run this loop u
       END SUBROUTINE WRITE_NEG_DIAG_STIFFNESS
 
       END SUBROUTINE ESP
+
+! ##################################################################################################################################
+
+      SUBROUTINE ESP_SYMBOLIC ( OPT, KGGD_MODE, NTERM )
+
+! Finds the exact pattern of the assembled G-set stiffness matrix and allocates KGG (or KGGD) in CRS form with that pattern, sorted
+! col numbers in each row and zero values. The element matrices are generated and transformed as in subr ESP, but only to find
+! which terms are at least EPSIL(1) (see module ASSEMBLY_PATTERN). The result is the same set of terms that ESP assembles.
+
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_BUG
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, LTERM_KGG, LTERM_KGGD, MELDOF, NDOFG, NELE, NSUB
+      USE PARAMS, ONLY                :  EPSIL, SUPINFO
+      USE CONSTANTS_1, ONLY           :  ZERO
+      USE MODEL_STUF, ONLY            :  NUM_EMG_FATAL_ERRS, PLY_NUM, KE, KED, TYPE
+      USE SPARSE_MATRICES, ONLY       :  I_KGG, J_KGG, I_KGGD, J_KGGD
+
+      USE EMG_MOD, ONLY               :  EMG
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
+      USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
+      USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
+
+      IMPLICIT NONE
+
+      CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
+      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ESP_SYMBOLIC'
+      CHARACTER( 1*BYTE), INTENT(IN)  :: OPT(6)            ! Option flags for subr EMG, as set up in subr ESP
+      CHARACTER( 1*BYTE)              :: SOPT(6)           ! Option flags for subr EMG used here
+
+      LOGICAL, INTENT(IN)             :: KGGD_MODE         ! .TRUE. if assembling KGGD (BUCKLING step 2)
+
+      INTEGER(SPARSE_INDEX), INTENT(OUT) :: NTERM          ! Number of terms in the assembled (unpruned) matrix
+      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(LONG)                   :: IERROR            ! Count of EMG errors
+
+      REAL(DOUBLE)                    :: DQE(MELDOF,NSUB)  ! Dummy array in call to ELEM_TRANSFORM_LBG
+      REAL(DOUBLE)                    :: EPS1              ! A small number to compare real zero
+
+      TYPE(GRID_PAIR_PATTERN)         :: PAT               ! Pattern of the assembled matrix
+
+! **********************************************************************************************************************************
+      EPS1 = EPSIL(1)
+      DQE  = ZERO
+
+      SOPT    = OPT
+      SOPT(3) = 'N'
+
+      CALL PATTERN_INIT ( PAT )
+
+      IERROR = 0
+      CALL COUNTER_INIT('     Stiffness matrix pattern. Process elem  ', NELE)
+elems:DO I=1,NELE
+
+         WRT_BUG = 0
+         PLY_NUM = 0
+         CALL EMG ( I, SOPT, 'N', SUBR_NAME, 'N' )
+
+         IF (NUM_EMG_FATAL_ERRS /= 0) THEN
+            IERROR = IERROR + NUM_EMG_FATAL_ERRS
+            CYCLE elems
+         ENDIF
+
+         IF (KGGD_MODE) THEN
+            IF ((TYPE(1:4) /= 'ELAS') .AND. (TYPE /= 'USERIN  ')) CALL ELEM_TRANSFORM_LBG ( 'KED', KED, DQE )
+            CALL PATTERN_ADD_ELEM ( PAT, KED, EPS1, .FALSE. )
+         ELSE
+            IF ((TYPE(1:4) /= 'ELAS') .AND. (TYPE /= 'USERIN  ')) CALL ELEM_TRANSFORM_LBG ( 'KE' , KE , DQE )
+            CALL PATTERN_ADD_ELEM ( PAT, KE , EPS1, .FALSE. )
+         ENDIF
+
+         CALL COUNTER_PROGRESS(I)
+      ENDDO elems
+      WRITE(SC1,*) CR13
+
+      IF (IERROR > 0) THEN
+         WRITE(ERR,9876) IERROR
+         WRITE(F06,9876) IERROR
+         CALL OUTA_HERE ( 'Y' )                            ! IERROR is count of all subr EMG errors, so quit
+      ENDIF
+
+! Count the terms and allocate the CRS arrays
+
+      NTERM = PATTERN_NTERM ( PAT, 'STIFFNESS' )
+
+      IF (KGGD_MODE) THEN
+         LTERM_KGGD = NTERM
+         WRITE(ERR,3) 'KGGD', NTERM
+         IF (SUPINFO == 'N') WRITE(F06,3) 'KGGD', NTERM
+         CALL ALLOCATE_SPARSE_MAT ( 'KGGD', NDOFG, NTERM, SUBR_NAME )
+         CALL PATTERN_FILL ( PAT, I_KGGD, J_KGGD )
+      ELSE
+         LTERM_KGG = NTERM
+         WRITE(ERR,3) 'KGG ', NTERM
+         IF (SUPINFO == 'N') WRITE(F06,3) 'KGG ', NTERM
+         CALL ALLOCATE_SPARSE_MAT ( 'KGG', NDOFG, NTERM, SUBR_NAME )
+         CALL PATTERN_FILL ( PAT, I_KGG, J_KGG )
+      ENDIF
+
+      CALL PATTERN_FREE ( PAT )
+
+      RETURN
+
+! **********************************************************************************************************************************
+    3 FORMAT(' *INFORMATION: NUMBER OF TERMS IN THE ASSEMBLED ',A,' STIFFNESS MATRIX IS            = ',I12)
+
+ 9876 FORMAT(/,' PROCESSING ABORTED DUE TO ABOVE ',I8,' ELEMENT GENERATION ERRORS')
+
+! **********************************************************************************************************************************
+
+      END SUBROUTINE ESP_SYMBOLIC
 
 
       SUBROUTINE KGG_SINGULARITY_PROC ( AGRID, KGRD, NUM_ASPC_BY_COMP )
@@ -1686,8 +1150,8 @@ deb_17:        IF (DEBUG(17) > 0) THEN
 
       SUBROUTINE SPARSE_KGG
 
-! (1) Converts the system KGG matrix from a sparse linked list format to a row, col, val format. It sorts each row to be
-!     in G-set DOF numerical order. The transformed matrix is written out to file LINK1L row by row.
+! (1) Strips the terms below EPSIL(1) from the assembled CRS KGG matrix (cols are already in G-set DOF numerical order in each
+!     row) and writes it out to file LINK1L row by row.
 
 ! (2) Call KGG_SINGULARITY_PROC to check 6x6 diagonal stiffness partitions for singularities (which resets TSET table if there are
 !     any grid point singularities)
@@ -1704,16 +1168,13 @@ deb_17:        IF (DEBUG(17) > 0) THEN
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
       USE MODEL_STUF, ONLY            :  GRID, GRID_ID, GRID_SEQ, MPC_IND_GRIDS, INV_GRID_SEQ
       USE DOF_TABLES, ONLY            :  TDOF, TDOF_ROW_START, TDOFI, TSET
-      USE STF_ARRAYS, ONLY            :  STFKEY, STF3
       USE SPARSE_MATRICES, ONLY       :  I_KGG, J_KGG, KGG
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
       USE FILE_LIFECYCLE, ONLY   :  OPNERR, OUTA_HERE
-      USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE FILE_LIFECYCLE, ONLY        :  FILERR, FILE_CLOSE, FILE_OPEN
       USE DOF_NUMBERING, ONLY         :  TDOF_COL_NUM, TDOF_PROC
       USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM, GET_GRID_NUM_COMPS
-      USE SORTING, ONLY               :  SORT_INT1_REAL1
       USE MATRIX_FILE_IO, ONLY        :  MATRIX_TERM_STREAM, MATRIX_TERMS_BEGIN, MATRIX_TERMS_PUT, MATRIX_TERMS_END, WRITE_SPARSE_CRS
       USE MATRIX_FILE_IO, ONLY        :  WRITE_MATRIX_COUNT
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  AUTOSPC_SUMMARY_MSGS
@@ -1733,72 +1194,30 @@ deb_17:        IF (DEBUG(17) > 0) THEN
 
       INTEGER(LONG)                   :: AGRIDI             ! Actual grid ID
       INTEGER(LONG)                   :: G_SET_COL          ! Col in TDOF where G-set DOF's are
-      INTEGER(LONG)                   :: I,J,K,L,N          ! DO loop indices
+      INTEGER(LONG)                   :: I,J,K,L            ! DO loop indices
       INTEGER(LONG)                   :: IGRID              ! Internal grid ID
       INTEGER(LONG)                   :: IOCHK              ! IOSTAT error number when opening/reading a file
-      INTEGER(SPARSE_INDEX)           :: IS                 ! Index into array STF3
+      INTEGER(SPARSE_INDEX)           :: P                  ! Index into arrays J_KGG, KGG
       INTEGER(LONG)                   :: KGG_COL_NUM        ! The col num in G-set stiff matrix where stiff for DOF I begins
       INTEGER(LONG)                   :: KGG_ROW_NUM        ! The row num in G-set stiff matrix where stiff for DOF I begins
       INTEGER(LONG)                   :: KGG_II_COL_NUM     ! Col number in the 6x6 stiff matrix for 1 grid
       INTEGER(LONG)                   :: KGG_NUM_ASPC       ! Sum of NUM_ASPC_BY_COMP(6) (this is also NDOFSA but we need to test
       INTEGER(SPARSE_INDEX)           :: KTERM_KGG          ! Count of terms written to KGG file LINK1L to compare with NTERM_KGG
-      INTEGER(LONG)                   :: NUM_NONZERO_IN_ROW ! Count of the actual number of nonzero terms in a row of KGG
       INTEGER(LONG)                   :: NUM_ASPC_BY_COMP(6)! The number of SPC1's for each displ component
       INTEGER(LONG)                   :: NUM_MAX = 0        ! largest number of terms in any row of the KGG stiffness matrix
       INTEGER(LONG)                   :: NUM_COMPS          ! Number of displ components (1 for SPOINT, 6 for physical grid)
       INTEGER(SPARSE_INDEX)           :: NZERO              ! Count of zero terms in array STF
       INTEGER(LONG)                   :: OUNT(2)            ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: ROW_NUM_START      ! DOF number where TDOF data begins for a grid
-      INTEGER(LONG)                   :: RJ(NDOFG)          ! Column numbers corresponding to the terms in RSTF(I).
 
-
-      REAL(DOUBLE)                    :: EPS1               ! A small number to compare real zero
       REAL(DOUBLE)                    :: KGG_II(6,6)        ! 6 x 6 diagonal stiffness matrices for 1 grid
-      REAL(DOUBLE)                    :: RSTF(NDOFG)        ! 1D array of terms from STF(I) pertaining to one row of the G-set
-!                                                             stiffness matrix. Initially, the cols are not in increasing global
-!                                                             DOF order. RSTF is sorted, prior to writing the G-set stiff matrix
-!                                                             to file LINK1L, so that the cols are in increasing DOF order.
-
-
-      INTRINSIC                       :: DABS
 
 
 
 ! **********************************************************************************************************************************
-      EPS1 = EPSIL(1)
+! Pass # 1: Strip the terms below EPSIL(1) and determine final NTERM_KGG
 
-! Pass # 1: Determine final NTERM_KGG (may be less due to terms stripped)
-
-      NZERO = 0
-      DO I = 1,NDOFG                                        ! Start conversion.
-         IS = STFKEY(I)
-
-         IF (IS == 0) CYCLE                                 ! Check for null row in stiffness matrix and CYCLE if it is
-
-         NUM_NONZERO_IN_ROW = 0                             ! Count zero terms so we can debit NTERM_KGG before writing it to file
-         DO J = 1,NDOFG
-            IF (DABS(STF3(IS)%Col_3) < EPS1) THEN
-               NZERO = NZERO + 1
-            ELSE
-               NUM_NONZERO_IN_ROW = NUM_NONZERO_IN_ROW + 1
-            ENDIF
-            IS = STF3(IS)%Col_2
-            IF (IS == 0) THEN
-               EXIT
-            ENDIF
-         ENDDO
-         IF (NUM_NONZERO_IN_ROW > NUM_MAX) THEN
-            NUM_MAX = NUM_NONZERO_IN_ROW
-         ENDIF
-         IF (IS /= 0) THEN
-            WRITE(ERR,1625) SUBR_NAME,I
-            WRITE(F06,1625) SUBR_NAME,I
-            FATAL_ERR = FATAL_ERR + 1
-            CALL OUTA_HERE ( 'Y' )                          ! Coding error, so quit
-         ENDIF
-
-      ENDDO
-
+      CALL COMPACT_CSR ( 'KGG', I_KGG, J_KGG, KGG, EPSIL(1), NZERO, NUM_MAX, SUBR_NAME )
 
       CALL STF_COUNT_TO_CRS ( 'KGG', LTERM_KGG, NZERO, NTERM_KGG )
 
@@ -1806,8 +1225,6 @@ deb_17:        IF (DEBUG(17) > 0) THEN
       IF (SUPINFO == 'N') THEN
          WRITE(F06,146) NTERM_KGG
       ENDIF
-
-      CALL ALLOCATE_SPARSE_MAT ( 'KGG', NDOFG, NTERM_KGG, SUBR_NAME )
 
 ! **********************************************************************************************************************************
 ! Pass # 2: Reformulate rows and write to file LINK1L. Call KGG_SINGULARITY_PROC
@@ -1848,7 +1265,6 @@ deb_17:        IF (DEBUG(17) > 0) THEN
       KTERM_KGG = 0                                        ! I runs over the number of rows (or grids)
       CALL TDOF_COL_NUM ( 'G ', G_SET_COL )
       KGG_ROW_NUM = 0
-      I_KGG(1) = 1
       CALL COUNTER_INIT('     Working on grid ', NGRID)
 i_do: DO I = 1,NGRID
          SKIPIT = 'N'
@@ -1867,56 +1283,15 @@ i_do: DO I = 1,NGRID
 k_do:    DO K=1,NUM_COMPS
 
             KGG_ROW_NUM = KGG_ROW_NUM + 1
-            IS = STFKEY(KGG_ROW_NUM)
 
-            IF (IS == 0) THEN                              ! Check for null row in stiffness matrix
-               I_KGG(KGG_ROW_NUM+1) = I_KGG(KGG_ROW_NUM)
-               CYCLE k_do
-            ENDIF
-
-            NUM_NONZERO_IN_ROW = 0                         ! Form row of non-zero's in arrays RJ, RSTF
-j_do1:      DO J=1,NDOFG
-               IF (DABS(STF3(IS)%Col_3) >= EPS1) THEN
-                  NUM_NONZERO_IN_ROW = NUM_NONZERO_IN_ROW + 1
-                  RSTF(NUM_NONZERO_IN_ROW) = STF3(IS)%Col_3
-                  RJ(NUM_NONZERO_IN_ROW)   = STF3(IS)%Col_1
+n_do:       DO P=I_KGG(KGG_ROW_NUM),I_KGG(KGG_ROW_NUM+1)-1 ! Formulate the K-th row of KGG_II
+               IF ((J_KGG(P) >= KGG_COL_NUM) .AND. (J_KGG(P) <= KGG_COL_NUM+NUM_COMPS-1)) THEN
+                  KGG_II_COL_NUM = J_KGG(P) - (KGG_COL_NUM - 1)
+                  KGG_II(K,KGG_II_COL_NUM) = KGG(P)
                ENDIF
-               IS = STF3(IS)%Col_2
-               IF (IS == 0) THEN
-                  EXIT j_do1
-               ENDIF
-            ENDDO j_do1
-
-            IF (NUM_NONZERO_IN_ROW > NUM_MAX) THEN
-               NUM_MAX = NUM_NONZERO_IN_ROW
-            ENDIF
-            IF (IS /= 0) THEN
-               WRITE(ERR,1625) SUBR_NAME,I
-               WRITE(F06,1625) SUBR_NAME,I
-               FATAL_ERR = FATAL_ERR + 1
-               CALL OUTA_HERE ( 'Y' )                       ! Coding error, so quit
-            ENDIF
-
-            IF (NUM_NONZERO_IN_ROW /= 1) THEN               ! Sort row by the shell method so that RJ is in numerical order
-               CALL SORT_INT1_REAL1 ( SUBR_NAME, 'RJ, RSTF', NUM_NONZERO_IN_ROW, RJ, RSTF )
-            ENDIF
-
-
-n_do:       DO N=1,NUM_NONZERO_IN_ROW                      ! Formulate the K-th row of KGG_II
-               IF ((RJ(N) >= KGG_COL_NUM) .AND. (RJ(N) <= KGG_COL_NUM+NUM_COMPS-1)) THEN
-                  KGG_II_COL_NUM = RJ(N) - (KGG_COL_NUM - 1)
-                  KGG_II(K,KGG_II_COL_NUM) = RSTF(N)
-               ENDIF
-            ENDDO n_do
-
-j_do3:      DO J=1,NUM_NONZERO_IN_ROW
                KTERM_KGG = KTERM_KGG + 1                    ! KTERM_KGG is a count on the no. records written
-               CALL MATRIX_TERMS_PUT ( STREAM, KGG_ROW_NUM, RJ(J), RSTF(J) )
-               J_KGG(KTERM_KGG) = RJ(J)
-                 KGG(KTERM_KGG) = RSTF(J)
-            ENDDO j_do3
-
-            I_KGG(KGG_ROW_NUM+1) = I_KGG(KGG_ROW_NUM) + NUM_NONZERO_IN_ROW
+               CALL MATRIX_TERMS_PUT ( STREAM, KGG_ROW_NUM, J_KGG(P), KGG(P) )
+            ENDDO n_do
 
          ENDDO k_do
 
@@ -2023,10 +1398,6 @@ j_do4:   DO J=1,NIND_GRDS_MPCS                           ! on MPC's since they m
 
   101 FORMAT(' *INFORMATION: MAX NUMBER OF NONZERO TERMS IN A ROW OF THE G-SET STIFFNESS MATRIX     = ',I12,/)
 
- 1625 FORMAT(' *ERROR  1625: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
-                    ,/,14X,' 1ST COL OF ARRAY STF3 INDICATES THERE IS MORE DATA IN ARRAY STF3 FOR ROW ',I12,' OF THE KGG STIFF'    &
-                    ,/,14X,' MATRIX ALTHOUGH THE DOF COUNT IS AT THE END OF THE ROW')
-
  1611 FORMAT(' *ERROR  1611: THE G-SET STIFFNESS MATRIX, KGG, MUST HAVE SOME NONZERO TERMS. HOWEVER IT HAS ',I12,' TERMS')
 
  1623 FORMAT(' *ERROR  1623: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
@@ -2060,96 +1431,27 @@ j_do4:   DO J=1,NIND_GRDS_MPCS                           ! on MPC's since they m
 
       SUBROUTINE SPARSE_KGGD
 
-! Converts the system KGGD differential stiff matrix from a sparse linked list format to a sparse row, col, val format. It sorts
-! each row to be in G-set DOF numerical order.
+! Strips the terms below EPSIL(1) from the assembled CRS KGGD differential stiffness matrix (cols are already in G-set DOF
+! numerical order in each row)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE IOUNT1, ONLY                :  ERR, F06, SC1, SPCFIL, SPC, WRT_ERR
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NGRID, NIND_GRDS_MPCS, &
-                                         LTERM_KGGD, NTERM_KGGD, NUM_PCHD_SPC1, SOL_NAME, WARN_ERR
-      USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO
-      USE PARAMS, ONLY                :  AUTOSPC, AUTOSPC_RAT, EPSIL, PRTSTIFF, SPC1QUIT, SUPINFO, SUPWARN
-      USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
-      USE MODEL_STUF, ONLY            :  GRID, GRID_ID, GRID_SEQ, MPC_IND_GRIDS, INV_GRID_SEQ
-      USE DOF_TABLES, ONLY            :  TDOF, TDOF_ROW_START, TDOFI, TSET
-      USE STF_ARRAYS, ONLY            :  STFKEY, STF3
+      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE IOUNT1, ONLY                :  ERR, F06
+      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, LTERM_KGGD, NTERM_KGGD
+      USE PARAMS, ONLY                :  EPSIL, PRTSTIFF, SUPINFO
       USE SPARSE_MATRICES, ONLY       :  I_KGGD, J_KGGD, KGGD
 
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
-      USE DOF_NUMBERING, ONLY         :  TDOF_COL_NUM
-      USE DOF_ARRAY_INDEXING, ONLY    :  GET_ARRAY_ROW_NUM, GET_GRID_NUM_COMPS
-      USE SORTING, ONLY               :  SORT_INT1_REAL1
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS
-      USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
       IMPLICIT NONE
 
-      CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'SPARSE_KGGD'
 
-      INTEGER(LONG)                   :: G_SET_COL          ! Col in TDOF where G-set DOF's are
-      INTEGER(LONG)                   :: I,J,K,L,N          ! DO loop indices
-      INTEGER(LONG)                   :: IGRID              ! Internal grid ID
-      INTEGER(SPARSE_INDEX)           :: IS                 ! Index into array STF3
-      INTEGER(LONG)                   :: KGGD_COL_NUM       ! The col num in G-set stiff matrix where stiff for DOF I begins
-      INTEGER(LONG)                   :: KGGD_ROW_NUM       ! The row num in G-set stiff matrix where stiff for DOF I begins
-      INTEGER(LONG)                   :: KGGD_II_COL_NUM    ! Col number in the 6x6 stiff matrix for 1 grid
-      INTEGER(SPARSE_INDEX)           :: KTERM_KGGD         ! Count of terms written to KGGD to compare with NTERM_KGGD
-      INTEGER(LONG)                   :: NUM_NONZERO_IN_ROW ! Count of the actual number of nonzero terms in a row of KGGD
       INTEGER(LONG)                   :: NUM_MAX = 0        ! largest number of terms in any row of the KGGD stiffness matrix
-      INTEGER(LONG)                   :: NUM_COMPS          ! Number of displ components (1 for SPOINT, 6 for physical grid)
-      INTEGER(SPARSE_INDEX)           :: NZERO              ! Count of zero terms in array STF
-      INTEGER(LONG)                   :: ROW_NUM_START      ! DOF number where TDOF data begins for a grid
-      INTEGER(LONG)                   :: RJ(NDOFG)          ! Column numbers corresponding to the terms in RSTF(I).
-
-
-      REAL(DOUBLE)                    :: EPS1               ! A small number to compare real zero
-      REAL(DOUBLE)                    :: KGGD_II(6,6)       ! 6 x 6 diagonal stiffness matrices for 1 grid
-      REAL(DOUBLE)                    :: RSTF(NDOFG)        ! 1D array of terms from STF(I) pertaining to one row of the G-set
-!                                                             stiffness matrix. Initially, the cols are not in increasing global
-!                                                             DOF order. RSTF is sorted so that the cols are in incr DOF order.
-
-      INTRINSIC                       :: DABS
-
-
+      INTEGER(SPARSE_INDEX)           :: NZERO              ! Count of stripped terms
 
 ! **********************************************************************************************************************************
-      EPS1 = EPSIL(1)
-
-! Pass # 1: Determine final NTERM_KGGD (may be less due to terms stripped)
-
-      NZERO = 0
-      DO I = 1,NDOFG                                        ! Start conversion.
-         IS = STFKEY(I)
-
-         IF (IS == 0) CYCLE                                 ! Check for null row in stiffness matrix and CYCLE if it is
-
-         NUM_NONZERO_IN_ROW = 0                             ! Count zero terms so we can debit NTERM_KGGD before writing it to file
-         DO J = 1,NDOFG
-            IF (DABS(STF3(IS)%Col_3) < EPS1) THEN
-               NZERO = NZERO + 1
-            ELSE
-               NUM_NONZERO_IN_ROW = NUM_NONZERO_IN_ROW + 1
-            ENDIF
-            IS = STF3(IS)%Col_2
-            IF (IS == 0) THEN
-               EXIT
-            ENDIF
-         ENDDO
-         IF (NUM_NONZERO_IN_ROW > NUM_MAX) THEN
-            NUM_MAX = NUM_NONZERO_IN_ROW
-         ENDIF
-         IF (IS /= 0) THEN
-            WRITE(ERR,1625) SUBR_NAME,I
-            WRITE(F06,1625) SUBR_NAME,I
-            FATAL_ERR = FATAL_ERR + 1
-            CALL OUTA_HERE ( 'Y' )                          ! Coding error, so quit
-         ENDIF
-
-      ENDDO
-
+      CALL COMPACT_CSR ( 'KGGD', I_KGGD, J_KGGD, KGGD, EPSIL(1), NZERO, NUM_MAX, SUBR_NAME )
 
       CALL STF_COUNT_TO_CRS ( 'KGGD', LTERM_KGGD, NZERO, NTERM_KGGD )
 
@@ -2158,104 +1460,12 @@ j_do4:   DO J=1,NIND_GRDS_MPCS                           ! on MPC's since they m
          WRITE(F06,146) NTERM_KGGD
       ENDIF
 
-      CALL ALLOCATE_SPARSE_MAT ( 'KGGD', NDOFG, NTERM_KGGD, SUBR_NAME )
-
-! **********************************************************************************************************************************
-! Pass # 2: Reformulate rows
-
-
       IF (NTERM_KGGD <= 0) THEN
          WRITE(ERR,1611) NTERM_KGGD
          WRITE(F06,1611) NTERM_KGGD
          FATAL_ERR = FATAL_ERR + 1
          CALL OUTA_HERE ( 'Y' )                             ! Quit if the no. nonzero terms in KGGD is <= 0
       ENDIF
-
-      KTERM_KGGD = 0                                        ! I runs over the number of rows (or grids)
-      CALL TDOF_COL_NUM ( 'G ', G_SET_COL )
-      KGGD_ROW_NUM = 0
-      I_KGGD(1) = 1
-
-!xx   WRITE(SC1, * )
-      CALL COUNTER_INIT('     Working on grid ', NGRID)
-i_do: DO I = 1,NGRID
-
-         DO K=1,6                                          ! Make KGGD_II 6x6 even though for SPOINT's we only use 1-1 term
-            DO L=1,6
-               KGGD_II = ZERO
-            ENDDO
-         ENDDO
-
-!xx      CALL CALC_TDOF_ROW_NUM ( GRID_ID(INV_GRID_SEQ(I)), IROW_START, 'N' )
-         CALL GET_ARRAY_ROW_NUM ( 'GRID_ID', SUBR_NAME, NGRID, GRID_ID, GRID_ID(INV_GRID_SEQ(I)), IGRID )
-         ROW_NUM_START = TDOF_ROW_START(IGRID)
-         KGGD_COL_NUM = TDOF(ROW_NUM_START,G_SET_COL)
-         CALL GET_GRID_NUM_COMPS ( INV_GRID_SEQ(I), NUM_COMPS, SUBR_NAME )
-k_do:    DO K=1,NUM_COMPS
-
-            KGGD_ROW_NUM = KGGD_ROW_NUM + 1
-            IS = STFKEY(KGGD_ROW_NUM)
-
-            IF (IS == 0) THEN                              ! Check for null row in stiffness matrix
-               I_KGGD(KGGD_ROW_NUM+1) = I_KGGD(KGGD_ROW_NUM)
-               CYCLE k_do
-            ENDIF
-
-            NUM_NONZERO_IN_ROW = 0                         ! Form row of non-zero's in arrays RJ, RSTF
-j_do1:      DO J=1,NDOFG
-               IF (DABS(STF3(IS)%Col_3) >= EPS1) THEN
-                  NUM_NONZERO_IN_ROW = NUM_NONZERO_IN_ROW + 1
-                  RSTF(NUM_NONZERO_IN_ROW) = STF3(IS)%Col_3
-                  RJ(NUM_NONZERO_IN_ROW)   = STF3(IS)%Col_1
-               ENDIF
-               IS = STF3(IS)%Col_2
-               IF (IS == 0) THEN
-                  EXIT j_do1
-               ENDIF
-            ENDDO j_do1
-
-            IF (NUM_NONZERO_IN_ROW > NUM_MAX) THEN
-               NUM_MAX = NUM_NONZERO_IN_ROW
-            ENDIF
-            IF (IS /= 0) THEN
-               WRITE(ERR,1625) SUBR_NAME,I
-               WRITE(F06,1625) SUBR_NAME,I
-               FATAL_ERR = FATAL_ERR + 1
-               CALL OUTA_HERE ( 'Y' )                       ! Coding error, so quit
-            ENDIF
-
-            IF (NUM_NONZERO_IN_ROW /= 1) THEN               ! Sort row by the shell method so that RJ is in numerical order
-               CALL SORT_INT1_REAL1 ( SUBR_NAME, 'RJ, RSTF', NUM_NONZERO_IN_ROW, RJ, RSTF )
-            ENDIF
-
-
-n_do:       DO N=1,NUM_NONZERO_IN_ROW                      ! Formulate the K-th row of KGGD_II
-               IF ((RJ(N) >= KGGD_COL_NUM) .AND. (RJ(N) <= KGGD_COL_NUM+NUM_COMPS-1)) THEN
-                  KGGD_II_COL_NUM = RJ(N) - (KGGD_COL_NUM - 1)
-                  KGGD_II(K,KGGD_II_COL_NUM) = RSTF(N)
-               ENDIF
-            ENDDO n_do
-
-j_do3:      DO J=1,NUM_NONZERO_IN_ROW
-               KTERM_KGGD = KTERM_KGGD + 1                    ! KTERM_KGGD is a count on the no. records written
-               J_KGGD(KTERM_KGGD) = RJ(J)
-                 KGGD(KTERM_KGGD) = RSTF(J)
-            ENDDO j_do3
-
-            I_KGGD(KGGD_ROW_NUM+1) = I_KGGD(KGGD_ROW_NUM) + NUM_NONZERO_IN_ROW
-
-         ENDDO k_do
-
-         DO K=1,6                                           ! Set lower portion of KGGD_II to be symmetric
-            DO J=1,K-1
-               KGGD_II(K,J) = KGGD_II(J,K)
-            ENDDO
-         ENDDO
-
-         CALL COUNTER_PROGRESS(I)
-      ENDDO i_do
-
-      WRITE(SC1,*) CR13
 
       IF (PRTSTIFF(1) >= 1) THEN
          CALL WRITE_SPARSE_CRS ( 'STIFFNESS MATRIX KGGD', 'G ', 'G ', NTERM_KGGD, NDOFG, I_KGGD, J_KGGD, KGGD )
@@ -2266,8 +1476,6 @@ j_do3:      DO J=1,NUM_NONZERO_IN_ROW
          WRITE(F06,101) NUM_MAX
       ENDIF
 
-
-
       RETURN
 
 ! **********************************************************************************************************************************
@@ -2277,13 +1485,10 @@ j_do3:      DO J=1,NUM_NONZERO_IN_ROW
 
  1611 FORMAT(' *ERROR  1611: THE G-SET DIFFERENTIAL STIFF MATRIX, KGGD, MUST HAVE SOME NONZERO TERMS. HOWEVER IT HAS ',I12,' TERMS')
 
- 1625 FORMAT(' *ERROR  1625: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
-                    ,/,14X,' 1ST COL OF ARRAY STF3 INDICATES THERE IS MORE DATA IN ARRAY STF3 FOR ROW ',I12,' OF THE KGGD STIFF'   &
-                    ,/,14X,' MATRIX ALTHOUGH THE DOF COUNT IS AT THE END OF THE ROW')
-
 ! **********************************************************************************************************************************
 
       END SUBROUTINE SPARSE_KGGD
+
 
       SUBROUTINE STF_COUNT_TO_CRS ( NAME, TOTAL, STRIPPED, NTERM )
       USE IOUNT1, ONLY                :  ERR, F06

@@ -384,7 +384,6 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       USE COL_VECS
       USE DOF_TABLES
       USE EIGEN_MATRICES_1
-      USE EMS_ARRAYS
       USE FEMAP_ARRAYS
       USE FULL_MATRICES
       USE LAPACK_DPB_MATRICES
@@ -454,10 +453,6 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       IF (ALLOCATED( EIGEN_VEC                      )) THEN;  NAME( 36) = 'EIGEN_VEC                      ';  IA( 36) = 1;   ENDIF
       IF (ALLOCATED( ELDT                           )) THEN;  NAME( 37) = 'ELDT                           ';  IA( 37) = 1;   ENDIF
       IF (ALLOCATED( ELOUT                          )) THEN;  NAME( 38) = 'ELOUT                          ';  IA( 38) = 1;   ENDIF
-      IF (ALLOCATED( EMS                            )) THEN;  NAME( 39) = 'EMS                            ';  IA( 39) = 1;   ENDIF
-      IF (ALLOCATED( EMSCOL                         )) THEN;  NAME( 40) = 'EMSCOL                         ';  IA( 40) = 1;   ENDIF
-      IF (ALLOCATED( EMSKEY                         )) THEN;  NAME( 41) = 'EMSKEY                         ';  IA( 41) = 1;   ENDIF
-      IF (ALLOCATED( EMSPNT                         )) THEN;  NAME( 42) = 'EMSPNT                         ';  IA( 42) = 1;   ENDIF
       IF (ALLOCATED( EOFF                           )) THEN;  NAME( 43) = 'EOFF                           ';  IA( 43) = 1;   ENDIF
       IF (ALLOCATED( EPNT                           )) THEN;  NAME( 44) = 'EPNT                           ';  IA( 44) = 1;   ENDIF
       IF (ALLOCATED( ESORT1                         )) THEN;  NAME( 45) = 'ESORT1                         ';  IA( 45) = 1;   ENDIF
@@ -952,7 +947,6 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       IF (ALLOCATED( STFCOL                         )) THEN;  NAME(534) = 'STFCOL                         ';  IA(534) = 1;   ENDIF
       IF (ALLOCATED( STFKEY                         )) THEN;  NAME(535) = 'STFKEY                         ';  IA(535) = 1;   ENDIF
       IF (ALLOCATED( STFPNT                         )) THEN;  NAME(536) = 'STFPNT                         ';  IA(536) = 1;   ENDIF
-      IF (ALLOCATED( STF3                           )) THEN;  NAME(537) = 'STF3                           ';  IA(537) = 1;   ENDIF
       IF (ALLOCATED( STITLE                         )) THEN;  NAME(538) = 'STITLE                         ';  IA(538) = 1;   ENDIF
       IF (ALLOCATED( SUBLOD                         )) THEN;  NAME(539) = 'SUBLOD                         ';  IA(539) = 1;   ENDIF
       IF (ALLOCATED( SYS_LOAD                       )) THEN;  NAME(540) = 'SYS_LOAD                       ';  IA(540) = 1;   ENDIF

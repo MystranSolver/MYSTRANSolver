@@ -56,7 +56,7 @@
                                          CUSERIN_XSET    , CUSERIN_COMPTYP , DARPACK         ,                                     &
                                          EIGESTL         , EIGNORM2        , ELFORCEN        , EPSERR                              , &
                                          EQCHK_REF_GRID  , EQCHK_NORM      , EQCHK_OUTPUT    , EQCHK_TINY      ,                   &
-                                         EPSIL           , EMP0_PAUSE      , ESP0_PAUSE      , F06_COL_START   ,                   &
+                                         EPSIL           , F06_COL_START   ,                   &
                                          GRDPNT          , GRDPNT_IN       , GRIDSEQ         , HEXAXIS         , COUPMASS        ,                   &
                                          IORQ1M          , IORQ1S          , IORQ1B          , IORQ2B          , IORQ2T          , &
                                          ITMAX           , KLLRAT          , KOORAT          ,                   MATSPARS        , &
@@ -74,12 +74,12 @@
                                          PRTYS           , PRTQSYS         ,                                                       &
                                          Q4SURFIT        , QUADAXIS        , QUAD4TYP        , RCONDK          , RELINK3         , &
                                          TRIA3TYP        , TRIA6TYP        ,                                                       &
-                                         SETLKTM         , SETLKTK         , SHRFXFAC                                              , &
+                                         SHRFXFAC                                                                                , &
                                          SKIPMGG         , SOLLIB          , SPARSE_FLAVOR   , SPARSTOR, &
                                          SPC1QUIT        , SORT_MAX        , SPC1SID         , STR_CID                           , &
                                          SUPINFO         , SUPWARN         , NOCOUNTS                                            , &
                                          THRESHK         , THRESHK_LAP     , TINY            ,                                     &
-                                         TSTM_DEF        , USR_JCT         , USR_LTERM_KGG   , USR_LTERM_MGG   ,                   &
+                                         TSTM_DEF        , USR_JCT         ,                                                       &
                                          WTMASS          , K6ROT,           SNORM_ANGLE,    SNORMPRT,                              &
                                          PRTNEU          , SPIENV6         , SPIENV7         , SPIENV8
 
@@ -2425,132 +2425,11 @@
          PARNAM = 'RELINK3  '
          CALL YES_NO_CHECK(CARD, JCARD, CHRPARM, PARNAM, RELINK3)
 
-! SETLKTK parameter gives the option number for how LTERM_KGG is calculated
+! SETLKTK and SETLKTM used to choose how storage for the G-set stiffness and mass matrices was estimated. Both matrices are now
+! assembled into an exact sparse pattern, so these parameters are accepted and silently ignored for compatibility with old decks.
 
-      ELSE IF (JCARD(2)(1:8) == 'SETLKTK ') THEN
-         PARNAM = 'SETLKTK '
-         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
-         IF (IERRFL(3) == 'N') THEN
-            IF (I4PARM == 3) THEN
-               FATAL_ERR = FATAL_ERR + 1
-               WRITE(ERR,101) CARD
-               WRITE(ERR,1998)
-               WRITE(F06,1998)
-               CALL OUTA_HERE ( 'Y' )
-               RETURN
-            ELSE IF ((I4PARM == 0) .OR. (I4PARM == 1) .OR. (I4PARM == 2) .OR. (I4PARM == 4)) THEN
-               SETLKTK = I4PARM
-            ELSE                                           ! If not 0,1,2,4 leave SETLKTK = default value
-               WARN_ERR = WARN_ERR + 1
-               WRITE(ERR,101) CARD
-               WRITE(ERR,1172) PARNAM,'0,1,2 OR 4',I4PARM,SETLKTM
-               IF (SUPWARN == 'N') THEN
-                  IF (ECHO == 'NONE  ') THEN
-                     WRITE(F06,101) CARD
-                  ENDIF
-                  WRITE(F06,1172) PARNAM,'0,1,2 OR 4',I4PARM,SETLKTM
-               ENDIF
-            ENDIF                                          ! If 0,1,2 see if user wants to pause to input value at execution time
-            IF (SETLKTK /= 4) THEN
-               CHRPARM(1:) = ' '
-               PARNAM = 'ESP0_PAUSE'
-               CALL CHAR_FLD ( JCARD(4), JF(4), CHRPARM )
-               IF (IERRFL(4) == 'N') THEN
-                  IF (CHRPARM(1:) /= ' ') THEN
-                     CALL LEFT_ADJ_BDFLD ( CHRPARM )
-                     IF (CHRPARM == 'PAUSE   ') THEN
-                        ESP0_PAUSE = 'Y'
-                     ELSE
-                        WARN_ERR = WARN_ERR + 1
-                        WRITE(ERR,1178) CHRPARM,PARNAM,JF(4),'ESP0'
-                        IF (SUPWARN == 'N') THEN
-                           WRITE(F06,1178) CHRPARM,PARNAM,JF(4),'ESP0'
-                        ENDIF
-                        ESP0_PAUSE = 'Y'
-                     ENDIF
-                  ELSE
-                     ESP0_PAUSE = 'N'
-                  ENDIF
-               ENDIF
-            ELSE                                           ! Read user value for LTERM_MGGE from field 5 when SETLKTM = 4
-               I4PARM = 0
-               PARNAM = 'USR_LTERM_KGG'
-               CALL I4FLD ( JCARD(5), JF(5), I4PARM )
-               IF (IERRFL(5) == 'N') THEN
-                  IF (I4PARM > 0) THEN
-                     USR_LTERM_KGG = I4PARM
-                  ELSE
-                     FATAL_ERR = FATAL_ERR + 1
-                     WRITE(ERR,1179) I4PARM,PARNAM,JF(5)
-                     WRITE(F06,1179) I4PARM,PARNAM,JF(5)
-                  ENDIF
-               ENDIF
-            ENDIF
-         ENDIF
-
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,4,5,0,0,0,0 )! Make sure that there are no imbedded blanks in fields 3-5
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,6,7,8,9 )! Issue warning if fields 6-9 not blank
-         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
-
-! SETLKTM parameter gives the option number for how LTERM_MGG is calculated
-
-      ELSE IF (JCARD(2)(1:8) == 'SETLKTM ') THEN
-         PARNAM = 'SETLKTM '
-         CALL I4FLD ( JCARD(3), JF(3), I4PARM )            ! Field 3 has SETLKTM value
-         IF (IERRFL(3) == 'N') THEN
-            IF ((I4PARM == 0) .OR. (I4PARM == 3) .OR. (I4PARM == 4)) THEN
-               SETLKTM = I4PARM
-            ELSE                                           ! If not 0,3,4 leave SETLKTM = default value
-               WARN_ERR = WARN_ERR + 1
-               WRITE(ERR,101) CARD
-               WRITE(ERR,1172) PARNAM,'0, 3 OR 4',I4PARM,SETLKTM
-               IF (SUPWARN == 'N') THEN
-                  IF (ECHO == 'NONE  ') THEN
-                     WRITE(F06,101) CARD
-                  ENDIF
-                  WRITE(F06,1172) PARNAM,'0, 3 OR 4',I4PARM,SETLKTM
-               ENDIF
-            ENDIF
-            IF (SETLKTM /= 4) THEN                         ! Field 4 has ESP0_PAUSE (only used if SETLKTM /= 4)
-               CHRPARM(1:) = ' '
-               PARNAM = 'EMP0_PAUSE'
-               CALL CHAR_FLD ( JCARD(4), JF(4), CHRPARM )
-               IF (IERRFL(4) == 'N') THEN
-                  IF (CHRPARM(1:) /= ' ') THEN
-                     CALL LEFT_ADJ_BDFLD ( CHRPARM )
-                     IF (CHRPARM == 'PAUSE   ') THEN
-                        EMP0_PAUSE = 'Y'
-                     ELSE
-                        WARN_ERR = WARN_ERR + 1
-                        WRITE(ERR,1178) CHRPARM,PARNAM,JF(4),'EMP0'
-                        IF (SUPWARN == 'N') THEN
-                           WRITE(F06,1178) CHRPARM,PARNAM,JF(4),'EMP0'
-                        ENDIF
-                        EMP0_PAUSE = 'Y'
-                     ENDIF
-                  ELSE
-                     EMP0_PAUSE = 'N'
-                  ENDIF
-               ENDIF
-            ELSE                                           ! Read user value for LTERM_MGG from field 5 when SETLKTK = 4
-               I4PARM = 0
-               PARNAM = 'USR_LTERM_MGG'
-               CALL I4FLD ( JCARD(5), JF(5), I4PARM )
-               IF (IERRFL(5) == 'N') THEN
-                  IF (I4PARM > 0) THEN
-                     USR_LTERM_MGG = I4PARM
-                  ELSE
-                     FATAL_ERR = FATAL_ERR + 1
-                     WRITE(ERR,1179) I4PARM,PARNAM,JF(5)
-                     WRITE(F06,1179) I4PARM,PARNAM,JF(5)
-                  ENDIF
-               ENDIF
-            ENDIF
-         ENDIF
-
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,4,5,0,0,0,0 )! Make sure that there are no imbedded blanks in fields 3-5
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,0,0,6,7,8,9 )! Issue warning if fields 6-9 not blank
-         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
+      ELSE IF ((JCARD(2)(1:8) == 'SETLKTK ') .OR. (JCARD(2)(1:8) == 'SETLKTM ')) THEN
+         CONTINUE
 
 ! SHRFXFAC Factor used to adjust transverse shear stiffness when user has indicated zero shear flexibility for shell elements.
 ! The shear stiffness will be reset from infinite (zero flexibility) to SHRFXFAC times the average of the bending stiffnesses
@@ -3005,18 +2884,11 @@ do_i:    DO I=1,JCARD_LEN
 
  1173 FORMAT(' *ERROR  1173: PARAMETER NAMED ',A,' MUST BE ',A,' BUT INPUT VALUE IS ',1ES13.6)
 
- 1178 FORMAT(' *WARNING    : VALUE = ',A,' FOR PARAMETER ',A,' INPUT IN FIELD ',I3,' IS INCORRECT. SHOULD BE "PAUSE".'             &
-                    ,/,14X,' MYSTRAN WLL BE PAUSE''d AFTER SUBROUTINE ',A,' FOR USER INPUT OF LTERM_KGG')
-
- 1179 FORMAT(' *ERROR  1179: VALUE = ',I8,' FOR DEBUG PARAMETER ',A,' INPUT IN FIELD ',I3,' MUST BE >= 0')
-
  1189 FORMAT(' *WARNING    : PARAMETER NAMED ',A,' MUST BE ',A,' BUT INPUT VALUE IS: ',A,'. DEFAULT VALUE = ',A,' WILL BE USED')
 
  1200 FORMAT(' *ERROR  1200: PARAMETER NAMED ',A,' MUST BE ',A,' BUT INPUT VALUE IS: ',A)
 
  1201 FORMAT(' *ERROR  1200: PARAM GRIDSEQ = BANDIT IS NO LONGER SUPPORTED; USE GRID OR INPUT.')
-
- 1998 FORMAT(' *ERROR  1998: PARAM SETLKTK = 3 IS NOT SUPPORTED; USE 0 FOR A CONSERVATIVE STIFFNESS STORAGE ESTIMATE.')
 
  1196 FORMAT(' *WARNING    : PARAMETER NAMED ',A,' MUST BE >= ',I2,' AND <= ',I2,' BUT INPUT VALUE IS: ',A,'. DEFAULT VALUE = ',   &
                              I8,' WILL BE USED')

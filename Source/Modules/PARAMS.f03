@@ -402,28 +402,6 @@
       CHARACTER(  1*BYTE)      :: RCONDK         =    'N'    ! 'Y', 'N' indicator to calc KLL LAPACK cond no. (needed for error est)
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      INTEGER(LONG)            :: SETLKTK        =     0     ! Integer option for how to calculate LTERM for G-set stiff matrices
-!                                                              If = 0 then estimate of LTERM is based on full elem KE
-!                                                                     matrices unconnected (i.e. connected DOF's recounted)
-!                                                              Values 1 and 2 use the same estimate as 0.
-!                                                              If = 3 then use actual element stiffness matrices.
-!                                                              If = 4 then use the value in field 5.
-      CHARACTER(  1*BYTE)      :: ESP0_PAUSE     =    'N'    !*Flag to indicate "PAUSE" LINK1 after subr ESP0
-!                                                              (goes in field 4 of PARAM SETLKTK entry)
-      INTEGER(LONG)            :: USR_LTERM_KGG  =     0     ! User supplied value for LTERM_KGG (via PARAM SETLKT B.D. card)
-
-! ----------------------------------------------------------------------------------------------------------------------------------
-      INTEGER(LONG)            :: SETLKTM         =    0     ! Integer option number for how to calculate LTERM_MGGE
-!                                                              If = 0 then estimate of LTERM_MGGE is based on full elem ME
-!                                                                     matrices unconnected (i.e. connected DOF's recounted)
-!                                                              If = 3 then estimate of LTERM_MGGE is based on actual elem ME
-!                                                                     matrices unconnected.
-      CHARACTER(  1*BYTE)      :: EMP0_PAUSE     =    'N'    !*Flag to indicate "PAUSE" LINK1 after subr EMP0
-!                                                             (goes in field 4 of PARAM SETLKTM entry)
-
-      INTEGER(LONG)            :: USR_LTERM_MGG  =     0     ! User supplied value for LTERM_MGG (via PARAM SETLKT B.D. card)
-
-! ----------------------------------------------------------------------------------------------------------------------------------
       REAL(DOUBLE)             :: SHRFXFAC       =  ONEPP6   ! Factor used to adjust transverse shear stiffness when user has
 !                                                              indicated zero shear flexibility for shell elements. The shear
 !                                                              stiffness will be reset from infinite (zero flexibility) to

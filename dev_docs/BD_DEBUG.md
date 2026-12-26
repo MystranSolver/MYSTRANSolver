@@ -36,11 +36,11 @@ DEBUG(i) = 0 is the default and, for the “print” parameters, no printing is 
 |   | 2 |  | Print elem temperature data in subr TEMPERATURE_DATA_PROC |
 |   | 3 |  | Print both grid and elem temperature data in subr TEMPERATURE_DATA_PROC |
 | 9 | > 0 | | Prints debug info on BAR pin flag processing |
-| 10 | 11 or 33 | | Print data on algorithm to create STF stiffness arrays in subr ESP |
-|    | 12 or 32 | | Print detailed data on algorithm to create STF arrays in subr SPARSE |
-|    | 13 or 33 | | Print template of nonzero terms in KGG if PARAM SETLKTK = 1 or 2 |
-|    | 21 or 33 | | Print data on algorithm to create EMS mass arrays in subr ESP |
-|    | 22 or 32 | | Print detailed data on algorithm to create EMS mass arrays in subr SPARSE |
+| 10 | 11 or 33 | | Print the assembled CRS stiffness arrays (before near-zero terms are stripped) at end of subr ESP |
+|    | 12 or 32 | | Also print each element stiffness term as it is added into the CRS arrays in subr ESP |
+|    | 13 or 33 | | Also print the template of nonzero terms in KGG in subr ESP |
+|    | 21 or 33 | | Print the assembled CRS element mass arrays (before zero terms are stripped) at end of subr EMP |
+|    | 22 or 32 | | Also print each element mass term as it is added into the CRS arrays in subr EMP |
 | 11 | 1 |  | Print individual 6x6 rigid body. displacement matrices in basic and global coordinates for each grid |
 |    | 2 |  | Print NGRID by 6 rigid body displacement matrix in global coordinates for the model |
 |    | 3 |  | Print both |
