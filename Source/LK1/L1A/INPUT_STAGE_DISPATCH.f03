@@ -784,10 +784,8 @@ bdf:  DO
 
          ELSE                                              ! CARD not processed by MYSTRAN
             WARN_ERR = WARN_ERR + 1
-            write(err,*) 'card name not found...'
             WRITE(ERR,101) CARD
             WRITE(ERR,9993) PROG_NAME
-            flush(err)
             IF (SUPWARN == 'N') THEN
                IF (ECHO(1:4) /= 'NONE') THEN
                   WRITE(F06,101) CARD
@@ -1167,7 +1165,7 @@ j_do2:            DO J=2,LMPCADDC
       RETURN
 
 ! **********************************************************************************************************************************
-  101 FORMAT('ECHO: loadb ', A)
+ 101 FORMAT(A)
 
  1003 FORMAT(' *ERROR  1003: ALL FIELDS ON THE ABOVE ENTRY MUST BE NO LONGER THAN 8 CHARACTERS')
 
