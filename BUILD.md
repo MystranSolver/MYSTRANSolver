@@ -191,6 +191,10 @@ serial reference BLAS kernels. Only OpenBLAS is controlled by LDLT for its
 top fronts; other CBLAS providers use their own thread controls. No
 LDLT-specific environment variables are needed.
 
+Link 3 prints the solver and its configured thread count before factoring
+the stiffness matrix. The count is a setting, not a measurement of threads
+used. For banded LAPACK, the message shows the requested BLAS thread target.
+
 LDLT requires a symmetric matrix in full sparse storage. It checks held
 and zero pivots, finite factors, `MAXRATIO` (including 2-by-2 blocks), and
 solve residuals. Negative pivots alone are allowed. Rejected factorizations
