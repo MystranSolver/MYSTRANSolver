@@ -27,8 +27,9 @@
    MODULE OUTPUT4_FILE_IO
 
    USE SPARSE_CRS_ACCESS, ONLY :  SPARSE_MAT_DIAG_ZEROS
-   USE SPARSE_FORMAT_CONVERSION, ONLY :  CRS_SYM_TO_CRS_NONSYM, SPARSE_CRS_SPARSE_CCS
+   USE SPARSE_FORMAT_CONVERSION, ONLY :  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM, SPARSE_CRS_SPARSE_CCS
    USE MATRIX_PARTITIONING, ONLY :  PARTITION_FF, PARTITION_SS, PARTITION_SS_NTERM
+   USE MATRIX_PARTITIONING, ONLY :  PARTITION_SS, PARTITION_SS_NTERM
    USE SCRATCH_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
    USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT, DEALLOCATE_FULL_MAT
    USE FILE_LIFECYCLE, ONLY :  FILE_CLOSE, FILE_OPEN
@@ -47,7 +48,7 @@
 
 ! Writes messages to F06 file regarding matrices that will be output in OUTOUT4 format
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, LEN_INPUT_FNAME, MOU4, OU4, OU4FIL, OU4_MSG, OU4STAT
       USE OUTPUT4_MATRICES, ONLY      :  ACT_OU4_MYSTRAN_NAMES, ACT_OU4_MYSTRAN_NAMES, ACT_OU4_OUTPUT_NAMES,                       &
                                          ALLOW_OU4_MYSTRAN_NAMES, ALLOW_OU4_OUTPUT_NAMES, NUM_OU4_REQUESTS, NUM_OU4_VALID_NAMES,   &
@@ -153,7 +154,7 @@
 
 ! This subr does not process the grid and/or element related Output Transformation Matrices (OTM's). That is done in LINK9
 
-      USE PENTIUM_II_KIND, ONLY        :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY        :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                 :  ERR, F06, MOU4, OU4, OU4_MSG, OU4FIL
 
       USE SCONTR, ONLY                 :  BLNK_SUB_NAM, FATAL_ERR   ,                                                              &
@@ -200,8 +201,8 @@
                                           OU4_PART_MAT_NAMES, OU4_PART_VEC_NAMES, RBM0, SUBR_WHEN_TO_WRITE_OU4_MATS
 
       USE TIMDAT, ONLY                 :  TSEC
-      USE RIGID_BODY_DISP_MATS, ONLY   :  TR6_CG, TR6_0
-      USE EIGEN_MATRICES_1, ONLY       :  GEN_MASS, EIGEN_VAL, EIGEN_VEC, MEFFMASS, MPFACTOR_N6, MPFACTOR_NR
+      USE RIGID_BODY_DISP_MATS, ONLY   :  TR6_0, TR6_CG
+      USE EIGEN_MATRICES_1, ONLY       :  EIGEN_VAL, EIGEN_VEC, GEN_MASS,  MEFFMASS,  MPFACTOR_N6,  MPFACTOR_NR
 
       USE SPARSE_MATRICES, ONLY        :  I_CG_LTM, J_CG_LTM, CG_LTM,      I_DLR   , J_DLR   , DLR   ,                             &
                                           I_IF_LTM, J_IF_LTM, IF_LTM,      I_KLL   , J_KLL   , KLL   ,                             &
@@ -219,12 +220,12 @@
       USE FULL_MATRICES, ONLY          :  PHIZG_FULL
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_OU4_MAT_STATS
+   USE DIAGNOSTICS_MEMORY_REPORTING, ONLY :  GET_OU4_MAT_STATS
       USE OUTPUT4_PARTITIONING, ONLY  :  OU4_PARTVEC_PROC
-      USE TEMP_FILE_WRITERS, ONLY: WRITE_PARTND_MAT_HDRS
-      USE MATRIX_PARTITIONING, ONLY   :  PARTITION_FF, PARTITION_SS, PARTITION_SS_NTERM
+   USE TEMP_FILE_WRITERS, ONLY :  WRITE_PARTND_MAT_HDRS
+   USE MATRIX_PARTITIONING, ONLY :  PARTITION_FF, PARTITION_SS, PARTITION_SS_NTERM
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
-      USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT, DEALLOCATE_FULL_MAT
+   USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT, DEALLOCATE_FULL_MAT
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
 
       IMPLICIT NONE
@@ -246,7 +247,7 @@
       INTEGER(LONG)                   :: NROWS_F           ! Number of cols in the complete OUTPUT4 matrix
       INTEGER(LONG)                   :: NCOLS_P           ! Number of cols in that will be in the OUTPUT4 matrix when partitioned
       INTEGER(LONG)                   :: NROWS_P           ! Number of cols in that will be in the OUTPUT4 matrix when partitioned
-      INTEGER(LONG)                   :: NTERM_CRS1        ! Number of terms in partitioned sparse matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        ! Number of terms in partitioned sparse matrix CRS1
       INTEGER(LONG)                   :: VAL_C             ! Non-zero vals in OU4_PARTVEC_ROWS
       INTEGER(LONG)                   :: VAL_R             ! Non-zero vals in OU4_PARTVEC_COLS
       INTEGER(LONG)                   :: UNT               !
@@ -477,20 +478,21 @@
                      NCOLS_P = NCOLS_F
                   ENDIF
                   IF (CAN_PARTN == 'Y') THEN               ! Partition the matrix and write it out to the OU4 file
-                     CALL PARTITION_SS_NTERM   ( 'KAA', NTERM_KAA, NROWS_F, NCOLS_F, 'N', I_KAA, J_KAA,                            &
+                     CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NROWS_F, NCOLS_F, 'N', I_KAA, J_KAA,                   &
                                                   OU4_PARTVEC_ROW, OU4_PARTVEC_COL, VAL_R, VAL_C, AROW_MAX_TERMS,                  &
                                                  'CRS1', NTERM_CRS1, 'N' )
 
                      CALL ALLOCATE_SCR_CRS_MAT ( 'CRS1', NROWS_P, NTERM_CRS1, SUBR_NAME )
 
-                     CALL PARTITION_SS         ( 'KAA', NTERM_KAA, NROWS_F, NCOLS_F, 'N', I_KAA, J_KAA, KAA,                       &
+                     CALL PARTITION_SS ( 'KAA', NTERM_KAA, NROWS_F, NCOLS_F, 'N', I_KAA, J_KAA, KAA,                    &
                                                   OU4_PARTVEC_ROW, OU4_PARTVEC_COL, VAL_R, VAL_C, AROW_MAX_TERMS,                  &
                                                  'CRS1', NTERM_CRS1, NROWS_P, 'N', &
                                                   I_CRS1, J_CRS1, CRS1 )
 
                      CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_P, NCOLS_P, FORM, SM, NTERM_CRS1, I_CRS1, J_CRS1, CRS1, UNT)
                   ELSE                                     ! Matrix cannot be partitioned so just write it out to the OU4 file
-                     CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_F, NCOLS_F, FORM, SM, NTERM_KAA, I_KAA, J_KAA, KAA, UNT)
+                     CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_F, NCOLS_F, FORM, SM, &
+                                                NTERM_KAA, I_KAA, J_KAA, KAA, UNT)
                   ENDIF
                   HAS_OU4_MAT_BEEN_PROCESSED( I,1) = 'Y'
                ELSE
@@ -515,20 +517,21 @@
                      NCOLS_P = NCOLS_F
                   ENDIF
                   IF (CAN_PARTN == 'Y') THEN               ! Partition the matrix and write it out to the OU4 file
-                     CALL PARTITION_SS_NTERM   ( 'KGG', NTERM_KGG, NROWS_F, NCOLS_F, 'N', I_KGG, J_KGG,                            &
+                     CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NROWS_F, NCOLS_F, 'N', I_KGG, J_KGG, &
                                                   OU4_PARTVEC_ROW, OU4_PARTVEC_COL, VAL_R, VAL_C, AROW_MAX_TERMS,                  &
                                                  'CRS1', NTERM_CRS1, 'N' )
 
                      CALL ALLOCATE_SCR_CRS_MAT ( 'CRS1', NROWS_P, NTERM_CRS1, SUBR_NAME )
 
-                     CALL PARTITION_SS         ( 'KGG', NTERM_KGG, NROWS_F, NCOLS_F, 'N', I_KGG, J_KGG, KGG,                       &
+                     CALL PARTITION_SS ( 'KGG', NTERM_KGG, NROWS_F, NCOLS_F, 'N', I_KGG, J_KGG, KGG, &
                                                   OU4_PARTVEC_ROW, OU4_PARTVEC_COL, VAL_R, VAL_C, AROW_MAX_TERMS,                  &
                                                  'CRS1', NTERM_CRS1, NROWS_P, 'N', &
                                                   I_CRS1, J_CRS1, CRS1 )
 
                      CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_P, NCOLS_P, FORM, SM, NTERM_CRS1, I_CRS1, J_CRS1, CRS1, UNT)
                   ELSE                                     ! Matrix cannot be partitioned so just write it out to the OU4 file
-                     CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_F, NCOLS_F, FORM, SM, NTERM_KGG   , I_KGG   , J_KGG   , KGG   , UNT)
+                     CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_F, NCOLS_F, FORM, SM, &
+                                                NTERM_KGG, I_KGG, J_KGG, KGG, UNT)
                   ENDIF
                   HAS_OU4_MAT_BEEN_PROCESSED( I,1) = 'Y'
                ELSE
@@ -553,20 +556,21 @@
                      NCOLS_P = NCOLS_F
                   ENDIF
                   IF (CAN_PARTN == 'Y') THEN               ! Partition the matrix and write it out to the OU4 file
-                     CALL PARTITION_SS_NTERM   ( 'KLL', NTERM_KLL, NROWS_F, NCOLS_F, 'N', I_KLL, J_KLL,                            &
+                     CALL PARTITION_SS_NTERM ( 'KLL', NTERM_KLL, NROWS_F, NCOLS_F, 'N', I_KLL, J_KLL, &
                                                   OU4_PARTVEC_ROW, OU4_PARTVEC_COL, VAL_R, VAL_C, AROW_MAX_TERMS,                  &
                                                  'CRS1', NTERM_CRS1, 'N' )
 
                      CALL ALLOCATE_SCR_CRS_MAT ( 'CRS1', NROWS_P, NTERM_CRS1, SUBR_NAME )
 
-                     CALL PARTITION_SS         ( 'KLL', NTERM_KLL, NROWS_F, NCOLS_F, 'N', I_KLL, J_KLL, KLL,                       &
+                     CALL PARTITION_SS ( 'KLL', NTERM_KLL, NROWS_F, NCOLS_F, 'N', I_KLL, J_KLL, KLL, &
                                                   OU4_PARTVEC_ROW, OU4_PARTVEC_COL, VAL_R, VAL_C, AROW_MAX_TERMS,                  &
                                                  'CRS1', NTERM_CRS1, NROWS_P, 'N', &
                                                   I_CRS1, J_CRS1, CRS1 )
 
                      CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_P, NCOLS_P, FORM, SM, NTERM_CRS1, I_CRS1, J_CRS1, CRS1, UNT)
                   ELSE                                     ! Matrix cannot be partitioned so just write it out to the OU4 file
-                     CALL WRITE_OU4_SPARSE_MAT (MAT_NAME, NROWS_F, NCOLS_F, FORM, SM, NTERM_KLL   , I_KLL   , J_KLL   , KLL   , UNT)
+                     CALL WRITE_OU4_SPARSE_MAT ( MAT_NAME, NROWS_F, NCOLS_F, FORM, SM, NTERM_KLL, &
+                                                 I_KLL, J_KLL, KLL, UNT )
                   ENDIF
                   HAS_OU4_MAT_BEEN_PROCESSED( I,1) = 'Y'
                ELSE
@@ -1473,10 +1477,10 @@
 
 ! Reads a matrix that is in full NASTRAN OUTPUT4 format from file FILNAM attached to unit UNT
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
-      USE TIMDAT, ONLY                :  TSEC
+      USE TIMDAT, ONLY                 :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE MODEL_STUF, ONLY            :  NUM_EMG_FATAL_ERRS
 
@@ -1684,7 +1688,7 @@ do_1: DO                                                   ! Loop over unknown n
 
       SUBROUTINE IN4_READ_ERR ( II )
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06
 
       IMPLICIT NONE
@@ -1725,10 +1729,10 @@ do_1: DO                                                   ! Loop over unknown n
 ! Writes a matrix that is in full format to unformatted file attached to unit UNT in NASTRAN OUTPUT4 format.
 ! Used for OUTPUT4 matrices
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  F06, LEN_INPUT_FNAME, OU4, OU4FIL, MOU4
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
-      USE TIMDAT, ONLY                :  TSEC
+      USE TIMDAT, ONLY                 :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE PARAMS, ONLY                :  PRTOU4
 
@@ -1827,18 +1831,18 @@ do_1: DO                                                   ! Loop over unknown n
 ! Writes a matrix that is in sparse CRS format to unformatted file attached to unit UNT in NASTRAN OUTPUT4 format.
 ! Used for OUTPUT4 matrices
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, LEN_INPUT_FNAME, OU4, OU4FIL, mou4
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
-      USE TIMDAT, ONLY                :  TSEC
+      USE TIMDAT, ONLY                 :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE PARAMS, ONLY                :  PRTOU4, SPARSTOR
       USE SCRATCH_MATRICES, ONLY      :  I_CRS1, J_CRS1, CRS1, I_CCS1, J_CCS1, CCS1
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_MAT_DIAG_ZEROS
-      USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, SPARSE_CRS_SPARSE_CCS
+   USE SPARSE_CRS_ACCESS, ONLY :  SPARSE_MAT_DIAG_ZEROS
+   USE SCRATCH_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
+   USE SPARSE_FORMAT_CONVERSION, ONLY :  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM, SPARSE_CRS_SPARSE_CCS
 
       IMPLICIT NONE
 
@@ -1854,16 +1858,17 @@ do_1: DO                                                   ! Loop over unknown n
       INTEGER(LONG), INTENT(IN)       :: FORM              ! NASTRAN matrix FORM (not really used in MYSTRAN but needed for OUTPUT4)
       INTEGER(LONG), INTENT(IN)       :: NCOLS             ! Number of cols in MAT
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in MAT
-      INTEGER(LONG), INTENT(IN)       :: NTERM_MAT         ! Number of nonzero terms in MAT
-      INTEGER(LONG), INTENT(IN)       :: I_MAT(NROWS+1)    ! Row indicators for MAT: I_MAT(I+1)-I_MAT(i) = no. terms in row I
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_MAT         ! Number of nonzero terms in MAT
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MAT(NROWS+1)    ! Row indicators for MAT: I_MAT(I+1)-I_MAT(i) = no. terms in row I
       INTEGER(LONG), INTENT(IN)       :: J_MAT(NTERM_MAT)  ! Col numbers in MAT
       INTEGER(LONG), INTENT(IN)       :: UNT               ! Unit number where to write matrix
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
+      INTEGER(LONG)                   :: I,J
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices or counters
       INTEGER(LONG), PARAMETER        :: IROW        = 1   !
 !xx   INTEGER(LONG)                   :: NTERM_ROW_CCS1    ! Number of nonzero terms in row I of CRS1
       INTEGER(LONG)                   :: NUM_MAT_DIAG_0    !
-      INTEGER(LONG)                   :: NTERM_CCS1        !
-      INTEGER(LONG)                   :: NTERM_CRS1        !
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1        !
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        !
       INTEGER(LONG)                   :: NTERM_COL_J       !
       INTEGER(LONG), PARAMETER        :: PREC        = 2   ! Matrix precision (2 indicates double precision)
       INTEGER(LONG), PARAMETER        :: ROW_BEG     = 1   ! 1st row of matrix output to UNT is row 1
@@ -1902,7 +1907,7 @@ do_1: DO                                                   ! Loop over unknown n
       IF ((SYM == 'Y') .AND. (SPARSTOR == 'SYM')) THEN
 
          CALL SPARSE_MAT_DIAG_ZEROS ( MAT_NAME, NROWS, NTERM_MAT, I_MAT, J_MAT, NUM_MAT_DIAG_0 )
-         NTERM_CRS1 = 2*NTERM_MAT  - (NROWS - NUM_MAT_DIAG_0)
+         NTERM_CRS1 = NONSYM_NTERM ( 'CRS1', NROWS, NTERM_MAT, NUM_MAT_DIAG_0 )
          CALL ALLOCATE_SCR_CRS_MAT ( 'CRS1', NROWS, NTERM_CRS1, SUBR_NAME )
          CALL CRS_SYM_TO_CRS_NONSYM ( MAT_NAME, NROWS, NTERM_MAT, I_MAT, J_MAT, MAT, 'CRS1', NTERM_CRS1, I_CRS1, J_CRS1, CRS1, 'N' )
 
@@ -1935,7 +1940,7 @@ do_1: DO                                                   ! Loop over unknown n
 
       K = 0
       DO J=1,NCOLS
-         NTERM_COL_J = J_CCS1(J+1) - J_CCS1(J)
+         NTERM_COL_J = INT(J_CCS1(J+1) - J_CCS1(J),LONG)
          DO I=1,NROWS
             CCS1_COL(I) = ZERO
          ENDDO

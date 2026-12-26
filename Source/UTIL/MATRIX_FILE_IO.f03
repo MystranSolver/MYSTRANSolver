@@ -26,7 +26,7 @@
 
    MODULE MATRIX_FILE_IO
 
-   USE PENTIUM_II_KIND, ONLY :  DOUBLE, LONG
+   USE PENTIUM_II_KIND, ONLY :  DOUBLE, LONG, DBL_LONG, SPARSE_INDEX
    USE FILE_LIFECYCLE, ONLY :  FILE_CLOSE, FILE_OPEN, READERR
    USE PROGRESS_COUNTERS, ONLY :  COUNTER_INIT, COUNTER_PROGRESS
    USE DOF_ARRAY_INDEXING, ONLY :  ARRAY_SIZE_ERROR_1
@@ -39,17 +39,35 @@
    PUBLIC :: READ_MATRIX_1, READ_MATRIX_2, WRITE_MATRIX_1, WRITE_SPARSE_CRS
    PUBLIC :: MATRIX_TERM_STREAM
    PUBLIC :: MATRIX_TERMS_BEGIN, MATRIX_TERMS_PUT, MATRIX_TERMS_END, MATRIX_TERMS_GET
+   PUBLIC :: WRITE_MATRIX_COUNT
 
-   INTEGER(LONG), PARAMETER :: MAT_BLOCK = 65536, MAT_VERSION = 1
+   ! Version 2 widens only the leading count and the header/trailer totals.
+   INTEGER(LONG), PARAMETER :: MAT_BLOCK = 65536, MAT_VERSION = 1, MAT_WIDE_VERSION = 2, WIDE_COUNT_MARKER = -1
 
    TYPE MATRIX_TERM_STREAM
       PRIVATE
-      INTEGER(LONG) :: UNT = 0, EXPECTED = 0, TOTAL = 0, COUNT = 0, POS = 0, BLOCK = 0
+      INTEGER(LONG) :: UNT = 0, COUNT = 0, POS = 0, BLOCK = 0, VERSION = MAT_VERSION
+      INTEGER(SPARSE_INDEX) :: EXPECTED = 0, TOTAL = 0
       INTEGER(LONG), ALLOCATABLE :: I(:), J(:)
       REAL(DOUBLE), ALLOCATABLE :: V(:)
    END TYPE MATRIX_TERM_STREAM
 
    CONTAINS
+
+      SUBROUTINE WRITE_MATRIX_COUNT ( UNT, NTERM )
+      INTEGER(LONG), INTENT(IN) :: UNT
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM
+      INTEGER(LONG) :: IOCHK
+      TYPE(MATRIX_TERM_STREAM) :: STREAM
+
+      STREAM%UNT = UNT
+      IF (NTERM >= HUGE(0_LONG)) THEN
+         WRITE(UNT,IOSTAT=IOCHK) WIDE_COUNT_MARKER, INT(NTERM,DBL_LONG)
+      ELSE
+         WRITE(UNT,IOSTAT=IOCHK) INT(NTERM,LONG)
+      ENDIF
+      CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING LEADING TERM COUNT', IOCHK )
+      END SUBROUTINE WRITE_MATRIX_COUNT
 
 ! ##################################################################################################################################
 
@@ -58,7 +76,8 @@
       IMPLICIT NONE
 
       TYPE(MATRIX_TERM_STREAM), INTENT(OUT) :: STREAM
-      INTEGER(LONG), INTENT(IN) :: UNT, NTERM
+      INTEGER(LONG), INTENT(IN) :: UNT
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM
       INTEGER(LONG) :: IOCHK
 
       STREAM%UNT = UNT
@@ -68,7 +87,12 @@
       IF (NTERM == 0) RETURN
       ALLOCATE ( STREAM%I(MAT_BLOCK), STREAM%J(MAT_BLOCK), STREAM%V(MAT_BLOCK), STAT=IOCHK )
       CALL MATRIX_TERMS_CHECK ( STREAM, 'ALLOCATING WRITE BUFFER', IOCHK )
-      WRITE(UNT,IOSTAT=IOCHK) 0_LONG, MAT_VERSION, MAT_BLOCK, NTERM
+      IF (NTERM >= HUGE(0_LONG)) THEN
+         STREAM%VERSION = MAT_WIDE_VERSION
+         WRITE(UNT,IOSTAT=IOCHK) 0_LONG, STREAM%VERSION, MAT_BLOCK, INT(NTERM,DBL_LONG)
+      ELSE
+         WRITE(UNT,IOSTAT=IOCHK) 0_LONG, STREAM%VERSION, MAT_BLOCK, INT(NTERM,LONG)
+      ENDIF
       CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING HEADER', IOCHK )
 
       END SUBROUTINE MATRIX_TERMS_BEGIN
@@ -106,7 +130,11 @@
       IF (STREAM%TOTAL /= STREAM%EXPECTED) CALL MATRIX_TERMS_FAIL ( STREAM, 'TOO FEW TERMS WRITTEN' )
       IF (STREAM%EXPECTED == 0) RETURN
       CALL MATRIX_TERMS_FLUSH ( STREAM )
-      WRITE(STREAM%UNT,IOSTAT=IOCHK) 0_LONG, STREAM%TOTAL
+      IF (STREAM%VERSION == MAT_WIDE_VERSION) THEN
+         WRITE(STREAM%UNT,IOSTAT=IOCHK) 0_LONG, INT(STREAM%TOTAL,DBL_LONG)
+      ELSE
+         WRITE(STREAM%UNT,IOSTAT=IOCHK) 0_LONG, INT(STREAM%TOTAL,LONG)
+      ENDIF
       CALL MATRIX_TERMS_CHECK ( STREAM, 'WRITING TRAILER', IOCHK )
       DEALLOCATE ( STREAM%I, STREAM%J, STREAM%V )
 
@@ -138,10 +166,12 @@
       IMPLICIT NONE
 
       TYPE(MATRIX_TERM_STREAM), INTENT(INOUT) :: STREAM
-      INTEGER(LONG), INTENT(IN) :: UNT, K, NTERM
+      INTEGER(LONG), INTENT(IN) :: UNT
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: K, NTERM
       INTEGER(LONG), INTENT(OUT) :: IROW, JCOL, IOCHK
       REAL(DOUBLE), INTENT(OUT) :: RVAL
-      INTEGER(LONG) :: MARKER, VERSION, TOTAL, N
+      INTEGER(LONG) :: MARKER, LEGACY_TOTAL, N
+      INTEGER(DBL_LONG) :: TOTAL
 
       IF (K == 1) THEN
          STREAM = MATRIX_TERM_STREAM()
@@ -152,9 +182,21 @@
          BACKSPACE(UNT,IOSTAT=IOCHK)
          IF (IOCHK /= 0) RETURN
          IF (MARKER == 0) THEN
-            READ(UNT,IOSTAT=IOCHK) MARKER, VERSION, STREAM%BLOCK, TOTAL
+            READ(UNT,IOSTAT=IOCHK) MARKER, STREAM%VERSION, STREAM%BLOCK, LEGACY_TOTAL
             IF (IOCHK /= 0) RETURN
-            IF (VERSION /= MAT_VERSION) CALL MATRIX_TERMS_FAIL ( STREAM, 'UNSUPPORTED BLOCK FORMAT' )
+            SELECT CASE (STREAM%VERSION)
+            CASE (MAT_VERSION)
+               TOTAL = LEGACY_TOTAL
+            CASE (MAT_WIDE_VERSION)
+               IF (SPARSE_INDEX == LONG) CALL MATRIX_TERMS_FAIL ( STREAM, 'WIDE BLOCK FORMAT REQUIRES ILP64' )
+               BACKSPACE(UNT,IOSTAT=IOCHK)
+               IF (IOCHK /= 0) RETURN
+               READ(UNT,IOSTAT=IOCHK) MARKER, STREAM%VERSION, STREAM%BLOCK, TOTAL
+               IF (IOCHK /= 0) RETURN
+            CASE DEFAULT
+               CALL MATRIX_TERMS_FAIL ( STREAM, 'UNSUPPORTED BLOCK FORMAT' )
+               RETURN
+            END SELECT
             IF (TOTAL /= NTERM) CALL MATRIX_TERMS_FAIL ( STREAM, 'HEADER TERM COUNT MISMATCH' )
             IF (STREAM%BLOCK < 1 .OR. STREAM%BLOCK > MAT_BLOCK) CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID BLOCK SIZE' )
             N = STREAM%BLOCK
@@ -190,8 +232,14 @@
       IF (IROW < 1 .OR. JCOL < 1) CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID ROW OR COLUMN' )
       STREAM%TOTAL = K
       IF (K == NTERM .AND. STREAM%BLOCK > 0) THEN
-         READ(UNT,IOSTAT=IOCHK) MARKER, TOTAL
-         IF (IOCHK /= 0) RETURN
+         IF (STREAM%VERSION == MAT_WIDE_VERSION) THEN
+            READ(UNT,IOSTAT=IOCHK) MARKER, TOTAL
+            IF (IOCHK /= 0) RETURN
+         ELSE
+            READ(UNT,IOSTAT=IOCHK) MARKER, LEGACY_TOTAL
+            IF (IOCHK /= 0) RETURN
+            TOTAL = LEGACY_TOTAL
+         ENDIF
          IF (MARKER /= 0 .OR. TOTAL /= NTERM) CALL MATRIX_TERMS_FAIL ( STREAM, 'TRAILER TERM COUNT MISMATCH' )
          DEALLOCATE ( STREAM%I, STREAM%J, STREAM%V )
       ENDIF
@@ -227,15 +275,28 @@
       FATAL_ERR = FATAL_ERR + 1
       CALL OUTA_HERE ( 'Y' )
 
-  924 FORMAT(' *ERROR   924: MATRIX TERM I/O ON UNIT ',I8,': ',A,/,14X,'TERMS PROCESSED / EXPECTED: ',I12,' / ',I12,            &
+  924 FORMAT(' *ERROR   924: MATRIX TERM I/O ON UNIT ',I8,': ',A,/,14X,'TERMS PROCESSED / EXPECTED: ',I0,' / ',I0,              &
              '; IOSTAT = ',I8)
 
       END SUBROUTINE MATRIX_TERMS_FAIL
 
 ! ##################################################################################################################################
 
-      SUBROUTINE READ_MATRIX_1 ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, READ_NTERM, NROWS  &
-                               , I_MATOUT, J_MATOUT, MATOUT )
+      SUBROUTINE READ_MATRIX_1 ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, READ_NTERM, NROWS, &
+                                      I_MATOUT, J_MATOUT, MATOUT )
+      CHARACTER(*), INTENT(IN) :: FILNAM, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, READ_NTERM
+      INTEGER(LONG), INTENT(IN) :: UNT, NROWS
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM
+      INTEGER(SPARSE_INDEX), INTENT(OUT) :: I_MATOUT(NROWS+1)
+      INTEGER(LONG), INTENT(OUT) :: J_MATOUT(NTERM)
+      REAL(DOUBLE), INTENT(OUT) :: MATOUT(NTERM)
+
+      CALL READ_MATRIX_CRS ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, READ_NTERM, NROWS, &
+                             J_MATOUT, MATOUT, I_MATOUT )
+      END SUBROUTINE READ_MATRIX_1
+
+      SUBROUTINE READ_MATRIX_CRS ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, READ_NTERM, NROWS, &
+                                   J_MATOUT, MATOUT, I_MATOUT )
 
 ! Reads matrix terms in block or individual-record form. READ_NTERM = 'Y' adds a leading term-count record.
 
@@ -248,11 +309,10 @@
 !               MATOUT(1 to NTERM)   : k-th value is the k-th nonzero value in the matrix
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
@@ -275,18 +335,20 @@
       CHARACTER(LEN=*), INTENT(IN)    :: OPND              ! If 'Y', then do not open UNT, If 'N', open it
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in MATOUT
-      INTEGER(LONG), INTENT(IN)       :: NTERM             ! Number of matrix terms that should be in FILNAM
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM           ! Number of matrix terms that should be in FILNAM
       INTEGER(LONG), INTENT(IN)       :: UNT               ! Unit number of FILNAM
-      INTEGER(LONG), INTENT(OUT)      :: I_MATOUT(NROWS+1) ! Row numbers for terms in matrix MATOUT
+      INTEGER(SPARSE_INDEX), INTENT(OUT) :: I_MATOUT(NROWS+1)
       INTEGER(LONG), INTENT(OUT)      :: J_MATOUT(NTERM)   ! Col numbers for terms in matrix MATOUT
       INTEGER(LONG)                   :: READ_ERR    = 0   ! Error count
-      INTEGER(LONG)                   :: I,K               ! DO loop indices or counters
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: K
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when opening a file
       INTEGER(LONG)                   :: IROW              ! Integer row value read from FILNAM
       INTEGER(LONG)                   :: IROW_OLD          ! Previous value of IROW
       INTEGER(LONG)                   :: JCOL              ! Col number for MATOUT
-      INTEGER(LONG)                   :: KTERM             ! Count of number of nonzero terms read from FILNAM
-      INTEGER(LONG)                   :: NUM_TERMS         ! Head rec read from files that denotes how many records in FILNAM
+      INTEGER(SPARSE_INDEX)           :: KTERM             ! Count of number of nonzero terms read from FILNAM
+      INTEGER(LONG)                   :: COUNT_WORD
+      INTEGER(DBL_LONG)               :: NUM_TERMS         ! Term count from the file's leading record
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading FILNAM
 
@@ -306,16 +368,9 @@
 
       IF (NTERM == 0) RETURN
 
-! Initialize outputs
-
-      DO I=1,NROWS+1
-         I_MATOUT(I) = 0
-      ENDDO
-
-      DO I=1,NTERM
-         J_MATOUT(I) = 0
-           MATOUT(I) = ZERO
-      ENDDO
+      STREAM%UNT = UNT
+      STREAM%EXPECTED = NTERM
+      IF (NTERM < 0 .OR. NTERM == HUGE(NTERM)) CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID CRS TERM COUNT' )
 
       OUNT(1) = ERR
       OUNT(2) = F06
@@ -327,7 +382,18 @@
 ! Should we read NTERM from file before reading matrix?
 
       IF (READ_NTERM == 'Y') THEN
-         READ(UNT,IOSTAT=IOCHK) NUM_TERMS
+         READ(UNT,IOSTAT=IOCHK) COUNT_WORD
+         IF (IOCHK == 0) THEN
+            IF (COUNT_WORD == WIDE_COUNT_MARKER) THEN
+               IF (SPARSE_INDEX == LONG) THEN
+                  CALL MATRIX_TERMS_FAIL ( STREAM, 'WIDE TERM COUNT REQUIRES ILP64 CRS' )
+               ENDIF
+               BACKSPACE(UNT,IOSTAT=IOCHK)
+               IF (IOCHK == 0) READ(UNT,IOSTAT=IOCHK) COUNT_WORD, NUM_TERMS
+            ELSE
+               NUM_TERMS = COUNT_WORD
+            ENDIF
+         ENDIF
          IF (IOCHK /= 0) THEN
             REC_NO = 1
             CALL READERR ( IOCHK, FILNAM, MESSAG, REC_NO, OUNT )
@@ -347,7 +413,6 @@
       IROW        = 0
       IROW_OLD    = 0
       READ_ERR    = 0
-      I_MATOUT(1) = 1
 
 !xx   WRITE(SC1, * )
       WRITE(COUNTER_TEMPLATE, 12345) NAME
@@ -355,10 +420,11 @@
 k_do1:DO K = 1,NTERM
          CALL MATRIX_TERMS_GET ( STREAM, UNT, K, NTERM, IROW, JCOL, RVAL, IOCHK )
          IF (IOCHK /= 0) THEN
+            IF (K >= HUGE(REC_NO)) CALL MATRIX_TERMS_FAIL ( STREAM, 'READING '//NAME//' FROM '//TRIM(FILNAM), IOCHK )
             IF (READ_NTERM == 'Y') THEN
-               REC_NO = K + 1
+               REC_NO = INT(K,LONG) + 1
             ELSE
-               REC_NO = K
+               REC_NO = INT(K,LONG)
             ENDIF
             CALL READERR ( IOCHK, FILNAM, MESSAG, REC_NO, OUNT )
             CALL OUTA_HERE ( 'Y' )
@@ -366,9 +432,7 @@ k_do1:DO K = 1,NTERM
             IF (IROW > NROWS) CALL MATRIX_TERMS_FAIL ( STREAM, 'ROW EXCEEDS MATRIX SIZE' )
             IF (IROW > IROW_OLD) THEN
                !CALL COUNTER_PROGRESS(IROW)
-               DO I=IROW_OLD+1,IROW
-                  I_MATOUT(I+1) = I_MATOUT(I)
-               ENDDO
+               CALL SET_ROW_OFFSETS ( IROW_OLD+1, IROW, KTERM+1 )
                IROW_OLD = IROW
             ELSE IF (IROW < IROW_OLD) THEN
                WRITE(ERR,926) SUBR_NAME, NAME, IROW_OLD, IROW, FILNAM
@@ -378,7 +442,6 @@ k_do1:DO K = 1,NTERM
                CYCLE k_do1
             ENDIF
          ENDIF
-         I_MATOUT(IROW+1) = I_MATOUT(IROW+1) + 1
          KTERM            = KTERM + 1
          J_MATOUT(KTERM)  = JCOL
            MATOUT(KTERM)  = RVAL
@@ -391,11 +454,7 @@ k_do1:DO K = 1,NTERM
          CALL OUTA_HERE ( 'Y' )                            ! Quit due to above errors in k_do1 loop
       ENDIF
 
-      IF (IROW < NROWS) THEN                               ! Fill out remainder of I_MATOUT, if needed
-         DO I=IROW+1,NROWS
-            I_MATOUT(I+1) = I_MATOUT(I)
-         ENDDO
-      ENDIF
+      CALL SET_ROW_OFFSETS ( IROW+1, NROWS+1, KTERM+1 )
 
       IF (CLOSE_IT == 'Y') THEN
          CALL FILE_CLOSE ( UNT, FILNAM, CLOSE_STAT )
@@ -411,7 +470,7 @@ k_do1:DO K = 1,NTERM
 
       IF (DEBUG(101) >= 1) THEN
          WRITE(F06,101) NAME, NAME
-         WRITE(F06,102) (I_MATOUT(I),I=1,NROWS+1)
+         WRITE(F06,102) I_MATOUT
          WRITE(F06,*)
          WRITE(F06,103) NAME, NAME, NAME, NROWS
       ENDIF
@@ -450,9 +509,15 @@ k_do1:DO K = 1,NTERM
 
 ! ##################################################################################################################################
 
+      SUBROUTINE SET_ROW_OFFSETS ( FIRST, LAST, OFFSET )
+      INTEGER(LONG), INTENT(IN) :: FIRST, LAST
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: OFFSET
+      I_MATOUT(FIRST:LAST) = OFFSET
+      END SUBROUTINE SET_ROW_OFFSETS
+
       SUBROUTINE CHECK_SPARSE_CRS_I ( MAT_A_NAME, CALLING_SUBR, NROWS_A, NTERM_A, I_A, DEBUG_NUM )
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
@@ -463,11 +528,11 @@ k_do1:DO K = 1,NTERM
       CHARACTER( 1*BYTE)              :: QUIT = 'N'
 
       INTEGER(LONG) ,INTENT(IN)       :: DEBUG_NUM
-      INTEGER(LONG) ,INTENT(IN)       :: I_A(NROWS+1)
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_A(NROWS_A+1)
       INTEGER(LONG) ,INTENT(IN)       :: NROWS_A
-      INTEGER(LONG) ,INTENT(IN)       :: NTERM_A
-      INTEGER(LONG)                   :: KTERM_A
-      INTEGER(LONG)                   :: NTERMS_A_ROW_I    !
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM_A
+      INTEGER(SPARSE_INDEX)           :: KTERM_A
+      INTEGER(SPARSE_INDEX)           :: NTERMS_A_ROW_I
       INTEGER(LONG)                   :: NUM_ROW_ERRS
 
 ! **********************************************************************************************************************************
@@ -525,7 +590,7 @@ k_do1:DO K = 1,NTERM
 
       END SUBROUTINE CHECK_SPARSE_CRS_I
 
-      END SUBROUTINE READ_MATRIX_1
+      END SUBROUTINE READ_MATRIX_CRS
 
 
       SUBROUTINE READ_MATRIX_2 ( FILNAM, UNT, OPND, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NROWS, NTERMS, READ_NTERM  &
@@ -541,7 +606,7 @@ k_do1:DO K = 1,NTERM
 !             J_MATOUT(1 - NTERMS) : k-th value is the matrix col number of the k-th term in array MATOUT
 !               MATOUT(1 - NTERMS) : k-th value is the k-th nonzero value in the matrix
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -566,14 +631,15 @@ k_do1:DO K = 1,NTERM
       CHARACTER(LEN=*), INTENT(IN)    :: OPND              ! If 'Y', then do not open UNT, If 'N', open it
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in the matrix
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of matrix terms that should be in FILNAM
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERMS          ! Number of matrix terms that should be in FILNAM
       INTEGER(LONG), INTENT(IN)       :: UNT               ! Unit number of FILNAM
       INTEGER(LONG), INTENT(OUT)      :: I2_MATOUT(NTERMS) ! Row numbers for terms in matrix MATOUT
       INTEGER(LONG), INTENT(OUT)      :: J_MATOUT(NTERMS)  ! Col numbers for terms in matrix MATOUT
       INTEGER(LONG)                   :: IERROR    = 0     ! Error count
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when opening a file
-      INTEGER(LONG)                   :: K                 ! DO loop index
-      INTEGER(LONG)                   :: NUM_TERMS         ! Head rec read from files that denotes how many records in FILNAM
+      INTEGER(SPARSE_INDEX)           :: K                 ! DO loop index
+      INTEGER(DBL_LONG)               :: NUM_TERMS         ! Head rec read from files that denotes how many records in FILNAM
+      INTEGER(LONG)                   :: COUNT_WORD
       INTEGER(LONG)                   :: OLD_ROW_NUM       ! A variable used to tell when a new row of MATOUT is being read
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading FILNAM
@@ -609,7 +675,16 @@ k_do1:DO K = 1,NTERM
 ! Should we read NTERMS from file before reading matrix?
 
       IF (READ_NTERM == 'Y') THEN
-         READ(UNT,IOSTAT=IOCHK) NUM_TERMS
+         READ(UNT,IOSTAT=IOCHK) COUNT_WORD
+         IF (IOCHK == 0) THEN
+            IF (COUNT_WORD == WIDE_COUNT_MARKER) THEN
+               IF (SPARSE_INDEX == LONG) CALL MATRIX_TERMS_FAIL ( STREAM, 'WIDE TERM COUNT REQUIRES ILP64 CRS' )
+               BACKSPACE(UNT,IOSTAT=IOCHK)
+               IF (IOCHK == 0) READ(UNT,IOSTAT=IOCHK) COUNT_WORD, NUM_TERMS
+            ELSE
+               NUM_TERMS = COUNT_WORD
+            ENDIF
+         ENDIF
          IF (IOCHK /= 0) THEN
             REC_NO = 1
             CALL READERR ( IOCHK, FILNAM, MESSAG, REC_NO, OUNT )
@@ -633,10 +708,11 @@ k_do1:DO K = 1,NTERM
       DO K = 1,NTERMS
          CALL MATRIX_TERMS_GET ( STREAM, UNT, K, NTERMS, I2_MATOUT(K), J_MATOUT(K), MATOUT(K), IOCHK )
          IF (IOCHK /= 0) THEN
+            IF (K >= HUGE(REC_NO)) CALL MATRIX_TERMS_FAIL ( STREAM, 'READING '//NAME//' FROM '//TRIM(FILNAM), IOCHK )
             IF (READ_NTERM == 'Y') THEN
-               REC_NO = K + 1
+               REC_NO = INT(K,LONG) + 1
             ELSE
-               REC_NO = K
+               REC_NO = INT(K,LONG)
             ENDIF
             CALL READERR ( IOCHK, FILNAM, MESSAG, REC_NO, OUNT )
             CALL OUTA_HERE ( 'Y' )
@@ -677,18 +753,27 @@ k_do1:DO K = 1,NTERM
 
 
       SUBROUTINE WRITE_MATRIX_1 ( FILNAM, UNT, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, NROWS, I_MATIN, J_MATIN, MATIN )
+      CHARACTER(*), INTENT(IN) :: FILNAM, CLOSE_IT, CLOSE_STAT, MESSAG, NAME
+      INTEGER(LONG), INTENT(IN) :: UNT, NROWS
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM, I_MATIN(NROWS+1)
+      INTEGER(LONG), INTENT(IN) :: J_MATIN(NTERM)
+      REAL(DOUBLE), INTENT(IN) :: MATIN(NTERM)
+
+      CALL WRITE_MATRIX_CRS ( FILNAM, UNT, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, NROWS, J_MATIN, MATIN, I_MATIN )
+      END SUBROUTINE WRITE_MATRIX_1
+
+      SUBROUTINE WRITE_MATRIX_CRS ( FILNAM, UNT, CLOSE_IT, CLOSE_STAT, MESSAG, NAME, NTERM, NROWS, J_MATIN, MATIN, I_MATIN )
 
 ! Writes a term-count record followed by matrix terms in block form.
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
       USE FILE_LIFECYCLE, ONLY: FILE_OPEN
-      USE DOF_ARRAY_INDEXING, ONLY    :  ARRAY_SIZE_ERROR_1
       USE FILE_LIFECYCLE, ONLY: FILE_CLOSE
 
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
@@ -703,12 +788,12 @@ k_do1:DO K = 1,NTERM
       CHARACTER(LEN=*), INTENT(IN)    :: MESSAG            ! File description. Input to subr UNFORMATTED_OPEN
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERM             ! Number of matrix terms that should be in FILNAM
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM
       INTEGER(LONG), INTENT(IN)       :: UNT               ! Unit number of FILNAM
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Row numbers for terms in matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_MATIN(NROWS+1)
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERM)    ! Col numbers for terms in matrix MATIN
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
-      INTEGER(LONG)                   :: NTERM_ROW_I       ! Number of terms in row I of MATIN
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: K, FIRST, LAST
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
 
       TYPE(MATRIX_TERM_STREAM)       :: STREAM
@@ -729,17 +814,18 @@ k_do1:DO K = 1,NTERM
 
 ! Write sparse (compressed row storage) matrix to file in i, j, val format:
 
-      WRITE(UNT) NTERM
-      K = 0
+      CALL WRITE_MATRIX_COUNT ( UNT, NTERM )
 !xx   WRITE(SC1, * )
       WRITE(COUNTER_TEMPLATE, 12345) NAME
       CALL COUNTER_INIT(COUNTER_TEMPLATE, NROWS)
       CALL MATRIX_TERMS_BEGIN ( STREAM, UNT, NTERM )
       DO I=1,NROWS
-         NTERM_ROW_I = I_MATIN(I+1) - I_MATIN(I)
-         DO J=1,NTERM_ROW_I
-            K = K + 1
-            IF (K > NTERM) CALL ARRAY_SIZE_ERROR_1( SUBR_NAME, NTERM, NAME)
+         FIRST = I_MATIN(I)
+         LAST = I_MATIN(I+1)-1
+         IF (FIRST /= STREAM%TOTAL+1 .OR. LAST < FIRST-1 .OR. LAST > NTERM) THEN
+            CALL MATRIX_TERMS_FAIL ( STREAM, 'INVALID CRS ROW OFFSETS FOR '//NAME )
+         ENDIF
+         DO K=FIRST,LAST
             CALL MATRIX_TERMS_PUT ( STREAM, I, J_MATIN(K), MATIN(K) )
          ENDDO
          CALL COUNTER_PROGRESS(I)
@@ -759,14 +845,14 @@ k_do1:DO K = 1,NTERM
 
 ! **********************************************************************************************************************************
 
-      END SUBROUTINE WRITE_MATRIX_1
+      END SUBROUTINE WRITE_MATRIX_CRS
 
 
       SUBROUTINE WRITE_SPARSE_CRS ( MAT_NAME, ROW_SET, COL_SET, NTERM_A, NROWS_A, I_AXX, J_AXX, AXX )
 
 ! Writes a matrix that is in sparse CRS format to the F06 output file based on user request via Bulk Data PARAM PRTijk entries
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -784,20 +870,21 @@ k_do1:DO K = 1,NTERM
       CHARACTER(LEN=*), INTENT(IN)    :: MAT_NAME          ! Input matrix descriptor
       CHARACTER(132*BYTE)             :: LINE_OUT          ! Line to print out (to describe matrix) that is centered
 
-      INTEGER(LONG), INTENT(IN)       :: NTERM_A           ! No. of terms in sparse matrix
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_A           ! No. of terms in sparse matrix
       INTEGER(LONG), INTENT(IN)       :: NROWS_A           ! No. of rows  in sparse matrix
-      INTEGER(LONG), INTENT(IN)       :: I_AXX(NROWS_A+1)  ! Array of starting indices for the 1-st term in rows of AXX
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_AXX(NROWS_A+1)  ! Array of starting indices for the 1-st term in rows of AXX
       INTEGER(LONG), INTENT(IN)       :: J_AXX(NTERM_A)    ! Array of col no's for terms in matrix AXX
       INTEGER(LONG)                   :: COL_COMP    = 0   ! Component number returned from subr GET_GRID_AND_COMP
       INTEGER(LONG)                   :: COL_GRID    = 0   ! Grid number returned from subr GET_GRID_AND_COMP
-      INTEGER(LONG)                   :: I,J               ! DO loop index
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop index
       INTEGER(LONG)                   :: INDEX             ! Index into character array LINE_OUT
-      INTEGER(LONG)                   :: K                 ! Counter
+      INTEGER(SPARSE_INDEX)           :: K                 ! Counter
       INTEGER(LONG)                   :: MAT_NAME_LEN      ! Length of char array MAT_NAME. On input, it is the length as defined
 !                                                            in the calling subr. In this subr, MAT_NAME is striped of trailing
 !                                                            blanks to get only the actual message. On exit MAT_NAME_LEN is the
 !                                                            length of the finite message in MAT_NAME (i.e. without trailing blanks)
-      INTEGER(LONG)                   :: NTERM_ROW_I       ! Number of terms in row I of AXX
+      INTEGER(SPARSE_INDEX)           :: NTERM_ROW_I       ! Number of terms in row I of AXX
       INTEGER(LONG)                   :: NULL_ROWS_A       ! Number of null rows in input matrix
       INTEGER(LONG)                   :: ROW_COMP    = 0   ! Component number returned from subr GET_GRID_AND_COMP
       INTEGER(LONG)                   :: ROW_GRID    = 0   ! Grid number returned from subr GET_GRID_AND_COMP

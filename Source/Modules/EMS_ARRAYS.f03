@@ -31,15 +31,15 @@
 
 ! See module STF_ARRAYS for an example of this linked list format
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
 
       IMPLICIT NONE
 
       SAVE
 
       INTEGER(LONG), ALLOCATABLE      :: EMSCOL(:)         ! See explanation below
-      INTEGER(LONG), ALLOCATABLE      :: EMSPNT(:)         ! See explanation below
-      INTEGER(LONG), ALLOCATABLE      :: EMSKEY(:)         ! See explanation below
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: EMSPNT(:)      ! See explanation below
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: EMSKEY(:)      ! See explanation below
 
       REAL(DOUBLE) , ALLOCATABLE      :: EMS(:)            ! See explanation below
 

@@ -31,6 +31,7 @@
    PRIVATE
 
    PUBLIC :: ALLOCATE_EMS_ARRAYS, ALLOCATE_L1_MGG, ALLOCATE_STF_ARRAYS, ALLOCATE_TEMPLATE, DEALLOCATE_EMS_ARRAYS, DEALLOCATE_L1_MGG, DEALLOCATE_STF_ARRAYS, DEALLOCATE_TEMPLATE
+   PUBLIC :: GROW_STF3, GROW_EMS_ARRAYS
 
    CONTAINS
 
@@ -38,7 +39,7 @@
 
 !  Allocate some arrays for use in LINK1
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, TWO, ONEPP6
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO, LTERM_MGGE, NDOFG, TOT_MB_MEM_ALLOC
@@ -56,10 +57,11 @@
       CHARACTER(LEN=*), INTENT(IN)    :: CALLING_SUBR      ! Array name of the matrix to be allocated in sparse format
       CHARACTER( 6*BYTE)              :: NAME              ! Array name (used for output error message)
 
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
-      INTEGER(LONG)                   :: NROWS             ! Number of rows for matrix NAME
+      INTEGER(SPARSE_INDEX)           :: NROWS             ! Number of rows for matrix NAME
+      INTEGER(SPARSE_INDEX)           :: NTERMS            ! Initial capacity of EMSCOL, EMSPNT and EMS
 
 
       REAL(DOUBLE)                    :: CUR_MB_ALLOCATED  ! MB of memory that is currently allocated to ARRAY_NAME when subr
@@ -111,23 +113,26 @@
          ENDIF
       ENDIF
 
+! LTERM_MGGE counts unassembled element terms, so start small and let GROW_EMS_ARRAYS extend up to LTERM_MGGE.
+
+      NTERMS = MIN(LTERM_MGGE, MAX(1_SPARSE_INDEX, 4_SPARSE_INDEX*NDOFG))
+
 ! Allocate array EMSCOL
 
       NAME = 'EMSCOL'
-      NROWS = LTERM_MGGE
+      NROWS = NTERMS
       IF (ALLOCATED(EMSCOL)) THEN
          WRITE(ERR,990) SUBR_NAME, NAME
          WRITE(F06,990) SUBR_NAME, NAME
          FATAL_ERR = FATAL_ERR + 1
          JERR = JERR + 1
       ELSE
-         ALLOCATE (EMSCOL(LTERM_MGGE),STAT=IERR)
-         MB_ALLOCATED = RLONG*REAL(LTERM_MGGE)/ONEPP6
+         ALLOCATE (EMSCOL(NTERMS),STAT=IERR)
+         MB_ALLOCATED = REAL(STORAGE_SIZE(0_LONG)/8,DOUBLE)*REAL(NTERMS,DOUBLE)/ONEPP6
          IF (IERR == 0) THEN
             CALL ALLOCATED_MEMORY ( NAME, MB_ALLOCATED, 'ALLOC', 'Y', CUR_MB_ALLOCATED, SUBR_NAME )
-            WRITE(SC1,22345,ADVANCE='NO') NAME, LTERM_MGGE, CR13
-            DO I=1,LTERM_MGGE
-!!             WRITE(SC1,12345,ADVANCE='NO') NAME, I, LTERM_MGGE, CR13
+            WRITE(SC1,22345,ADVANCE='NO') NAME, NTERMS, CR13
+            DO I=1,NTERMS
                EMSCOL(I) = 0
             ENDDO
             WRITE(SC1,*) CR13
@@ -142,20 +147,19 @@
 ! Allocate array EMSPNT
 
       NAME = 'EMSPNT'
-      NROWS = LTERM_MGGE
+      NROWS = NTERMS
       IF (ALLOCATED(EMSPNT)) THEN
          WRITE(ERR,990) SUBR_NAME, NAME
          WRITE(F06,990) SUBR_NAME, NAME
          FATAL_ERR = FATAL_ERR + 1
          JERR = JERR + 1
       ELSE
-         ALLOCATE (EMSPNT(LTERM_MGGE),STAT=IERR)
-         MB_ALLOCATED = RLONG*REAL(LTERM_MGGE)/ONEPP6
+         ALLOCATE (EMSPNT(NTERMS),STAT=IERR)
+         MB_ALLOCATED = REAL(STORAGE_SIZE(0_SPARSE_INDEX)/8,DOUBLE)*REAL(NTERMS,DOUBLE)/ONEPP6
          IF (IERR == 0) THEN
             CALL ALLOCATED_MEMORY ( NAME, MB_ALLOCATED, 'ALLOC', 'Y', CUR_MB_ALLOCATED, SUBR_NAME )
-            WRITE(SC1,22345,ADVANCE='NO') NAME, LTERM_MGGE, CR13
-            DO I=1,LTERM_MGGE
-!!             WRITE(SC1,12345,ADVANCE='NO') NAME, I, LTERM_MGGE, CR13
+            WRITE(SC1,22345,ADVANCE='NO') NAME, NTERMS, CR13
+            DO I=1,NTERMS
                EMSPNT(I) = 0
             ENDDO
             WRITE(SC1,*) CR13
@@ -170,20 +174,19 @@
 ! Allocate array EMS
 
       NAME = 'EMS   '
-      NROWS = LTERM_MGGE
+      NROWS = NTERMS
       IF (ALLOCATED(EMS)) THEN
          WRITE(ERR,990) SUBR_NAME, NAME
          WRITE(F06,990) SUBR_NAME, NAME
          FATAL_ERR = FATAL_ERR + 1
          JERR = JERR + 1
       ELSE
-         ALLOCATE (EMS(LTERM_MGGE),STAT=IERR)
-         MB_ALLOCATED = RDOUBLE*REAL(LTERM_MGGE)/ONEPP6
+         ALLOCATE (EMS(NTERMS),STAT=IERR)
+         MB_ALLOCATED = REAL(STORAGE_SIZE(ZERO)/8,DOUBLE)*REAL(NTERMS,DOUBLE)/ONEPP6
          IF (IERR == 0) THEN
             CALL ALLOCATED_MEMORY ( NAME, MB_ALLOCATED, 'ALLOC', 'Y', CUR_MB_ALLOCATED, SUBR_NAME )
-            WRITE(SC1,22345,ADVANCE='NO') NAME, LTERM_MGGE, CR13
-            DO I=1,LTERM_MGGE
-!!             WRITE(SC1,12345,ADVANCE='NO') NAME, I, LTERM_MGGE, CR13
+            WRITE(SC1,22345,ADVANCE='NO') NAME, NTERMS, CR13
+            DO I=1,NTERMS
                EMS(I) = ZERO
             ENDDO
             WRITE(SC1,*) CR13
@@ -232,7 +235,7 @@
 
 !  Allocate some arrays for use in LINK1
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NTERM_MGG, NTERM_MGGC, NTERM_MGGE, NTERM_MGGS,            &
@@ -251,10 +254,10 @@
       CHARACTER(LEN=*), INTENT(IN)    :: CALLING_SUBR      ! Array name of the matrix to be allocated in sparse format
       CHARACTER(6*BYTE)               :: NAMEO             ! Array name (used for output error message)
 
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
-      INTEGER(LONG)                   :: NROWS             ! Number of rows in array
+      INTEGER(SPARSE_INDEX)           :: NROWS             ! Number of rows in array
 
 
       REAL(DOUBLE)                    :: CUR_MB_ALLOCATED  ! MB of memory that is currently allocated to ARRAY_NAME when subr
@@ -565,15 +568,15 @@
 
 !  Allocate some arrays for use in LINK1
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE CONSTANTS_1, ONLY           :  ZERO, TWO, ONEPP6
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
+      USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO, LTERM_KGG, LTERM_KGGD, NDOFG, SOL_NAME,      &
                                          TOT_MB_MEM_ALLOC
       USE TIMDAT, ONLY                :  YEAR, MONTH, DAY, HOUR, MINUTE, SEC, SFRAC, STIME, TSEC
       USE PARAMS, ONLY                :  MEMAFAC, MXALLOCA, SUPINFO
       USE NONLINEAR_PARAMS, ONLY      :  LOAD_ISTEP
-      USE STF_ARRAYS, ONLY            :  STF, STFCOL, STFKEY, STFPNT, STF3
+      USE STF_ARRAYS, ONLY            :  STF, STFCOL, STFKEY, STFPNT, STF3, STF_TERM
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  ALLOCATED_MEMORY
@@ -588,12 +591,13 @@
       CHARACTER( 1*BYTE)              :: ALLOC_SUCCESS     ! 'Y' if an allocation attempt was successful
 
       INTEGER(LONG)                   :: ALLOC_ATTEMPT_NUM ! The number of times an attempt has been made to allocate an array
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
-      INTEGER(LONG)                   :: LTERM             ! Count of number of estimated terms in KGG or KGGD
-      INTEGER(LONG)                   :: NROWS             ! Number of rows  for matrix NAME
-      INTEGER(LONG)                   :: NTERMS            ! Number of terms for matrix NAME
+      INTEGER(SPARSE_INDEX)           :: LTERM             ! Count of number of estimated terms in KGG or KGGD
+      INTEGER(SPARSE_INDEX)           :: NTERMS            ! Number of terms for matrix NAME
+      INTEGER, PARAMETER              :: STF_TERM_BYTES = STORAGE_SIZE(STF_TERM(0_LONG, 0_SPARSE_INDEX, ZERO))/8
+      INTEGER, PARAMETER              :: STF_OFFSET_BYTES = STORAGE_SIZE(0_SPARSE_INDEX)/8
 
 
       REAL(DOUBLE)                    :: CUR_MB_ALLOCATED  ! MB of memory that is currently allocated to ARRAY_NAME when subr
@@ -631,7 +635,6 @@
 
       IF      (NAME == 'STFKEY') THEN
 
-         NROWS = NDOFG
          IF (ALLOCATED(STFKEY)) THEN
             WRITE(ERR,990) SUBR_NAME, NAME
             WRITE(F06,990) SUBR_NAME, NAME
@@ -639,7 +642,7 @@
             JERR = JERR + 1
          ELSE
             ALLOCATE (STFKEY(NDOFG),STAT=IERR)
-            MB_ALLOCATED = RLONG*REAL(NDOFG)/ONEPP6
+            MB_ALLOCATED = STF_OFFSET_BYTES*REAL(NDOFG,DOUBLE)/ONEPP6
             MB_ALLOC_THIS_TIME = MB_ALLOC_THIS_TIME + MB_ALLOCATED
             IF (IERR == 0) THEN
                CALL ALLOCATED_MEMORY ( NAME, MB_ALLOCATED, 'ALLOC', 'Y', CUR_MB_ALLOCATED, SUBR_NAME )
@@ -658,7 +661,6 @@
 
       ELSE IF (NAME == 'STFCOL') THEN
 
-         NROWS = LTERM
          IF (ALLOCATED(STFCOL)) THEN
             WRITE(ERR,990) SUBR_NAME, NAME
             WRITE(F06,990) SUBR_NAME, NAME
@@ -685,7 +687,6 @@
 
       ELSE IF (NAME == 'STFPNT') THEN
 
-         NROWS = LTERM
          IF (ALLOCATED(STFPNT)) THEN
             WRITE(ERR,990) SUBR_NAME, NAME
             WRITE(F06,990) SUBR_NAME, NAME
@@ -693,7 +694,7 @@
             JERR = JERR + 1
          ELSE
             ALLOCATE (STFPNT(LTERM),STAT=IERR)
-            MB_ALLOCATED = RLONG*REAL(LTERM)/ONEPP6
+            MB_ALLOCATED = STF_OFFSET_BYTES*REAL(LTERM,DOUBLE)/ONEPP6
             MB_ALLOC_THIS_TIME = MB_ALLOC_THIS_TIME + MB_ALLOCATED
             IF (IERR == 0) THEN
                CALL ALLOCATED_MEMORY ( NAME, MB_ALLOCATED, 'ALLOC', 'Y', CUR_MB_ALLOCATED, SUBR_NAME )
@@ -712,7 +713,6 @@
 
       ELSE IF (NAME == 'STF   ') THEN
 
-         NROWS = LTERM
          IF (ALLOCATED(STF)) THEN
             WRITE(ERR,990) SUBR_NAME, NAME
             WRITE(F06,990) SUBR_NAME, NAME
@@ -739,7 +739,8 @@
 
       ELSE IF (NAME == 'STF3  ') THEN
 
-         NTERMS = LTERM
+         ! LTERM counts unassembled element terms, so start small and let GROW_STF3 extend up to LTERM.
+         NTERMS = MIN(LTERM, MAX(1_SPARSE_INDEX, 4_SPARSE_INDEX*NDOFG))
          ALLOC_ATTEMPT_NUM = 1
          ALLOC_SUCCESS     = 'N'
          IF (ALLOCATED(STF3)) THEN
@@ -751,17 +752,17 @@
             ALLOCATE (STF3(NTERMS),STAT=IERR)
             IF (IERR == 0) THEN
                ALLOC_SUCCESS = 'Y'
-               MB_ALLOCATED = RDOUBLE*REAL(NTERMS)/ONEPP6 + TWO*RLONG*REAL(NTERMS)/ONEPP6
+               MB_ALLOCATED = STF_TERM_BYTES*REAL(NTERMS,DOUBLE)/ONEPP6
                CALL ALLOCATED_MEMORY ( NAME, MB_ALLOCATED, 'ALLOC', 'Y', CUR_MB_ALLOCATED, SUBR_NAME )
                MB_ALLOC_THIS_TIME = MB_ALLOC_THIS_TIME + MB_ALLOCATED
                WRITE(SC1,12345,ADVANCE='NO') NAME, NTERMS, ' terms', CR13
                WRITE(SC1,*) CR13
             ELSE
 i_do:          DO
-                  NTERMS = INT(MEMAFAC*NTERMS, KIND=LONG)
+                  NTERMS = INT(MEMAFAC*NTERMS, KIND=SPARSE_INDEX)
                   ALLOCATE (STF3(NTERMS),STAT=IERR)
                   IF (ALLOC_ATTEMPT_NUM <= MXALLOCA) THEN
-                     MB_ALLOCATED = RDOUBLE*REAL(NTERMS)/ONEPP6 + TWO*RLONG*REAL(NTERMS)/ONEPP6
+                     MB_ALLOCATED = STF_TERM_BYTES*REAL(NTERMS,DOUBLE)/ONEPP6
                      ALLOC_ATTEMPT_NUM = ALLOC_ATTEMPT_NUM + 1
                      IF (IERR == 0) THEN
                         ALLOC_SUCCESS = 'Y'
@@ -784,20 +785,7 @@ i_do:          DO
             ENDIF
          ENDIF
 
-         IF (ALLOC_SUCCESS == 'Y') THEN
-            IF (NTERMS < LTERM) THEN                       ! Fewer terms allocated than estimated: make the limit that subr ESP
-               IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN   ! checks match what was actually allocated
-                  LTERM_KGGD = NTERMS
-               ELSE
-                  LTERM_KGG  = NTERMS
-               ENDIF
-            ENDIF
-            DO I=1,NTERMS
-               STF3(I)%Col_1 = 0
-               STF3(I)%Col_2 = 0
-               STF3(I)%Col_3 = ZERO
-            ENDDO
-         ELSE
+         IF (ALLOC_SUCCESS /= 'Y') THEN
             WRITE(ERR,991) MB_ALLOCATED,NAME,SUBR_NAME,IERR
             WRITE(F06,991) MB_ALLOCATED,NAME,SUBR_NAME,IERR
             FATAL_ERR = FATAL_ERR + 1
@@ -864,6 +852,104 @@ i_do:          DO
 
       END SUBROUTINE ALLOCATE_STF_ARRAYS
 
+      SUBROUTINE GROW_STF3 ( LIMIT, CALLING_SUBR )
+
+      USE PENTIUM_II_KIND, ONLY : LONG, SPARSE_INDEX, DOUBLE
+      USE CONSTANTS_1, ONLY : ONEPP6, ZERO
+      USE STF_ARRAYS, ONLY : STF3, STF_TERM
+      USE IOUNT1, ONLY : ERR, F06
+      USE SCONTR, ONLY : FATAL_ERR
+      USE DIAGNOSTICS_MEMORY_REPORTING, ONLY : ALLOCATED_MEMORY
+      USE FILE_LIFECYCLE, ONLY : OUTA_HERE
+
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: LIMIT
+      CHARACTER(*), INTENT(IN) :: CALLING_SUBR
+      TYPE(STF_TERM), ALLOCATABLE :: NEW_STF(:)
+      INTEGER(SPARSE_INDEX) :: OLD_SIZE, NEW_SIZE
+      INTEGER(LONG) :: IERR
+      INTEGER, PARAMETER :: TERM_BYTES = STORAGE_SIZE(STF_TERM(0_LONG, 0_SPARSE_INDEX, ZERO))/8
+      REAL(DOUBLE) :: NEW_MB, CURRENT_MB
+
+      OLD_SIZE = SIZE(STF3,KIND=SPARSE_INDEX)
+      NEW_SIZE = OLD_SIZE + MIN(LIMIT - OLD_SIZE, MAX(1_SPARSE_INDEX, OLD_SIZE/2))
+      ALLOCATE ( NEW_STF(NEW_SIZE), STAT=IERR )
+      IF (IERR /= 0) THEN
+         WRITE(ERR,901) OLD_SIZE, NEW_SIZE, TRIM(CALLING_SUBR), IERR
+         WRITE(F06,901) OLD_SIZE, NEW_SIZE, TRIM(CALLING_SUBR), IERR
+         FATAL_ERR = FATAL_ERR + 1
+         CALL OUTA_HERE ( 'Y' )
+      ENDIF
+      NEW_STF(1:OLD_SIZE) = STF3
+      CALL MOVE_ALLOC ( NEW_STF, STF3 )
+      NEW_MB = REAL(NEW_SIZE,DOUBLE)*TERM_BYTES/ONEPP6
+      CALL ALLOCATED_MEMORY ( 'STF3', ZERO, 'DEALLOC', 'Y', CURRENT_MB, CALLING_SUBR )
+      CALL ALLOCATED_MEMORY ( 'STF3', NEW_MB, 'ALLOC', 'Y', CURRENT_MB, CALLING_SUBR )
+
+  901 FORMAT(' *ERROR: FAILED TO GROW STF3 FROM ',I0,' TO ',I0,' TERMS IN ',A,' (STAT=',I0,').')
+
+      END SUBROUTINE GROW_STF3
+
+      SUBROUTINE GROW_EMS_ARRAYS ( LIMIT, CALLING_SUBR )
+
+! Grows EMSCOL, EMSPNT and EMS together by 1.5x, up to LIMIT terms. One array is copied at a time to limit the peak.
+
+      USE PENTIUM_II_KIND, ONLY : LONG, SPARSE_INDEX, DOUBLE
+      USE CONSTANTS_1, ONLY : ONEPP6, ZERO
+      USE EMS_ARRAYS, ONLY : EMS, EMSCOL, EMSPNT
+      USE IOUNT1, ONLY : ERR, F06
+      USE SCONTR, ONLY : FATAL_ERR
+      USE DIAGNOSTICS_MEMORY_REPORTING, ONLY : ALLOCATED_MEMORY
+      USE FILE_LIFECYCLE, ONLY : OUTA_HERE
+
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: LIMIT
+      CHARACTER(*), INTENT(IN) :: CALLING_SUBR
+      INTEGER(LONG), ALLOCATABLE :: NEW_COL(:)
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: NEW_PNT(:)
+      REAL(DOUBLE), ALLOCATABLE :: NEW_EMS(:)
+      INTEGER(SPARSE_INDEX) :: OLD_SIZE, NEW_SIZE
+      INTEGER(LONG) :: IERR
+      REAL(DOUBLE) :: CURRENT_MB
+
+      OLD_SIZE = SIZE(EMS,KIND=SPARSE_INDEX)
+      NEW_SIZE = OLD_SIZE + MIN(LIMIT - OLD_SIZE, MAX(1_SPARSE_INDEX, OLD_SIZE/2))
+
+      ALLOCATE ( NEW_COL(NEW_SIZE), STAT=IERR )
+      IF (IERR /= 0) CALL GROW_FAILED ( 'EMSCOL' )
+      NEW_COL(1:OLD_SIZE) = EMSCOL
+      CALL MOVE_ALLOC ( NEW_COL, EMSCOL )
+      CALL TRACK ( 'EMSCOL', STORAGE_SIZE(0_LONG) )
+
+      ALLOCATE ( NEW_PNT(NEW_SIZE), STAT=IERR )
+      IF (IERR /= 0) CALL GROW_FAILED ( 'EMSPNT' )
+      NEW_PNT(1:OLD_SIZE) = EMSPNT
+      CALL MOVE_ALLOC ( NEW_PNT, EMSPNT )
+      CALL TRACK ( 'EMSPNT', STORAGE_SIZE(0_SPARSE_INDEX) )
+
+      ALLOCATE ( NEW_EMS(NEW_SIZE), STAT=IERR )
+      IF (IERR /= 0) CALL GROW_FAILED ( 'EMS' )
+      NEW_EMS(1:OLD_SIZE) = EMS
+      CALL MOVE_ALLOC ( NEW_EMS, EMS )
+      CALL TRACK ( 'EMS', STORAGE_SIZE(ZERO) )
+
+      CONTAINS
+
+         SUBROUTINE TRACK ( NAME, BITS )
+         CHARACTER(*), INTENT(IN) :: NAME
+         INTEGER, INTENT(IN) :: BITS
+         CALL ALLOCATED_MEMORY ( NAME, ZERO, 'DEALLOC', 'Y', CURRENT_MB, CALLING_SUBR )
+         CALL ALLOCATED_MEMORY ( NAME, REAL(NEW_SIZE,DOUBLE)*(BITS/8)/ONEPP6, 'ALLOC', 'Y', CURRENT_MB, CALLING_SUBR )
+         END SUBROUTINE TRACK
+
+         SUBROUTINE GROW_FAILED ( NAME )
+         CHARACTER(*), INTENT(IN) :: NAME
+         CHARACTER(*), PARAMETER :: FMT = "(' *ERROR: FAILED TO GROW ',A,' FROM ',I0,' TO ',I0,' TERMS IN ',A,' (STAT=',I0,').')"
+         WRITE(ERR,FMT) NAME, OLD_SIZE, NEW_SIZE, TRIM(CALLING_SUBR), IERR
+         WRITE(F06,FMT) NAME, OLD_SIZE, NEW_SIZE, TRIM(CALLING_SUBR), IERR
+         FATAL_ERR = FATAL_ERR + 1
+         CALL OUTA_HERE ( 'Y' )
+         END SUBROUTINE GROW_FAILED
+
+      END SUBROUTINE GROW_EMS_ARRAYS
 
 
       SUBROUTINE ALLOCATE_TEMPLATE ( CALLING_SUBR )

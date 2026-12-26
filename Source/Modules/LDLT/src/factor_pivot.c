@@ -28,7 +28,6 @@
 #define RUIZ_PASSES 3
 
 #if LDLT_HAVE_LAPACK
-extern void dpotrf_(char *uplo, int *n, double *a, int *lda, int *info);
 #endif
 
 typedef struct {
@@ -49,7 +48,7 @@ static ldlt_status ruiz_scale(const ldlt_symbolic *S, double *Bx, double *scale)
     for (int32_t pass = 0; pass < RUIZ_PASSES; ++pass) {
         for (int32_t i = 0; i < n; ++i) rmax[i] = 0.0;
         for (int32_t j = 0; j < n; ++j) {
-            for (int32_t p = S->Bp[j]; p < S->Bp[j+1]; ++p) {
+            for (ldlt_offset p = S->Bp[j]; p < S->Bp[j+1]; ++p) {
                 double a = fabs(Bx[p]);
                 if (!isfinite(a)) { free(rmax); return LDLT_ERR_NUMERIC; }
                 int32_t i = S->Bi[p];
@@ -60,7 +59,7 @@ static ldlt_status ruiz_scale(const ldlt_symbolic *S, double *Bx, double *scale)
         for (int32_t i = 0; i < n; ++i)
             rmax[i] = rmax[i] > 0.0 ? 1.0 / sqrt(rmax[i]) : 1.0;
         for (int32_t j = 0; j < n; ++j) {
-            for (int32_t p = S->Bp[j]; p < S->Bp[j+1]; ++p)
+            for (ldlt_offset p = S->Bp[j]; p < S->Bp[j+1]; ++p)
                 Bx[p] *= rmax[S->Bi[p]] * rmax[j];
             scale[j] *= rmax[j];
         }
@@ -318,7 +317,7 @@ static int try_block(double *F, int32_t R, int32_t bs, int32_t be, int32_t nfs, 
 #if LDLT_HAVE_LAPACK
     {
         char uplo = 'L';
-        int nk = np, lda = R, info = 0;
+        ldlt_blas_int nk = np, lda = R, info = 0;
         dpotrf_(&uplo, &nk, A11, &lda, &info);
         chol = info == 0;
         if (!chol) {
@@ -557,7 +556,7 @@ static ldlt_status factor_node(const ldlt_symbolic *S, ldlt_numeric *N, int32_t 
     for (int32_t i = 0; i < m; ++i) { vars[nfs + i] = rb[i]; rowmap[rb[i]] = nfs + i; }
     for (int32_t lc = 0; lc < k; ++lc) {
         double *col = F + (size_t)lc*R;
-        for (int32_t p = S->Bp[fc + lc]; p < S->Bp[fc + lc + 1]; ++p)
+        for (ldlt_offset p = S->Bp[fc + lc]; p < S->Bp[fc + lc + 1]; ++p)
             col[rowmap[S->Bi[p]]] += Bx[p];
     }
 

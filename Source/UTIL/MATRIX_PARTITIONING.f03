@@ -26,7 +26,7 @@
 
    MODULE MATRIX_PARTITIONING
 
-   USE SPARSE_CRS_ACCESS, ONLY :  ROW_AT_COLJ_BEGEND
+   USE PENTIUM_II_KIND, ONLY : SPARSE_INDEX
 
    IMPLICIT NONE
 
@@ -146,7 +146,7 @@
       END SUBROUTINE PARTITION_FF
 
 
-      SUBROUTINE PARTITION_SS ( MAT_A_NAME, NTERM_A, NROW_A, NCOL_A, SYM_A, I_A, J_A, A                                            &
+      SUBROUTINE PARTITION_SS ( MAT_A_NAME, NTERM_A, NROW_A, NCOL_A, SYM_A, I_A, J_A, A                                           &
                               , ROW_PART_VEC, COL_PART_VEC, VAL_ROWS, VAL_COLS, AROW_MAX_TERMS                                     &
                               , MAT_B_NAME, NTERM_B, NROW_B, SYM_B, I_B, J_B, B )
 
@@ -191,7 +191,6 @@
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE SPARSE_CRS_ACCESS, ONLY     :  ROW_AT_COLJ_BEGEND
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
       IMPLICIT NONE
@@ -212,17 +211,16 @@
       INTEGER(LONG), INTENT(IN )      :: NCOL_A                 ! No. cols in A
       INTEGER(LONG), INTENT(IN )      :: NROW_A                 ! No. rows in A
       INTEGER(LONG), INTENT(IN )      :: NROW_B                 ! No. rows in B
-      INTEGER(LONG), INTENT(IN )      :: NTERM_A                ! No. terms in A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_B                ! No. terms that going into B (see subr PARTITION_SS_SIZE)
+      INTEGER(SPARSE_INDEX), INTENT(IN ) :: NTERM_A             ! No. terms in A
+      INTEGER(SPARSE_INDEX), INTENT(IN ) :: NTERM_B             ! No. terms in B
       INTEGER(LONG), INTENT(IN )      :: COL_PART_VEC(NCOL_A)   ! Col partitioning vector (1's and 2's)
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROW_A+1)          ! Starting locations in A for each row
-      INTEGER(LONG), INTENT(IN )      :: J_A(NTERM_A)           ! Col number for each A input matrix term
+      INTEGER(SPARSE_INDEX), INTENT(IN ) :: I_A(NROW_A+1)       ! Row offsets of A
+      INTEGER(LONG), INTENT(IN )      :: J_A(*)                ! Col number for each A input matrix term
       INTEGER(LONG), INTENT(IN )      :: ROW_PART_VEC(NROW_A)   ! Row partitioning vector (1's and 2's)
       INTEGER(LONG), INTENT(IN )      :: VAL_ROWS               ! Value in ROW_PART_VEC to look for for partitioning rows
       INTEGER(LONG), INTENT(IN )      :: VAL_COLS               ! Value in COL_PART_VEC to look for for partitioning cols
-      INTEGER(LONG), INTENT(OUT)      :: I_B(NROW_B+1)          ! Starting locations in B for each row
-      INTEGER(LONG), INTENT(OUT)      :: J_B(NTERM_B)           ! Col number for each B output matrix term
-      INTEGER(LONG)                   :: A_NTERM_ROW_I          ! Number of terms in A row I
+      INTEGER(SPARSE_INDEX), INTENT(OUT) :: I_B(NROW_B+1)       ! Row offsets of B
+      INTEGER(LONG), INTENT(OUT)      :: J_B(*)                ! Col number for each B output matrix term
       INTEGER(LONG)                   :: B_COL_NUM_ARRAY(NCOL_A)! Col number for terms where COL_PART_VEC = VAL_COLS
 !                                                                 e.g., if COL_PART_VEC = 1 1 0 1 0 1 0 0, VAL_COLS = 1,
 !                                                                 then:       B_COL_NUM_ARRAY = 1 2 0 3 0 4 0 0
@@ -230,21 +228,19 @@
       INTEGER(LONG)                   :: B_COL_NUM              ! A col number value from B_COL_NUM_ARRAY
       INTEGER(LONG)                   :: B_ROW_NUM_ARRAY(NROW_A)! Row number for terms where ROW_PART_VEC = VAL_ROWS
       INTEGER(LONG)                   :: B_ROW_NUM              ! A row number value from B_ROW_NUM_ARRAY
-      INTEGER(LONG)                   :: I,II,K,L               ! DO loop indices or counters
-      INTEGER(LONG)                   :: I1,I2                  ! DO loop range
+      INTEGER(LONG)                   :: I,II,L                 ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: K, KBEG_A, KEND_A
       INTEGER(LONG)                   :: IERROR                 ! Error indicator
       INTEGER(LONG)                   :: J_AROW(AROW_MAX_TERMS) ! Col numbers of terms in real array AROW (see below)
-      INTEGER(LONG)                   :: KBEG_A                 ! Index into array I_A where a row of matrix A ends
-      INTEGER(LONG)                   :: KEND_A                 ! Index into array I_A where a row of matrix A ends
-      INTEGER(LONG)                   :: KTERM_B                ! Counter for terms as they are put into B
+      INTEGER(SPARSE_INDEX)           :: KTERM_B
       INTEGER(LONG)                   :: KTERM_AROW             ! Count of number of terms in a row of A (need for SYM='Y'
       INTEGER(LONG)                   :: NCOL_B                 ! Number of columns in the output matrix
       INTEGER(LONG)                   :: ROW_AT_COLJ_BEG(NCOL_A)! jth term is row number in A where col j nonzeros begin
       INTEGER(LONG)                   :: ROW_AT_COLJ_END(NCOL_A)! jth term is row number in A where col j nonzeros end
 
 
-      REAL(DOUBLE) , INTENT(IN )      :: A(NTERM_A)             ! Input  matrix nonzero terms
-      REAL(DOUBLE) , INTENT(OUT)      :: B(NTERM_B)             ! Output matrix nonzero terms
+      REAL(DOUBLE) , INTENT(IN )      :: A(*)                   ! Input matrix nonzero terms
+      REAL(DOUBLE) , INTENT(OUT)      :: B(*)                   ! Output matrix nonzero terms
       REAL(DOUBLE)                    :: AROW(AROW_MAX_TERMS)   ! Array that will contain the nonzero terms from one row of A
 
       CHARACTER(LEN=LEN("       Partition BBBB from AAAA, row")) :: COUNTER_TEMPLATE
@@ -256,14 +252,11 @@
 ! **********************************************************************************************************************************
 ! Initialize outputs
 
-      DO I=1,NROW_B+1
-         I_B(I) = 0
-      ENDDO
+      IF (NTERM_B < 0 .OR. NTERM_B == HUGE(NTERM_B)) CALL PARTITION_SIZE_ERROR ( MAT_B_NAME, 'invalid output term count' )
+      I_B = 0
 
-      DO I=1,NTERM_B
-         J_B(I) = 0
-           B(I) = ZERO
-      ENDDO
+      J_B(1:NTERM_B) = 0
+      B(1:NTERM_B) = ZERO
 
 ! Check inputs for sensibility
 
@@ -280,24 +273,24 @@
 ! arrays B_ROW_NUM_ARRAY and B_COL_NUM_ARRAY since we did not know thw row/col size of B when we had to dimension these arrays
 ! above. We do know that the row/col size for B is less than that for A so we are safe in using NROW_A and NCOL_A for the sizes.
 
-      K = 0
+      B_ROW_NUM = 0
       DO I=1,NROW_A
          B_ROW_NUM_ARRAY(I) = 0
          IF (ROW_PART_VEC(I) == VAL_ROWS) THEN
-            K = K + 1
-            B_ROW_NUM_ARRAY(I) = K
+            B_ROW_NUM = B_ROW_NUM + 1
+            B_ROW_NUM_ARRAY(I) = B_ROW_NUM
          ENDIF
       ENDDO
+      IF (B_ROW_NUM /= NROW_B) CALL PARTITION_SIZE_ERROR ( MAT_B_NAME, 'row selection does not match output dimensions' )
 
-      K = 0
+      NCOL_B = 0
       DO I=1,NCOL_A
          B_COL_NUM_ARRAY(I) = 0
          IF (COL_PART_VEC(I) == VAL_COLS) THEN
-            K = K + 1
-            B_COL_NUM_ARRAY(I) = K
+            NCOL_B = NCOL_B + 1
+            B_COL_NUM_ARRAY(I) = NCOL_B
          ENDIF
       ENDDO
-      NCOL_B = K
 
 ! Make sure output requested makes sense
 
@@ -345,8 +338,7 @@
 
       IF ((SYM_A == 'Y') .AND. (SYM_B == 'N')) THEN
 
-         CALL ROW_AT_COLJ_BEGEND ( MAT_A_NAME, NROW_A, NROW_A, NTERM_A, I_A, J_A,                            &
-                                   ROW_AT_COLJ_BEG, ROW_AT_COLJ_END )
+         CALL PARTITION_COL_SPANS ( MAT_A_NAME, NROW_A, NTERM_A, J_A, ROW_AT_COLJ_BEG, ROW_AT_COLJ_END, I_A )
       ENDIF
 
 ! Load AROW with all of the terms that would be in row I of A (including those that were not actually there due to SYM_A
@@ -354,22 +346,19 @@
 
       KTERM_B = 0
       L       = 0
-      I_B(1)  = 1
-      KBEG_A  = 1
+      CALL SET_OUTPUT_OFFSET ( 1_LONG )
       WRITE(COUNTER_TEMPLATE, 12345) MAT_B_NAME, MAT_A_NAME
       CALL COUNTER_INIT(COUNTER_TEMPLATE, NROW_A)
 i_do: DO I=1,NROW_A                                        ! Matrix partition loop. Range over the rows in A
 
-         A_NTERM_ROW_I = I_A(I+1) - I_A(I)                 ! Number of terms in matrix A in row I
-         KEND_A = KBEG_A + A_NTERM_ROW_I - 1               ! KBEG_A to KEND_A is range of indices of terms in A row I
+         KBEG_A = I_A(I)
+         KEND_A = I_A(I+1) - 1
 
          IF (ROW_PART_VEC(I) == VAL_ROWS) THEN
 
             B_ROW_NUM = B_ROW_NUM_ARRAY(I)
 
             L = L + 1
-            I_B(L+1) = I_B(L)                              ! Start out with next I_B equal to last.
-
                                                            ! Write message to screen
             DO K=1,AROW_MAX_TERMS                          ! Null J_AROW and AROW each time we begin a new row of A
                AROW(K)    = ZERO
@@ -383,20 +372,15 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
                                                            ! Build AROW for one row of matrix A
             IF ((SYM_A == 'Y').AND.(SYM_B == 'N')) THEN    ! 1st, if this SYM is true, get terms in col above the diag in row I
 
-               DO K=1,KBEG_A-1
-                  IF (J_A(K) == I) THEN
-                     KTERM_AROW         = KTERM_AROW + 1
-                     AROW(KTERM_AROW)   = A(K)
-                     I1 = ROW_AT_COLJ_BEG(I)
-                     I2 = ROW_AT_COLJ_END(I)
-                     DO II=I1,I2                           ! For terms whose row no. is I, det. their col no. and load into J_AROW
-                        IF ((K >= I_A(II)) .AND. (K < I_A(II+1))) THEN
-                           J_AROW(KTERM_AROW) = II
-                           J_AROW_NULL = 'N'
-                           ALG(KTERM_AROW) = ' #2'
-                        ENDIF
-                     ENDDO
-                  ENDIF
+               DO II=MAX(1,ROW_AT_COLJ_BEG(I)),MIN(I-1,ROW_AT_COLJ_END(I))
+                  DO K=I_A(II),I_A(II+1)-1
+                     IF (J_A(K) /= I) CYCLE
+                     KTERM_AROW = KTERM_AROW + 1
+                     AROW(KTERM_AROW) = A(K)
+                     J_AROW(KTERM_AROW) = II
+                     J_AROW_NULL = 'N'
+                     ALG(KTERM_AROW) = ' #2'
+                  ENDDO
                ENDDO
 
             ENDIF
@@ -419,8 +403,8 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
                ELSE
                   IF (COL_PART_VEC(J_AROW(K)) == VAL_COLS) THEN
                      B_COL_NUM    = B_COL_NUM_ARRAY(J_AROW(K))
+                     IF (KTERM_B == NTERM_B) CALL PARTITION_SIZE_ERROR ( MAT_B_NAME, 'more terms than counted' )
                      KTERM_B      = KTERM_B  + 1
-                     I_B(L+1)     = I_B(L+1) + 1
                      J_B(KTERM_B) = J_AROW(K)
                      J_B(KTERM_B) = B_COL_NUM_ARRAY(J_AROW(K))
                        B(KTERM_B) = AROW(K)
@@ -431,9 +415,8 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
                ENDIF
             ENDDO
 
+            CALL SET_OUTPUT_OFFSET ( L+1 )
          ENDIF
-
-         KBEG_A = KEND_A + 1
 
          CALL COUNTER_PROGRESS(I)
 
@@ -441,6 +424,7 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 
       ENDDO i_do
 
+      IF (KTERM_B /= NTERM_B .OR. L /= NROW_B) CALL PARTITION_SIZE_ERROR ( MAT_B_NAME, 'output dimensions do not match count' )
       IF ((DEBUG(86) == 1) .OR. (DEBUG(86) == 3)) CALL PARTITION_SS_DEB ( '7' )
 
 
@@ -475,12 +459,18 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 
       CONTAINS
 
+      SUBROUTINE SET_OUTPUT_OFFSET ( ROW )
+      INTEGER(LONG), INTENT(IN) :: ROW
+      I_B(ROW) = KTERM_B+1
+      END SUBROUTINE SET_OUTPUT_OFFSET
+
 ! ##################################################################################################################################
 
       SUBROUTINE PARTITION_SS_DEB ( WHICH )
 
       CHARACTER( 1*BYTE)              :: WHICH                  ! Decides what to print out for this call to this subr
-      INTEGER(LONG)                   :: IDBG,KDBG              ! Local loop indices
+      INTEGER(LONG)                   :: IDBG
+      INTEGER(SPARSE_INDEX)           :: KDBG
 
 ! **********************************************************************************************************************************
       IF      (WHICH == '1') THEN
@@ -666,7 +656,6 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE SPARSE_CRS_ACCESS, ONLY     :  ROW_AT_COLJ_BEGEND
       USE SPARSE_ALGORITHM_LIFECYCLE, ONLY:  ALLOCATE_SPARSE_ALG, DEALLOCATE_SPARSE_ALG
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
@@ -683,17 +672,18 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       CHARACTER(LEN=*), INTENT(IN )   :: MAT_A_NAME             ! Name of input matrix to be partitioned
       CHARACTER( 1*BYTE)              :: J_AROW_NULL            ! = 'Y' if array J_AROW is null when a row of A is processed
 
-      INTEGER(LONG), INTENT(IN )      :: NTERM_A                ! No. terms in MATIN
       INTEGER(LONG), INTENT(IN )      :: NROW_A                 ! No. rows in MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM_A              ! No. terms in MATIN
       INTEGER(LONG), INTENT(IN )      :: NCOL_A                 ! No. cols in MATIN
       INTEGER(LONG), INTENT(IN )      :: VAL_ROWS               ! Value in ROW_PART_VEC to look for for partitioning rows
       INTEGER(LONG), INTENT(IN )      :: VAL_COLS               ! Value in COL_PART_VEC to look for for partitioning cols
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROW_A+1)          ! Starting locations in MATIN for each row
-      INTEGER(LONG), INTENT(IN )      :: J_A(NTERM_A)           ! Col number for each MATIN input matrix term
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_A(NROW_A+1)        ! Row offsets of MATIN
+      INTEGER(LONG), INTENT(IN )      :: J_A(*)                ! Col number for each MATIN input matrix term
       INTEGER(LONG), INTENT(IN )      :: ROW_PART_VEC(NROW_A)   ! Row partitioning vector (1's and 2's)
       INTEGER(LONG), INTENT(IN )      :: COL_PART_VEC(NCOL_A)   ! Col partitioning vector (1's and 2's)
       INTEGER(LONG), INTENT(OUT)      :: AROW_MAX_TERMS         ! Max number of terms in any row of A
-      INTEGER(LONG), INTENT(OUT)      :: NTERM_B                ! No. terms that go into MATOUT (from subr PARTITION_SS_NTERM)
+      INTEGER(SPARSE_INDEX), INTENT(OUT) :: NTERM_B             ! No. terms in the partition
+      INTEGER(SPARSE_INDEX)           :: COUNT_B, LIMIT_B
       INTEGER(LONG)                   :: B_COL_NUM_ARRAY(NCOL_A)! Col number for terms where COL_PART_VEC = VAL_COLS
 !                                                                 e.g., if COL_PART_VEC = 1 1 0 1 0 1 0 0, VAL_COLS = 1,
 !                                                                 then: B_COL_NUM_ARRAY = 1 2 0 3 0 4 0 0
@@ -701,13 +691,10 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       INTEGER(LONG)                   :: B_COL_NUM              ! A col number value from B_COL_NUM_ARRAY
       INTEGER(LONG)                   :: B_ROW_NUM_ARRAY(NROW_A)! Row number for terms where ROW_PART_VEC = VAL_ROWS
       INTEGER(LONG)                   :: B_ROW_NUM              ! A row number value from B_ROW_NUM_ARRAY
-      INTEGER(LONG)                   :: I,II,K,L               ! DO loop indices or counters
-      INTEGER(LONG)                   :: I1,I2                  ! DO loop range
+      INTEGER(LONG)                   :: I,II,L                 ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: K, KBEG_MATIN, KEND_MATIN
       INTEGER(LONG)                   :: IERROR                 ! Error indicator
-      INTEGER(LONG)                   :: KBEG_MATIN             ! Index into array I_A where a row of matrix A ends
-      INTEGER(LONG)                   :: KEND_MATIN             ! Index into array I_A where a row of matrix A ends
-      INTEGER(LONG)                   :: KTERM_AROW             ! Count of number of terms in a row of MATIN (need for SYM='Y'
-      INTEGER(LONG)                   :: MATIN_NTERM_ROW_I      ! Number of terms in MATIN row I
+      INTEGER(SPARSE_INDEX)           :: KTERM_AROW             ! Includes reflected terms when input is symmetric
       INTEGER(LONG)                   :: NCOL_B                 ! Number of columns in the output matrix
       INTEGER(LONG)                   :: NROW_B                 ! No. rows in B
       INTEGER(LONG)                   :: ROW_AT_COLJ_BEG(NCOL_A)! jth term is row number in MATIN where col j nonzeros begin
@@ -724,7 +711,7 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 ! Initialize outputs
 
       AROW_MAX_TERMS = 0
-      NTERM_B        = 0
+      LIMIT_B = HUGE(COUNT_B)-1
 
 !xx   WRITE(SC1, * )                                       ! Advance 1 line for screen messages
 
@@ -743,25 +730,23 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 ! arrays B_ROW_NUM_ARRAY and B_COL_NUM_ARRAY since we did not know thw row/col size of B when we had to dimension these arrays
 ! above. We do know that the row/col size for B is less than that for A so we are safe in using NROW_A and NCOL_A for the sizes.
 
-      K = 0
+      NROW_B = 0
       DO I=1,NROW_A
          B_ROW_NUM_ARRAY(I) = 0
          IF (ROW_PART_VEC(I) == VAL_ROWS) THEN
-            K = K + 1
-            B_ROW_NUM_ARRAY(I) = K
+            NROW_B = NROW_B + 1
+            B_ROW_NUM_ARRAY(I) = NROW_B
          ENDIF
       ENDDO
-      NROW_B = K
 
-      K = 0
+      NCOL_B = 0
       DO I=1,NCOL_A
          B_COL_NUM_ARRAY(I) = 0
          IF (COL_PART_VEC(I) == VAL_COLS) THEN
-            K = K + 1
-            B_COL_NUM_ARRAY(I) = K
+            NCOL_B = NCOL_B + 1
+            B_COL_NUM_ARRAY(I) = NCOL_B
          ENDIF
       ENDDO
-      NCOL_B = K
 
 ! Make sure output requested makes sense
 
@@ -809,31 +794,24 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 
       IF ((SYM_A == 'Y') .AND. (SYM_B == 'N')) THEN
 
-         CALL ROW_AT_COLJ_BEGEND ( MAT_A_NAME, NROW_A, NROW_A, NTERM_A, I_A, J_A,                                                  &
-                                   ROW_AT_COLJ_BEG, ROW_AT_COLJ_END )
+         CALL PARTITION_COL_SPANS ( MAT_A_NAME, NROW_A, NTERM_A, J_A, ROW_AT_COLJ_BEG, ROW_AT_COLJ_END, I_A )
       ENDIF
 
 ! Set up array J_ROW so it can handle the row from MATIN that has the most terms in it. It will have col numbers for all of the
 ! terms in a row of MATIN, including those for terms that are not in MATIN due to symmetry (but only if SYM_B = 'Y' also)
 
       AROW_MAX_TERMS = 0                                   ! Find the max number of nonzero terms in any row of input matrix MATIN
-      KBEG_MATIN     = 1
       DO I=1,NROW_A                                   ! Matrix partition loop. Range over the rows in MATIN
          KTERM_AROW = 0
-         MATIN_NTERM_ROW_I = I_A(I+1) - I_A(I)     ! Number of terms in matrix MATIN in row I
-         KEND_MATIN = KBEG_MATIN + MATIN_NTERM_ROW_I - 1   ! KBEG_MATIN to KEND_MATIN is range of indices of terms in MATIN row I
          IF (ROW_PART_VEC(I) == VAL_ROWS) THEN
-            KTERM_AROW = 0
+            KTERM_AROW = I_A(I+1) - I_A(I)
             IF ((SYM_A == 'Y') .AND. (SYM_B == 'N')) THEN
-               KTERM_AROW = KTERM_AROW + ROW_AT_COLJ_END(I) - ROW_AT_COLJ_BEG(I) + 1
+               KTERM_AROW = KTERM_AROW + MAX(0,MIN(ROW_AT_COLJ_END(I),I-1)-MAX(1,ROW_AT_COLJ_BEG(I))+1)
             ENDIF
-            DO K=KBEG_MATIN,KEND_MATIN                     ! 2nd, get terms from this row of MATIN from the diagonal out
-               KTERM_AROW = KTERM_AROW + 1
-            ENDDO
          ENDIF
-         KBEG_MATIN = KEND_MATIN + 1
-         IF (KTERM_AROW > AROW_MAX_TERMS) THEN
-            AROW_MAX_TERMS = KTERM_AROW
+         IF (KTERM_AROW > AROW_MAX_TERMS) THEN             ! A row holds at most one term per column, so this fits in LONG
+            IF (KTERM_AROW > NCOL_A) CALL PARTITION_SIZE_ERROR ( MAT_A_NAME, 'row has more terms than columns' )
+            AROW_MAX_TERMS = INT(KTERM_AROW,LONG)
          ENDIF
       ENDDO
                                                            ! Allocate integer vector to hold the column no's of the terms in the row
@@ -846,8 +824,7 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 ! If SYM_A = 'Y' and SYM_B = 'Y', we only need to get terms from MATIN that are in row I (which are from diagonal out)
 ! If SYM_A = 'Y' and SYM_B = 'N', we need to also get all of the terms in the col above the diagonal in row I
 
-      NTERM_B = 0
-      KBEG_MATIN   = 1
+      COUNT_B = 0
 
       L = 0
 
@@ -855,8 +832,8 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       CALL COUNTER_INIT(COUNTER_TEMPLATE, NROW_A)
 i_do: DO I=1,NROW_A                                        ! Matrix partition loop. Range over the rows in MATIN
 
-         MATIN_NTERM_ROW_I = I_A(I+1) - I_A(I)             ! Number of terms in matrix MATIN in row I
-         KEND_MATIN = KBEG_MATIN + MATIN_NTERM_ROW_I - 1   ! KBEG_MATIN to KEND_MATIN is range of indices of terms in MATIN row I
+         KBEG_MATIN = I_A(I)
+         KEND_MATIN = I_A(I+1) - 1
 
          IF (ROW_PART_VEC(I) == VAL_ROWS) THEN
 
@@ -875,19 +852,14 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 
             IF ((SYM_A == 'Y') .AND. (SYM_B == 'N')) THEN  ! 1st, if this SYM is true, count terms in col above the diag in row I
 
-               DO K=1,KBEG_MATIN-1                         ! Go through all terms in sparse MATIN from K=1 to where row I begins
-                  IF (J_A(K) == I) THEN                    ! looking for terms whose column number is the row number I
+               DO II=MAX(1,ROW_AT_COLJ_BEG(I)),MIN(I-1,ROW_AT_COLJ_END(I))
+                  DO K=I_A(II),I_A(II+1)-1
+                     IF (J_A(K) /= I) CYCLE
                      KTERM_AROW = KTERM_AROW + 1
-                     I1 = ROW_AT_COLJ_BEG(I)
-                     I2 = ROW_AT_COLJ_END(I)
-                     DO II=I1,I2                           ! For terms whose col no. is I, determine row number and load into J_AROW
-                        IF ((K >= I_A(II)) .AND. (K < I_A(II+1))) THEN
-                           J_AROW(KTERM_AROW) = II
-                           J_AROW_NULL = 'N'
-                           ALG(KTERM_AROW) = ' #2'
-                        ENDIF
-                     ENDDO
-                  ENDIF
+                     J_AROW(KTERM_AROW) = II
+                     J_AROW_NULL = 'N'
+                     ALG(KTERM_AROW) = ' #2'
+                  ENDDO
                ENDDO
 
             ENDIF
@@ -909,7 +881,8 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
                ELSE
                   IF (COL_PART_VEC(J_AROW(K)) == VAL_COLS) THEN
                      B_COL_NUM = B_COL_NUM_ARRAY(J_AROW(K))
-                     NTERM_B = NTERM_B  + 1
+                     IF (COUNT_B == LIMIT_B) CALL PARTITION_SIZE_ERROR ( MAT_B_NAME, 'output CRS terminal offset would overflow' )
+                     COUNT_B = COUNT_B + 1
                      IF ((DEBUG(86) == 2) .OR. (DEBUG(86) == 3)) CALL PARTITION_SS_NTERM_DEB ( '4' )
                   ELSE
                      IF ((DEBUG(86) == 2) .OR. (DEBUG(86) == 3)) CALL PARTITION_SS_NTERM_DEB ( '5' )
@@ -920,11 +893,10 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
 
          ENDIF
 
-         KBEG_MATIN = KEND_MATIN + 1
-
          CALL COUNTER_PROGRESS(I)
 
       ENDDO i_do
+      NTERM_B = COUNT_B
 !xx   WRITE(SC1,*) CR13
 
       IF ((DEBUG(86) == 2) .OR. (DEBUG(86) == 3)) CALL PARTITION_SS_NTERM_DEB ( '7' )
@@ -1022,7 +994,7 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       ELSE IF (WHICH == '7') THEN
 
          WRITE(F06,2021)
-         WRITE(f06,2071) MAT_B_NAME, MAT_A_NAME, NTERM_B, NROW_B, NCOL_B
+         WRITE(f06,2071) MAT_B_NAME, MAT_A_NAME, COUNT_B, NROW_B, NCOL_B
          WRITE(f06,*)
          WRITE(F06,2072)
 
@@ -1101,6 +1073,41 @@ i_do: DO I=1,NROW_A                                        ! Matrix partition lo
       END SUBROUTINE PARTITION_SS_NTERM_DEB
 
       END SUBROUTINE PARTITION_SS_NTERM
+
+      SUBROUTINE PARTITION_SIZE_ERROR ( NAME, MESSAGE )
+      USE IOUNT1, ONLY: ERR, F06
+      USE SCONTR, ONLY: FATAL_ERR
+      USE FILE_LIFECYCLE, ONLY: OUTA_HERE
+      CHARACTER(*), INTENT(IN) :: NAME, MESSAGE
+      WRITE(ERR,1) NAME, MESSAGE
+      WRITE(F06,1) NAME, MESSAGE
+      FATAL_ERR = FATAL_ERR + 1
+      CALL OUTA_HERE ( 'Y' )
+    1 FORMAT(' *ERROR: SPARSE PARTITION ',A,': ',A)
+      END SUBROUTINE PARTITION_SIZE_ERROR
+
+      SUBROUTINE PARTITION_COL_SPANS ( NAME, NROW, NTERM, J_A, FIRST_ROW, LAST_ROW, I_A )
+      USE PENTIUM_II_KIND, ONLY: LONG
+      CHARACTER(*), INTENT(IN) :: NAME
+      INTEGER(LONG), INTENT(IN) :: NROW
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM
+      INTEGER(LONG), INTENT(IN) :: J_A(NTERM)
+      INTEGER(LONG), INTENT(OUT) :: FIRST_ROW(NROW), LAST_ROW(NROW)
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_A(NROW+1)
+      INTEGER(LONG) :: ROW, COL
+      INTEGER(SPARSE_INDEX) :: TERM
+
+      IF (I_A(NROW+1)-1 > NTERM) CALL PARTITION_SIZE_ERROR ( NAME, 'row offsets exceed term count' )
+      FIRST_ROW = 0
+      LAST_ROW = 0
+      DO ROW=1,NROW
+         DO TERM=I_A(ROW),I_A(ROW+1)-1
+            COL = J_A(TERM)
+            IF (FIRST_ROW(COL) == 0) FIRST_ROW(COL) = ROW
+            LAST_ROW(COL) = ROW
+         ENDDO
+      ENDDO
+      END SUBROUTINE PARTITION_COL_SPANS
 
 
       SUBROUTINE PARTITION_VEC ( NDOF_X, CSET_X, CSET_1, CSET_2, PART_VEC )

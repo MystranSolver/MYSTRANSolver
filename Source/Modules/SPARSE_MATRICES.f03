@@ -28,7 +28,7 @@
 
 ! Arrays for sparse stiffness, mass, load, constraint and some other matrices
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
 
       IMPLICIT NONE
 
@@ -46,14 +46,14 @@
       CHARACTER(  1*BYTE)             :: SYM_PG      = 'x' ! Matrix PG      sparse storage method (SYM or NONSYM)
       CHARACTER(  1*BYTE)             :: SYM_RMG     = 'x' ! Matrix RMG     sparse storage method (SYM or NONSYM)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KGG(:)          ! Row indicators for nonzero terms in stiff matrix KGG
-      INTEGER(LONG), ALLOCATABLE      :: I_KGGD(:)         ! Row indicators for nonzero terms in stiff matrix KGGD-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_MGG(:)          ! Row indicators for nonzero terms in mass matrix MGG
-      INTEGER(LONG), ALLOCATABLE      :: I_MGGE(:)         ! Row indicators for nonzero terms in mass matrix MGGE
-      INTEGER(LONG), ALLOCATABLE      :: I_MGGC(:)         ! Row indicators for nonzero terms in mass matrix MGGE
-      INTEGER(LONG), ALLOCATABLE      :: I_MGGS(:)         ! Row indicators for nonzero terms in mass matrix MGGS
-      INTEGER(LONG), ALLOCATABLE      :: I_PG(:)           ! Row indicators for nonzero terms in load matrix PG
-      INTEGER(LONG), ALLOCATABLE      :: I_RMG(:)          ! Row indicators for nonzero terms in stiff matrix RMG
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KGG(:)       ! Row offsets for stiffness matrix KGG
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KGGD(:)      ! Row offsets for differential stiffness matrix KGGD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MGG(:)          ! Row indicators for nonzero terms in mass matrix MGG
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MGGE(:)         ! Row indicators for nonzero terms in mass matrix MGGE
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MGGC(:)         ! Row indicators for nonzero terms in mass matrix MGGE
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MGGS(:)         ! Row indicators for nonzero terms in mass matrix MGGS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PG(:)           ! Row indicators for nonzero terms in load matrix PG
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_RMG(:)          ! Row indicators for nonzero terms in stiff matrix RMG
       INTEGER(LONG), ALLOCATABLE      :: I2_MGG(:)         ! Array of row numbers for all nonzero terms in matrix MGG
 
       INTEGER(LONG), ALLOCATABLE      :: J_KGG(:)          ! Col numbers for nonzero terms in stiff matrix KGG
@@ -98,32 +98,32 @@
       CHARACTER(  1*BYTE)             :: SYM_HMN     = 'x' ! Matrix HMN     sparse storage method (SYM or NONSYM)
       CHARACTER(  1*BYTE)             :: SYM_LMN     = 'x' ! Matrix KMN     sparse storage method (SYM or NONSYM)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KNN(:)          ! Row indicators for nonzeros in stiff matrix KNN
-      INTEGER(LONG), ALLOCATABLE      :: I_KNM(:)          ! Row indicators for nonzeros in stiff matrix KNM
-      INTEGER(LONG), ALLOCATABLE      :: I_KMM(:)          ! Row indicators for nonzeros in stiff matrix KMM
-      INTEGER(LONG), ALLOCATABLE      :: I_KMN(:)          ! Row indicators for nonzeros in stiff matrix KMN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KNN(:)       ! Row offsets for stiffness matrix KNN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KNM(:)          ! Row indicators for nonzeros in stiff matrix KNM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMM(:)          ! Row indicators for nonzeros in stiff matrix KMM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMN(:)          ! Row indicators for nonzeros in stiff matrix KMN
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KNND(:)         ! Row indicators for nonzeros in stiff matrix KNND-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_KNMD(:)         ! Row indicators for nonzeros in stiff matrix KNMD-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_KMMD(:)         ! Row indicators for nonzeros in stiff matrix KMMD-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_KMND(:)         ! Row indicators for nonzeros in stiff matrix KMND-diff stiff
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KNND(:)      ! Row offsets for differential stiffness matrix KNND
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KNMD(:)         ! Row indicators for nonzeros in stiff matrix KNMD-diff stiff
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMMD(:)         ! Row indicators for nonzeros in stiff matrix KMMD-diff stiff
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMND(:)         ! Row indicators for nonzeros in stiff matrix KMND-diff stiff
 
-      INTEGER(LONG), ALLOCATABLE      :: I_MNN(:)          ! Row indicators for nonzeros in mass matrix MNN
-      INTEGER(LONG), ALLOCATABLE      :: I_MNM(:)          ! Row indicators for nonzeros in mass matrix MNM
-      INTEGER(LONG), ALLOCATABLE      :: I_MMN(:)          ! Row indicators for nonzeros in mass matrix MMN
-      INTEGER(LONG), ALLOCATABLE      :: I_MMM(:)          ! Row indicators for nonzeros in mass matrix MMM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MNN(:)          ! Row indicators for nonzeros in mass matrix MNN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MNM(:)          ! Row indicators for nonzeros in mass matrix MNM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MMN(:)          ! Row indicators for nonzeros in mass matrix MMN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MMM(:)          ! Row indicators for nonzeros in mass matrix MMM
 
-      INTEGER(LONG), ALLOCATABLE      :: I_PN(:)           ! Row indicators for nonzeros in load matrix PN
-      INTEGER(LONG), ALLOCATABLE      :: I_PM(:)           ! Row indicators for nonzeros in load matrix PM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PN(:)           ! Row indicators for nonzeros in load matrix PN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PM(:)           ! Row indicators for nonzeros in load matrix PM
 
-      INTEGER(LONG), ALLOCATABLE      :: I_RMN(:)          ! Row indicators for nonzeros in constraint matrix RMN
-      INTEGER(LONG), ALLOCATABLE      :: I_RMM(:)          ! Row indicators for nonzeros in constraint matrix RMM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_RMN(:)          ! Row indicators for nonzeros in constraint matrix RMN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_RMM(:)          ! Row indicators for nonzeros in constraint matrix RMM
 
-      INTEGER(LONG), ALLOCATABLE      :: I_GMN(:)          ! Row indicators for nonzeros in matrix GMN = RMM(-1)*RMN
-      INTEGER(LONG), ALLOCATABLE      :: I_GMNt(:)         ! Row indicators for nonzeros in GMNt (transp of GMN)
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_GMN(:)          ! Row indicators for nonzeros in matrix GMN = RMM(-1)*RMN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_GMNt(:)         ! Row indicators for nonzeros in GMNt (transp of GMN)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_HMN(:)          ! Row indicators for nonzeros in HMN MPC force rec matrix
-      INTEGER(LONG), ALLOCATABLE      :: I_LMN(:)          ! Row indicators for nonzeros in LMN MPC force rec matrix
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_HMN(:)          ! Row indicators for nonzeros in HMN MPC force rec matrix
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_LMN(:)          ! Row indicators for nonzeros in LMN MPC force rec matrix
 
       INTEGER(LONG), ALLOCATABLE      :: I2_GMN(:)         ! Array of row numbers for all nonzero terms in matrix GMN
 
@@ -207,31 +207,31 @@
       CHARACTER(  1*BYTE)             :: SYM_PS      = 'x' ! Matrix PS      sparse storage method (SYM or NONSYM)
       CHARACTER(  1*BYTE)             :: SYM_QSYS    = 'x' ! Matrix QSYS    sparse storage method (SYM or NONSYM)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KFF(:)          ! Row indicators for nonzero terms in stiff matrix KNN
-      INTEGER(LONG), ALLOCATABLE      :: I_KFS(:)          ! Row indicators for nonzero terms in stiff matrix KFS
-      INTEGER(LONG), ALLOCATABLE      :: I_KSF(:)          ! Row indicators for nonzero terms in stiff matrix KSF
-      INTEGER(LONG), ALLOCATABLE      :: I_KSS(:)          ! Row indicators for nonzero terms in stiff matrix KSS
-      INTEGER(LONG), ALLOCATABLE      :: I_KSSe(:)         ! Row indicators for nonzero terms in stiff matrix KSSe
-      INTEGER(LONG), ALLOCATABLE      :: I_KFSe(:)         ! Row indicators for nonzero terms in stiff matrix KFSe
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KFF(:)       ! Row offsets for stiffness matrix KFF
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KFS(:)          ! Row indicators for nonzero terms in stiff matrix KFS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KSF(:)          ! Row indicators for nonzero terms in stiff matrix KSF
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KSS(:)          ! Row indicators for nonzero terms in stiff matrix KSS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KSSe(:)         ! Row indicators for nonzero terms in stiff matrix KSSe
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KFSe(:)         ! Row indicators for nonzero terms in stiff matrix KFSe
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KFFD(:)         ! Row indicators for nonzero terms in stiff matrix KNND
-      INTEGER(LONG), ALLOCATABLE      :: I_KFSD(:)         ! Row indicators for nonzero terms in stiff matrix KFSD
-      INTEGER(LONG), ALLOCATABLE      :: I_KSFD(:)         ! Row indicators for nonzero terms in stiff matrix KSFD
-      INTEGER(LONG), ALLOCATABLE      :: I_KSSD(:)         ! Row indicators for nonzero terms in stiff matrix KSS
-      INTEGER(LONG), ALLOCATABLE      :: I_KSSDe(:)        ! Row indicators for nonzero terms in stiff matrix KSSe
-      INTEGER(LONG), ALLOCATABLE      :: I_KFSDe(:)        ! Row indicators for nonzero terms in stiff matrix KFSe
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KFFD(:)      ! Row offsets for differential stiffness matrix KFFD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KFSD(:)         ! Row indicators for nonzero terms in stiff matrix KFSD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KSFD(:)         ! Row indicators for nonzero terms in stiff matrix KSFD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KSSD(:)         ! Row indicators for nonzero terms in stiff matrix KSS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KSSDe(:)        ! Row indicators for nonzero terms in stiff matrix KSSe
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KFSDe(:)        ! Row indicators for nonzero terms in stiff matrix KFSe
 
-      INTEGER(LONG), ALLOCATABLE      :: I_MFF(:)          ! Row indicators for nonzero terms in mass matrix MNN
-      INTEGER(LONG), ALLOCATABLE      :: I_MFS(:)          ! Row indicators for nonzero terms in mass matrix MFS
-      INTEGER(LONG), ALLOCATABLE      :: I_MSF(:)          ! Row indicators for nonzero terms in mass matrix MSF
-      INTEGER(LONG), ALLOCATABLE      :: I_MSS(:)          ! Row indicators for nonzero terms in mass matrix MSS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MFF(:)          ! Row indicators for nonzero terms in mass matrix MNN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MFS(:)          ! Row indicators for nonzero terms in mass matrix MFS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MSF(:)          ! Row indicators for nonzero terms in mass matrix MSF
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MSS(:)          ! Row indicators for nonzero terms in mass matrix MSS
 
-      INTEGER(LONG), ALLOCATABLE      :: I_PF(:)           ! Row indicators for nonzero terms in load matrix PF
-      INTEGER(LONG), ALLOCATABLE      :: I_PF_TMP(:)       ! Row indicators for nonzero terms in load matrix PF_TMP
-      INTEGER(LONG), ALLOCATABLE      :: I_PS(:)           ! Row indicators for nonzero terms in load matrix PS
-      INTEGER(LONG), ALLOCATABLE      :: I_PFYS(:)         ! Row indicators for nonzero terms in load matrix PFYS
-      INTEGER(LONG), ALLOCATABLE      :: I_PFYS1(:)        ! Row indicators for nonzero terms in load matrix PFYS1
-      INTEGER(LONG), ALLOCATABLE      :: I_QSYS(:)         ! Row indicators for nonzeros in constr load matrix QSYS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PF(:)           ! Row indicators for nonzero terms in load matrix PF
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PF_TMP(:)       ! Row indicators for nonzero terms in load matrix PF_TMP
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PS(:)           ! Row indicators for nonzero terms in load matrix PS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PFYS(:)         ! Row indicators for nonzero terms in load matrix PFYS
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PFYS1(:)        ! Row indicators for nonzero terms in load matrix PFYS1
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_QSYS(:)         ! Row indicators for nonzeros in constr load matrix QSYS
 
       INTEGER(LONG), ALLOCATABLE      :: J_KFF(:)          ! Col numbers for nonzero terms in stiff matrix KNN
       INTEGER(LONG), ALLOCATABLE      :: J_KFS(:)          ! Col numbers for nonzero terms in stiff matrix KFS
@@ -302,30 +302,30 @@
       CHARACTER(  1*BYTE)             :: SYM_GOA     = 'x' ! Matrix GOA     sparse storage method (SYM or NONSYM)
       CHARACTER(  1*BYTE)             :: SYM_GOAt    = 'x' ! Matrix GOAt    sparse storage method (SYM or NONSYM)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KAA(:)          ! Row indicators for nonzero terms in stiff matrix KAA
-      INTEGER(LONG), ALLOCATABLE      :: I_KAO(:)          ! Row indicators for nonzero terms in stiff matrix KAO
-      INTEGER(LONG), ALLOCATABLE      :: I_KOO(:)          ! Row indicators for nonzero terms in stiff matrix KOO
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KAA(:)       ! Row offsets for stiffness matrix KAA
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KAO(:)          ! Row indicators for nonzero terms in stiff matrix KAO
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KOO(:)          ! Row indicators for nonzero terms in stiff matrix KOO
       INTEGER(LONG), ALLOCATABLE      :: I2_KOO(:)         ! Row values     for nonzero terms in stiff matrix KOO
-      INTEGER(LONG), ALLOCATABLE      :: I_KOOs(:)         ! Row indicators for nonzero terms in stiff matrix KOOs
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KOOs(:)         ! Row indicators for nonzero terms in stiff matrix KOOs
       INTEGER(LONG), ALLOCATABLE      :: I2_KOOs(:)        ! Row values     for nonzero terms in stiff matrix KOOs
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KAAD(:)         ! Row indicators for nonzero terms in stiff matrix KAAD-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_KAOD(:)         ! Row indicators for nonzero terms in stiff matrix KAOD-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_KOOD(:)         ! Row indicators for nonzero terms in stiff matrix KOOD-diff stiff
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KAAD(:)      ! Row offsets for differential stiffness matrix KAAD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KAOD(:)         ! Row indicators for nonzero terms in stiff matrix KAOD-diff stiff
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KOOD(:)         ! Row indicators for nonzero terms in stiff matrix KOOD-diff stiff
       INTEGER(LONG), ALLOCATABLE      :: I2_KOOD(:)        ! Row values     for nonzero terms in stiff matrix KOOD-diff stiff
-      INTEGER(LONG), ALLOCATABLE      :: I_KOODs(:)        ! Row indicators for nonzero terms in stiff matrix KOODs-diff stiff
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KOODs(:)        ! Row indicators for nonzero terms in stiff matrix KOODs-diff stiff
       INTEGER(LONG), ALLOCATABLE      :: I2_KOODs(:)       ! Row values     for nonzero terms in stiff matrix KOODs-diff stiff
 
-      INTEGER(LONG), ALLOCATABLE      :: I_MAA(:)          ! Row indicators for nonzeros in mass matrix MAA
-      INTEGER(LONG), ALLOCATABLE      :: I_MAO(:)          ! Row indicators for nonzero terms in mass matrix MAO
-      INTEGER(LONG), ALLOCATABLE      :: I_MOO(:)          ! Row indicators for nonzero terms in mass matrix MOO
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MAA(:)          ! Row indicators for nonzeros in mass matrix MAA
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MAO(:)          ! Row indicators for nonzero terms in mass matrix MAO
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MOO(:)          ! Row indicators for nonzero terms in mass matrix MOO
 
-      INTEGER(LONG), ALLOCATABLE      :: I_PA(:)           ! Row indicators for nonzero terms in load matrix PA
-      INTEGER(LONG), ALLOCATABLE      :: I_PO(:)           ! Row indicators for nonzero terms in load matrix PO
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PA(:)           ! Row indicators for nonzero terms in load matrix PA
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PO(:)           ! Row indicators for nonzero terms in load matrix PO
 
-      INTEGER(LONG), ALLOCATABLE      :: I_GOA(:)          ! Row indicators for nonzeros in O-set reduction matrix GOA
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_GOA(:)          ! Row indicators for nonzeros in O-set reduction matrix GOA
       INTEGER(LONG), ALLOCATABLE      :: I2_GOA(:)         ! Array of row numbers for all nonzero terms in matrix GOA
-      INTEGER(LONG), ALLOCATABLE      :: I_GOAt(:)         ! Row indicators for nonzeros in matrix GOAt (transp of GOA)
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_GOAt(:)         ! Row indicators for nonzeros in matrix GOAt (transp of GOA)
 
       INTEGER(LONG), ALLOCATABLE      :: J_KAA(:)          ! Col numbers for nonzero terms in stiff matrix KAA
       INTEGER(LONG), ALLOCATABLE      :: J_KAO(:)          ! Col numbers for nonzero terms in stiff matrix KAO
@@ -412,70 +412,70 @@
       CHARACTER(  1*BYTE)             :: SYM_PL      = 'x' ! Matrix PL      sparse storage method (SYM or NONSYM)
       CHARACTER(  1*BYTE)             :: SYM_PR      = 'x' ! Matrix PR      sparse storage method (SYM or NONSYM)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_CG_LTM  (:)     ! Row indicators for nonzeros in matrix CG_LTM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_CG_LTM  (:)     ! Row indicators for nonzeros in matrix CG_LTM
 
-      INTEGER(LONG), ALLOCATABLE      :: I_DLR(:)          ! Row indicators for nonzeros in matrix DLR
-      INTEGER(LONG), ALLOCATABLE      :: I_DLRt(:)         ! Row indicators for nonzeros in matrix DLRt
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_DLR(:)          ! Row indicators for nonzeros in matrix DLR
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_DLRt(:)         ! Row indicators for nonzeros in matrix DLRt
       INTEGER(LONG), ALLOCATABLE      :: I2_DLR(:)         ! Array of row numbers for all nonzero terms in matrix DLR
       INTEGER(LONG), ALLOCATABLE      :: I2_DLRt(:)        ! Array of row numbers for all nonzero terms in matrix DLRt
 
-      INTEGER(LONG), ALLOCATABLE      :: I_IF_LTM(:)       ! Row indicators for nonzero terms in matrix IF_LTM
-      INTEGER(LONG), ALLOCATABLE      :: I_IRR(:)          ! Row indicators for nonzero terms in identity matrix IRR
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_IF_LTM(:)       ! Row indicators for nonzero terms in matrix IF_LTM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_IRR(:)          ! Row indicators for nonzero terms in identity matrix IRR
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KLL(:)          ! Row indicators for nonzero terms in stiff matrix KLL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KLL(:)       ! Row indicators for nonzero terms in stiff matrix KLL
       INTEGER(LONG), ALLOCATABLE      :: I2_KLL(:)         ! Row numbers for nonzero terms in stiff matrix KLL
-      INTEGER(LONG), ALLOCATABLE      :: I_KLLs(:)         ! Row indicators for nonzero terms in stiff matrix KLLs
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KLLs(:)         ! Row indicators for nonzero terms in stiff matrix KLLs
       INTEGER(LONG), ALLOCATABLE      :: I2_KLLs(:)        ! Row numbers for nonzero terms in stiff matrix KLL
-      INTEGER(LONG), ALLOCATABLE      :: I_KRL(:)          ! Row indicators for nonzero terms in stiff matrix KRL
-      INTEGER(LONG), ALLOCATABLE      :: I_KRR(:)          ! Row indicators for nonzero terms in stiff matrix KRR
-      INTEGER(LONG), ALLOCATABLE      :: I_KRRcb(:)        ! Row indicators for nonzero terms in stiff matrix KRRcb
-      INTEGER(LONG), ALLOCATABLE      :: I_KRRcbn(:)       ! Row indicators for nonzero terms in stiff matrix KRRcbn
-      INTEGER(LONG), ALLOCATABLE      :: I_KRRcbs(:)       ! Row indicators for nonzero terms in stiff matrix KRRcbs
-      INTEGER(LONG), ALLOCATABLE      :: I_KXX(:)          ! Row indicators for nonzero terms in stiff matrix KXX
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRL(:)          ! Row indicators for nonzero terms in stiff matrix KRL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRR(:)          ! Row indicators for nonzero terms in stiff matrix KRR
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRRcb(:)        ! Row indicators for nonzero terms in stiff matrix KRRcb
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRRcbn(:)       ! Row indicators for nonzero terms in stiff matrix KRRcbn
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRRcbs(:)       ! Row indicators for nonzero terms in stiff matrix KRRcbs
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KXX(:)          ! Row indicators for nonzero terms in stiff matrix KXX
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KLLD(:)         ! Row indicators for nonzero terms in stiff matrix KLLD
-      INTEGER(LONG), ALLOCATABLE      :: I_KLLDn(:)        ! Row indicators for nonzero terms in stiff matrix KLLDn
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KLLD(:)      ! Row indicators for nonzero terms in stiff matrix KLLD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KLLDn(:)        ! Row indicators for nonzero terms in stiff matrix KLLDn
       INTEGER(LONG), ALLOCATABLE      :: I2_KLLD(:)        ! Row numbers for nonzero terms in stiff matrix KLLD
-      INTEGER(LONG), ALLOCATABLE      :: I_KLLDs(:)        ! Row indicators for nonzero terms in stiff matrix KLLDs
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KLLDs(:)        ! Row indicators for nonzero terms in stiff matrix KLLDs
       INTEGER(LONG), ALLOCATABLE      :: I2_KLLDs(:)       ! Row numbers for nonzero terms in stiff matrix KLLDs
-      INTEGER(LONG), ALLOCATABLE      :: I_KRLD(:)         ! Row indicators for nonzero terms in stiff matrix KRLD
-      INTEGER(LONG), ALLOCATABLE      :: I_KRRD(:)         ! Row indicators for nonzero terms in stiff matrix KRRD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRLD(:)         ! Row indicators for nonzero terms in stiff matrix KRLD
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KRRD(:)         ! Row indicators for nonzero terms in stiff matrix KRRD
 
-      INTEGER(LONG), ALLOCATABLE      :: I_KMSM(:)         ! Row ind for nonzero terms in KLL - sigma*MLL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMSM(:)         ! Row ind for nonzero terms in KLL - sigma*MLL
       INTEGER(LONG), ALLOCATABLE      :: I2_KMSM(:)        ! Row values for nonzero terms in KLL - sigma*MLL
-      INTEGER(LONG), ALLOCATABLE      :: I_KMSMn(:)        ! Row ind for nonzero terms in KLL - sigma*MLL (nonsym)
-      INTEGER(LONG), ALLOCATABLE      :: I_KMSMs(:)        ! Row ind for nonzero terms in KLL - sigma*MLL  (sym)
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMSMn(:)        ! Row ind for nonzero terms in KLL - sigma*MLL (nonsym)
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KMSMs(:)        ! Row ind for nonzero terms in KLL - sigma*MLL  (sym)
       INTEGER(LONG), ALLOCATABLE      :: I2_KMSMs(:)       ! Row values for nonzero terms in KLL - sigma*MLL (sym)
 
-      INTEGER(LONG), ALLOCATABLE      :: I_MPF0 (:)        ! Row indicators for nonzeros in temp matrix MPF0
-      INTEGER(LONG), ALLOCATABLE      :: I_MLL(:)          ! Row indicators for nonzeros in mass matrix MLL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MPF0 (:)        ! Row indicators for nonzeros in temp matrix MPF0
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MLL(:)          ! Row indicators for nonzeros in mass matrix MLL
       INTEGER(LONG), ALLOCATABLE      :: I2_MLL(:)         ! Row numbers for nonzero terms in mass matrix MLL
-      INTEGER(LONG), ALLOCATABLE      :: I_MLLn(:)         ! Row indicators for nonzeros in mass matrix MLLn
-      INTEGER(LONG), ALLOCATABLE      :: I_MLLs(:)         ! Row indicators for nonzeros in mass matrix MLL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MLLn(:)         ! Row indicators for nonzeros in mass matrix MLLn
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MLLs(:)         ! Row indicators for nonzeros in mass matrix MLL
       INTEGER(LONG), ALLOCATABLE      :: I2_MLLs(:)        ! Row numbers for nonzero terms in mass matrix MLL
-      INTEGER(LONG), ALLOCATABLE      :: I_MLR(:)          ! Row indicators for nonzero terms in mass matrix MLR
-      INTEGER(LONG), ALLOCATABLE      :: I_MRL(:)          ! Row indicators for nonzero terms in mass matrix MRL
-      INTEGER(LONG), ALLOCATABLE      :: I_MRR(:)          ! Row indicators for nonzero terms in mass matrix MRR
-      INTEGER(LONG), ALLOCATABLE      :: I_MRN(:)          ! Row indicators for nonzero terms in mass matrix MRN
-      INTEGER(LONG), ALLOCATABLE      :: I_MRRcb(:)        ! Row indicators for nonzero terms in mass matrix MRRcb
-      INTEGER(LONG), ALLOCATABLE      :: I_MRRcbn(:)       ! Row indicators for nonzero terms in mass matrix MRRcb
-      INTEGER(LONG), ALLOCATABLE      :: I_MXX(:)          ! Row indicators for nonzero terms in mass matrix MRRcb
-      INTEGER(LONG), ALLOCATABLE      :: I_MXXn(:)         ! Row indicators for nonzero terms in mass matrix MRRcbn
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MLR(:)          ! Row indicators for nonzero terms in mass matrix MLR
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MRL(:)          ! Row indicators for nonzero terms in mass matrix MRL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MRR(:)          ! Row indicators for nonzero terms in mass matrix MRR
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MRN(:)          ! Row indicators for nonzero terms in mass matrix MRN
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MRRcb(:)        ! Row indicators for nonzero terms in mass matrix MRRcb
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MRRcbn(:)       ! Row indicators for nonzero terms in mass matrix MRRcb
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MXX(:)          ! Row indicators for nonzero terms in mass matrix MRRcb
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_MXXn(:)         ! Row indicators for nonzero terms in mass matrix MRRcbn
 
-      INTEGER(LONG), ALLOCATABLE      :: I_LTM(:)          ! Row indicators for nonzero terms in matrix LTM
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_LTM(:)          ! Row indicators for nonzero terms in matrix LTM
 
-      INTEGER(LONG), ALLOCATABLE      :: I_PHIXA(:)        ! Row indicators for nonzero terms in CB matrix PHIXA
-      INTEGER(LONG), ALLOCATABLE      :: I_PHIXG(:)        ! Row indicators for nonzero terms in CB matrix PHIXG
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PHIXA(:)        ! Row indicators for nonzero terms in CB matrix PHIXA
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PHIXG(:)        ! Row indicators for nonzero terms in CB matrix PHIXG
 
-      INTEGER(LONG), ALLOCATABLE      :: I_PHIZL(:)        ! Row indicators for nonzeros in matrix PHIZL
-      INTEGER(LONG), ALLOCATABLE      :: I_PHIZL1(:)       ! Row indicators for nonzeros in matrix PHIZL1
-      INTEGER(LONG), ALLOCATABLE      :: I_PHIZL1t(:)      ! Row indicators for nonzeros in matrix PHIZL1
-      INTEGER(LONG), ALLOCATABLE      :: I_PHIZL2(:)       ! Row indicators for nonzeros in matrix PHIZL2
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PHIZL(:)        ! Row indicators for nonzeros in matrix PHIZL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PHIZL1(:)       ! Row indicators for nonzeros in matrix PHIZL1
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PHIZL1t(:)      ! Row indicators for nonzeros in matrix PHIZL1
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PHIZL2(:)       ! Row indicators for nonzeros in matrix PHIZL2
       INTEGER(LONG), ALLOCATABLE      :: I2_PHIZL1(:)      ! Array of row numbers for all nonzero terms in matrix PHIZL1
       INTEGER(LONG), ALLOCATABLE      :: I2_PHIZL1t(:)     ! Array of row numbers for all nonzero terms in matrix PHIZL1t
 
-      INTEGER(LONG), ALLOCATABLE      :: I_PL(:)           ! Row indicators for nonzero terms in load matrix PL
-      INTEGER(LONG), ALLOCATABLE      :: I_PR(:)           ! Row indicators for nonzero terms in load matrix PR
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PL(:)           ! Row indicators for nonzero terms in load matrix PL
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_PR(:)           ! Row indicators for nonzero terms in load matrix PR
 
       INTEGER(LONG), ALLOCATABLE      :: J_CG_LTM(:)       ! Col numbers for nonzeros in matrix CG_LTM
 

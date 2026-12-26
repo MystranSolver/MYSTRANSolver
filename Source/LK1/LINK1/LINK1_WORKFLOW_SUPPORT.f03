@@ -53,7 +53,7 @@
 ! Re-entry safety: any pre-existing sparse KGGD (I_KGGD, J_KGGD, KGGD) and STF linked-list arrays (STFKEY, STF3) are deallocated
 ! before fresh allocation so this routine is safe to call multiple times in a row.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, LTERM_KGGD
       USE PARAMS, ONLY                :  ESP0_PAUSE
@@ -75,7 +75,7 @@
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)
       CHARACTER( 1*BYTE)              :: RESPONSE          ! Used only if ESP0_PAUSE == 'Y'
 
-      INTEGER(LONG)                   :: LTERM             ! Local copy of LTERM_KGGD for optional interactive override
+      INTEGER(SPARSE_INDEX)           :: LTERM             ! Local copy of LTERM_KGGD for optional interactive override
       LOGICAL                         :: WE_ALLOCD_SINGLE_ELEM_ARRS
 
 

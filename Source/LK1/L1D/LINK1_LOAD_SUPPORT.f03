@@ -258,7 +258,7 @@ k_do123:       DO K = 1,NSUB
 ! Gets a 6 x 6 mass matrix for 1 grid point from the MGG mass matrix (which contains block diagonal 6 x 6 grid mass matrices).
 ! THis subr was not coded for SPOINT's so check if AGRID is an SPOINT and give program error and quit if it is
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NGRID, NTERM_MGG
       USE TIMDAT, ONLY                :  TSEC
@@ -278,7 +278,8 @@ k_do123:       DO K = 1,NSUB
 
       INTEGER(LONG), INTENT(IN)       :: AGRID             ! Actual grid number of grid for which we want the 6 x 6 mass matrix
       INTEGER(LONG), INTENT(IN)       :: IGRID             ! Internal grid number of grid for which we want the 6 x 6 mass matrix
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
+      INTEGER(LONG)                   :: I,J
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices or counters
       INTEGER(LONG)                   :: I1,J1             ! Indices
       INTEGER(LONG)                   :: IGRID_DOF_NUM     ! G-set DOF number for IGRID
       INTEGER(LONG)                   :: NUM_COMPS         ! No. displ components (1 for SPOINT, 6 for actual grid)

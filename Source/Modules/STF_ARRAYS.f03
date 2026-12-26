@@ -30,18 +30,22 @@
 ! matrices are assembled into the system stiffness matrix in subr ESP. Subr SPARSE_KGG taskes this form and creates the sparse
 ! CRS (compressed row storage) form (I_KGG, J_KGG, KGG) for use in LINK2 and later.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
-      USE DERIVED_DATA_TYPES, ONLY    :  INT2_REAL1
+      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE, SPARSE_INDEX
 
       IMPLICIT NONE
 
       SAVE
 
-      TYPE(INT2_REAL1), ALLOCATABLE   :: STF3(:)
+      TYPE STF_TERM
+         INTEGER(LONG)               :: Col_1
+         INTEGER(SPARSE_INDEX)       :: Col_2
+         REAL(DOUBLE)                :: Col_3
+      END TYPE STF_TERM
+      TYPE(STF_TERM), ALLOCATABLE     :: STF3(:)
 
       INTEGER(LONG), ALLOCATABLE      :: STFCOL(:)         ! See explanation below
-      INTEGER(LONG), ALLOCATABLE      :: STFPNT(:)         ! See explanation below
-      INTEGER(LONG), ALLOCATABLE      :: STFKEY(:)         ! See explanation below
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: STFPNT(:)      ! See explanation below
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: STFKEY(:)      ! See explanation below
 
       REAL(DOUBLE) , ALLOCATABLE      :: STF(:)            ! See explanation below
 
@@ -157,5 +161,16 @@
 !
 !                         6           0           6      3.
 
+
+      CONTAINS
+
+      PURE LOGICAL FUNCTION STF_CRS_COUNT_FITS ( TOTAL, STRIPPED )
+         INTEGER(SPARSE_INDEX), INTENT(IN) :: TOTAL, STRIPPED
+
+         STF_CRS_COUNT_FITS = .FALSE.
+         IF (STRIPPED < 0 .OR. TOTAL < STRIPPED) RETURN
+         ! The last 1-based CRS row pointer is the retained count plus one.
+         STF_CRS_COUNT_FITS = TOTAL - STRIPPED < HUGE(TOTAL)
+      END FUNCTION STF_CRS_COUNT_FITS
 
       END MODULE STF_ARRAYS

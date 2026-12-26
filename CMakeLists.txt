@@ -9,6 +9,13 @@ include(CheckFunctionExists)
 project(Mystran)
 enable_language(Fortran)
 
+option(MYSTRAN_ILP64 "Experimental: use wide sparse indices in LDLT and SuperLU" OFF)
+if(MYSTRAN_ILP64)
+  if(NOT CMAKE_Fortran_COMPILER_ID STREQUAL "GNU" OR NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    message(FATAL_ERROR "The experimental MYSTRAN_ILP64 build requires GNU Fortran and a GNU-compatible C compiler.")
+  endif()
+endif()
+
 if(WIN32)
   enable_language(RC)
 endif()
@@ -67,7 +74,7 @@ message(STATUS "MYSTRAN CPU flags: ${_MYSTRAN_CPU_FLAGS}")
 
 # basic compiler and output options
 set(CMAKE_SOURCE_DIR "${PROJECT_SOURCE_DIR}/Source")
-set(PROJECT_BINARY_DIR "${PROJECT_SOURCE_DIR}/Binaries")
+set(PROJECT_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/Binaries")
 set(CMAKE_FLAGS "-c -fbacktrace")
 
 # set(CMAKE_BUILD_TYPE Debug)
@@ -195,6 +202,9 @@ if(TPL_ENABLE_METISLIB)
   set(GKLIB_BUILD_APPS OFF CACHE BOOL "Build GKlib applications" FORCE)
   set(METIS_BUILD_PROGRAMS OFF CACHE BOOL "Build METIS command line programs" FORCE)
   set(GKLIB_PATH "${GKLIB_DIR}" CACHE PATH "GKlib source directory" FORCE)
+  if(MYSTRAN_ILP64)
+    set(IDX64 ON)
+  endif()
 
   # Use a binary directory that is disjoint from the source tree. The MYSTRAN
   # build is performed in-source (CMAKE_BINARY_DIR == CMAKE_SOURCE_DIR), so
@@ -207,6 +217,9 @@ if(TPL_ENABLE_METISLIB)
   set(TPL_METIS_LIBRARIES "${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}/libmetis.a;${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}/libGKlib.a" CACHE STRING "METIS static libraries" FORCE)
   set(TPL_METIS_INCLUDE_DIRS "${PROJECT_BINARY_DIR}/METIS/include" CACHE PATH "METIS include directory" FORCE)
 
+endif()
+
+if(NOT USE_SUPERLU_MT)
   message(STATUS "Applying patches to SUPERLU...")
   file(GLOB_RECURSE SUPERLU_PATCH_FILES RELATIVE "${SUPERLU_PATCHES_DIR}" "${SUPERLU_PATCHES_DIR}/*")
 
@@ -576,7 +589,7 @@ if(USE_SUPERLU_MT)
     message(STATUS "  Patching: ${file}")
 
     # copy the file
-    file(COPY "${src}" DESTINATION "${dst_dir}")
+    configure_file("${src}" "${dst}" COPYONLY)
   endforeach()
 
   message(STATUS "SuperLU_MT patched.")
@@ -588,15 +601,10 @@ if(USE_SUPERLU_MT)
     )
   endif()
 
-  include_directories("${SUPERLU_MT_DIR}/SRC")
-  add_subdirectory(${SUPERLU_MT_DIR})
-
+  add_subdirectory("${SUPERLU_MT_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/submodules/superlu_mt")
+  set(_SLU_TARGET "superlu_mt${PLAT}")
   if(TPL_ENABLE_METISLIB)
-    if(PLAT STREQUAL "_PTHREAD")
-      add_dependencies(superlu_mt_PTHREAD metis GKlib)
-    elseif(PLAT STREQUAL "_OPENMP")
-      add_dependencies(superlu_mt_OPENMP metis GKlib)
-    endif()
+    add_dependencies(${_SLU_TARGET} metis GKlib)
   endif()
 
   set(SLU_DRIVER "${SUPERLU_MT_DIR}/SRC/c_fortran_pdgssv.c")
@@ -610,8 +618,17 @@ else()
     )
   endif()
 
+  if(MYSTRAN_ILP64)
+    set(XSDK_INDEX_SIZE 64)
+  endif()
   include_directories("${SUPERLU_DIR}/SRC")
-  add_subdirectory(${SUPERLU_DIR})
+  set(_SUPERLU_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/submodules/superlu")
+  add_subdirectory("${SUPERLU_DIR}" "${_SUPERLU_BINARY_DIR}")
+  set(_SLU_TARGET superlu)
+  if(MYSTRAN_ILP64)
+    target_compile_options(superlu PRIVATE -include "${_SUPERLU_BINARY_DIR}/SRC/superlu_config.h"
+      -Werror=incompatible-pointer-types -Werror=implicit-function-declaration)
+  endif()
 
   if(TPL_ENABLE_METISLIB)
     add_dependencies(superlu metis GKlib)
@@ -644,23 +661,28 @@ add_executable(
   "${CMAKE_SOURCE_DIR}/UTIL/smp_utils.c"
   "${CMAKE_SOURCE_DIR}/UTIL/process_resources.c"
 )
+# Lower-case .f03 sources also contain directives; Ninja preprocesses them anyway, Makefiles would not.
+set_target_properties(mystran PROPERTIES Fortran_PREPROCESS ON)
+
+if(MYSTRAN_ILP64)
+  target_compile_definitions(mystran PRIVATE MYSTRAN_ILP64)
+  if(NOT USE_SUPERLU_MT)
+    set(_SLU_DRIVER_OPTIONS "$<$<COMPILE_LANGUAGE:C>:-include;${_SUPERLU_BINARY_DIR}/SRC/superlu_config.h>")
+    target_compile_options(mystran PRIVATE ${_SLU_DRIVER_OPTIONS})
+  endif()
+  if(TPL_ENABLE_METISLIB)
+    target_include_directories(mystran PRIVATE "${TPL_METIS_INCLUDE_DIRS}")
+  endif()
+endif()
 
 # determine which superlu variant to link against
+target_link_libraries(mystran ${_SLU_TARGET})
 if(USE_SUPERLU_MT)
-  if(PLAT STREQUAL "_PTHREAD")
-    message(WARNING "We recommend using OpenMP, not pthread!")
-    target_link_libraries(mystran superlu_mt_PTHREAD)
-  elseif(PLAT STREQUAL "_OPENMP")
-    target_link_libraries(mystran superlu_mt_OPENMP)
-  endif()
-
   target_compile_definitions(mystran PRIVATE USE_SUPERLU_MT)
 
   if(TPL_ENABLE_METISLIB)
     target_compile_definitions(mystran PRIVATE HAVE_METIS)
   endif()
-else()
-  target_link_libraries(mystran superlu)
 endif()
 
 # Link LAPACK first, then BLAS: LAPACK depends on BLAS so the linker
@@ -910,6 +932,10 @@ endif()
 set(_LDLT_DIR "${CMAKE_SOURCE_DIR}/Modules/LDLT")
 add_library(mystran_ldlt STATIC "${_LDLT_DIR}/ldlt_bridge.c")
 set_target_properties(mystran_ldlt PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_include_directories(mystran_ldlt PUBLIC "${_LDLT_DIR}" "${_LDLT_DIR}/include")
+if(MYSTRAN_ILP64)
+  target_compile_definitions(mystran_ldlt PUBLIC MYSTRAN_ILP64)
+endif()
 target_link_libraries(mystran mystran_ldlt)
 
 if(MYSTRAN_ENABLE_LDLT)
@@ -920,7 +946,7 @@ if(MYSTRAN_ENABLE_LDLT)
   foreach(_file util.c perm.c etree.c symbolic.c ordering.c factor.c factor_kernels.c factor_pivot.c solve.c io_mm.c)
     target_sources(mystran_ldlt PRIVATE "${_LDLT_DIR}/src/${_file}")
   endforeach()
-  target_include_directories(mystran_ldlt PRIVATE "${_LDLT_DIR}/include" "${_LDLT_DIR}/src")
+  target_include_directories(mystran_ldlt PRIVATE "${_LDLT_DIR}/src")
   target_compile_definitions(mystran_ldlt PRIVATE MYSTRAN_HAVE_LDLT LDLT_HAVE_OPENMP=1)
   target_link_libraries(mystran_ldlt PRIVATE OpenMP::OpenMP_C)
   if(NOT WIN32)
@@ -972,6 +998,7 @@ if(MYSTRAN_ENABLE_LDLT)
   endif()
   list(APPEND _MYSTRAN_STATIC_DEFS _STATIC_LDLT)
   list(APPEND _MYSTRAN_STATIC_NAMES libmystran_ldlt.a)
+
 endif()
 
 # Apply preprocessor definitions to the mystran compilation

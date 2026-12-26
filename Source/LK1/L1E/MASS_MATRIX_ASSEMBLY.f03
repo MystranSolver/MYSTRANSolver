@@ -27,7 +27,7 @@
    MODULE MASS_MATRIX_ASSEMBLY
 
    USE ELEMENT_TRANSFORMATIONS, ONLY:  ELEM_TRANSFORM_LBG
-   USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
+   USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE, SPARSE_INDEX
 
    IMPLICIT NONE
 
@@ -63,7 +63,7 @@
 
 ! If field 3 of PARAM SETLKTM is 3: the estimate is based on actual element mass matrices unconnected.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  LTERM_MGGE, BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -113,7 +113,7 @@
 
 ! Estimates LTERM_MGGE based on full elem mass matrices in an unassembled state (not connected)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, DBL_LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  LTERM_MGGE, NELE, BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -124,7 +124,8 @@
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'EMP0_0'
 
-      INTEGER(LONG)                   :: DELTA_LTERM_MGGE  ! Increment of LTERM_MGGE for one element
+      INTEGER(DBL_LONG)               :: DELTA_LTERM_MGGE  ! Increment of LTERM_MGGE for one element
+      INTEGER(DBL_LONG)               :: SUM_LTERM_MGGE    ! Estimate summed without SPARSE_INDEX overflow
       INTEGER(LONG)                   :: I                 ! DO loop index
 
 
@@ -135,21 +136,23 @@
 ! Process the elements: Assume mass has no coupling from one grid to another
 
 
-      LTERM_MGGE = 0
+      SUM_LTERM_MGGE = 0
       DO I = 1,NELE
 
          CALL GET_ELGP ( I )
 
          IF (SPARSTOR == 'SYM   ') THEN
-            DELTA_LTERM_MGGE = 3*ELGP*(6*ELGP + 1)
-            LTERM_MGGE = LTERM_MGGE + DELTA_LTERM_MGGE     ! SYM has terms only on diag and above
+            DELTA_LTERM_MGGE = 3_DBL_LONG*ELGP*(6_DBL_LONG*ELGP + 1)
+            SUM_LTERM_MGGE = SUM_LTERM_MGGE + DELTA_LTERM_MGGE     ! SYM has terms only on diag and above
          ELSE
-            DELTA_LTERM_MGGE = (6*ELGP)*(6*ELGP)
-            LTERM_MGGE = LTERM_MGGE + DELTA_LTERM_MGGE     ! NONSYM can have full matrix
+            DELTA_LTERM_MGGE = (6_DBL_LONG*ELGP)**2
+            SUM_LTERM_MGGE = SUM_LTERM_MGGE + DELTA_LTERM_MGGE     ! NONSYM can have full matrix
          ENDIF
 
 
       ENDDO
+                                                           ! Shared terms are recounted, so assembly may still fit when capped
+      LTERM_MGGE = INT(MIN(SUM_LTERM_MGGE, INT(HUGE(0_SPARSE_INDEX),DBL_LONG)),SPARSE_INDEX)
 
       WRITE(ERR,4321) LTERM_MGGE, SETLKTM
       IF (SUPINFO == 'N') THEN
@@ -174,7 +177,7 @@
 
 ! Estimates LTERM_MGG based on actual element mass matrices unconnected.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DBL_LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, LTERM_MGGE, MELDOF, NELE, NSUB
       USE PARAMS, ONLY                :  SETLKTM, SPARSTOR, SUPINFO
@@ -187,6 +190,7 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'EMP0_3'
       CHARACTER( 1*BYTE)              :: OPT(6)            ! Option flags for subr EMG (to tell it what to calc)
 
+      INTEGER(DBL_LONG)               :: SUM_LTERM_MGGE    ! Estimate summed without SPARSE_INDEX overflow
       INTEGER(LONG)                   :: I,J,K             ! DO loop indices
       INTEGER(LONG)                   :: IERROR            ! Local error indicator
       INTEGER(LONG)                   :: KSTART            ! Index
@@ -219,7 +223,7 @@
 ! Process the elements:
 
       IERROR = 0
-      LTERM_MGGE = 0
+      SUM_LTERM_MGGE = 0
       CALL COUNTER_INIT('     Estimate size of MGG: process elem  ', NELE)
 elems:DO I=1,NELE
 
@@ -251,7 +255,7 @@ elems:DO I=1,NELE
                IF (ME(J,K) == ZERO) THEN
                   CYCLE
                ELSE
-                  LTERM_MGGE = LTERM_MGGE + 2
+                  SUM_LTERM_MGGE = SUM_LTERM_MGGE + 2
                ENDIF
             ENDDO
          ENDDO
@@ -268,6 +272,7 @@ elems:DO I=1,NELE
          CALL OUTA_HERE ( 'Y' )                            ! IERROR is count of all subr EMG errors, so quit
       ENDIF
 
+      LTERM_MGGE = INT(MIN(SUM_LTERM_MGGE, INT(HUGE(0_SPARSE_INDEX),DBL_LONG)),SPARSE_INDEX)
       WRITE(ERR,4321) LTERM_MGGE, SETLKTM
       IF (SUPINFO == 'N') THEN
          WRITE(F06,4321) LTERM_MGGE, SETLKTM
@@ -298,7 +303,7 @@ elems:DO I=1,NELE
 ! above the diagonal. Integer arrays EMSKEY, EMSPNT and EMSCOL are generated to form a linked list for the mass terms.
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, F22, F22FIL, F22_MSG, SC1, WRT_BUG, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, ELDT_BUG_ME_BIT, ELDT_F22_ME_BIT, FATAL_ERR, IBIT, LINKNO, LTERM_MGGE,   &
                                          MBUG, MELDOF, NDOFG, NELE, NGRID, NTERM_MGGE, NSUB
@@ -310,6 +315,7 @@ elems:DO I=1,NELE
       USE MODEL_STUF, ONLY            :  AGRID, ELDT, ELDOF, ELGP, GRID_ID, NUM_EMG_FATAL_ERRS, ME, OELDT, PLY_NUM, TYPE
       USE EMS_ARRAYS, ONLY            :  EMS, EMSCOL, EMSKEY, EMSPNT
       USE ELEMENT_TRANSFORMATIONS, ONLY:  ELEM_TRANSFORM_LBG
+      USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  GROW_EMS_ARRAYS
 
       USE EMG_MOD, ONLY               :  EMG
       USE TEMP_FILE_WRITERS, ONLY     :  WRITE_FIJFIL
@@ -332,11 +338,11 @@ elems:DO I=1,NELE
       INTEGER(LONG)                   :: IDUM              ! Dummy variable used when flipping DOF's
       INTEGER(LONG)                   :: IERROR            ! Local error indicator
       INTEGER(LONG)                   :: IGRID             ! Internal grid ID
-      INTEGER(LONG)                   :: IS                ! A pointer into arrays EMSKEY and EMSPNT
-      INTEGER(LONG)                   :: ISS               ! A particular value of IS
+      INTEGER(SPARSE_INDEX)           :: IS                ! A pointer into arrays EMSKEY and EMSPNT
+      INTEGER(SPARSE_INDEX)           :: ISS               ! A particular value of IS
       INTEGER(LONG)                   :: KSTART            ! Used in deciding whether to process all elem mass terms or only
 !                                                            the ones on and above the diagonal (controlled by param SPARSTOR)
-      INTEGER(LONG)                   :: MAX_NUM           ! MAX of NTERM_MGGE/NDOFG (used for DEBUG printout)
+      INTEGER(SPARSE_INDEX)           :: MAX_NUM           ! MAX of NTERM_MGGE/NDOFG (used for DEBUG printout)
       INTEGER(LONG)                   :: MGG_ROW           ! A row no. in MGG
       INTEGER(LONG)                   :: MGG_ROWJ          ! Another row no. in EMS
       INTEGER(LONG)                   :: MGG_COL           ! A col no. in MGG
@@ -381,7 +387,7 @@ elems:DO I=1,NELE
       IS  = 0
       ISS = IS
       IF ((DEBUG(10) == 22) .OR. (DEBUG(10) == 23) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
-         CALL DUMPEMS ( '0', 0, 0, 0, 0, 0, 0 )
+         CALL DUMPEMS ( '0', 0, 0, 0, 0, 0_SPARSE_INDEX, 0_SPARSE_INDEX )
       ENDIF
 
       IERROR = 0
@@ -484,6 +490,7 @@ mgg_cols:   DO K = KSTART,ELDOF
                      WRITE(F06,1624) SUBR_NAME, 'MASS    ', 'LTERM_MGGE', LTERM_MGGE
                      CALL OUTA_HERE ( 'Y' )                        ! MYSTRAN limitation, so quit
                   ENDIF
+                  IF (NTERM_MGGE > SIZE(EMS,KIND=SPARSE_INDEX)) CALL GROW_EMS_ARRAYS ( LTERM_MGGE, SUBR_NAME )
 
                   EMSKEY(MGG_ROW) = NTERM_MGGE
                   EMSCOL(NTERM_MGGE) = MGG_COL
@@ -514,12 +521,13 @@ emspnt0:          DO                                       ! so, run this loop u
                         ISS = IS
                         IS  = EMSPNT(IS)
                         IF (IS == 0) THEN                  ! We are at end of where terms are in this row, so ME(J,K) goes here
-                           IF (NTERM_MGGE+1 > LTERM_MGGE) THEN
+                           IF (NTERM_MGGE >= LTERM_MGGE) THEN
                               WRITE(ERR,1624) SUBR_NAME, 'MASS', 'LTERM_MGGE', LTERM_MGGE
                               WRITE(F06,1624) SUBR_NAME, 'MASS', 'LTERM_MGGE', LTERM_MGGE
                               CALL OUTA_HERE ( 'Y' )       ! MYSTRAN limitation, so quit
                            ENDIF
                            NTERM_MGGE        = NTERM_MGGE+1! Increment NTERM_MGGE
+                           IF (NTERM_MGGE > SIZE(EMS,KIND=SPARSE_INDEX)) CALL GROW_EMS_ARRAYS ( LTERM_MGGE, SUBR_NAME )
                            EMSPNT(ISS)       = NTERM_MGGE  ! EMSPNT for the current ME(J,K) term
                            EMSPNT(NTERM_MGGE) = 0          ! Latest EMSPNT is set to 0 so we will know when to insert next ME(J,K)
                            EMSCOL(NTERM_MGGE) = MGG_COL    ! EMSCOL always is MGG_COL
@@ -553,19 +561,19 @@ emspnt0:          DO                                       ! so, run this loop u
       IF((DEBUG(10) == 21) .OR. (DEBUG(10) == 22) .OR. (DEBUG(10) == 23) .OR.                                                     &
          (DEBUG(10) == 31) .OR. (DEBUG(10) == 32) .OR. (DEBUG(10) == 33)) THEN
          WRITE(F06,1260)
-         MAX_NUM = MAX(NTERM_MGGE,NDOFG)
-         DO I=1,MAX_NUM
+         MAX_NUM = MAX(NTERM_MGGE,INT(NDOFG,SPARSE_INDEX))
+         DO IS=1,MAX_NUM
             IF      (MAX_NUM == NTERM_MGGE) THEN
-               IF (NDOFG >= I) THEN
-                  WRITE(F06,1261) I,EMSKEY(I),EMSCOL(I),EMSPNT(I),EMS(I)
+               IF (NDOFG >= IS) THEN
+                  WRITE(F06,1261) IS,EMSKEY(IS),EMSCOL(IS),EMSPNT(IS),EMS(IS)
                ELSE
-                  WRITE(F06,1262) I,          EMSCOL(I),EMSPNT(I),EMS(I)
+                  WRITE(F06,1262) IS,          EMSCOL(IS),EMSPNT(IS),EMS(IS)
                ENDIF
             ELSE IF (MAX_NUM == NDOFG) THEN
-               IF (NTERM_MGGE >= I) THEN
-                  WRITE(F06,1261) I,EMSKEY(I),EMSCOL(I),EMSPNT(I),EMS(I)
+               IF (NTERM_MGGE >= IS) THEN
+                  WRITE(F06,1261) IS,EMSKEY(IS),EMSCOL(IS),EMSPNT(IS),EMS(IS)
                ELSE
-                  WRITE(F06,1263) I,EMSKEY(I)
+                  WRITE(F06,1263) IS,EMSKEY(IS)
                ENDIF
             ENDIF
          ENDDO
@@ -617,7 +625,7 @@ emspnt0:          DO                                       ! so, run this loop u
 
 ! Prints out info on the formulation of stiffness arrays for subr ESP, which generates the arrays
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  NTERM_MGGE
       USE MODEL_STUF, ONLY            :  EID
@@ -627,8 +635,8 @@ emspnt0:          DO                                       ! so, run this loop u
 
       CHARACTER(1*BYTE), INTENT(IN)   :: WHAT              ! Indicator of where this subr was called from in subr EMP
 
-      INTEGER(LONG)                   :: IS                ! A pointer into arrays EMSKEY and EMSPNT
-      INTEGER(LONG)                   :: ISS               ! A particular value of IS
+      INTEGER(SPARSE_INDEX)           :: IS                ! A pointer into arrays EMSKEY and EMSPNT
+      INTEGER(SPARSE_INDEX)           :: ISS               ! A particular value of IS
       INTEGER(LONG)    , INTENT(IN)   :: J                 ! Row number of elem mass matrix term, ME(J,K)
       INTEGER(LONG)    , INTENT(IN)   :: K                 ! Col number of elem mass matrix term, ME(J,K)
       INTEGER(LONG)    , INTENT(IN)   :: MGG_COL           ! Row number of MGG matrix where ME(J,K) goes
@@ -689,7 +697,7 @@ emspnt0:          DO                                       ! so, run this loop u
 
 ! Forms the mass matrix, MGGC, for concentrated masses by calling subr MGG_CONM2_PROC to process the concentrated masses
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, DBL_LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  NGRID, NTERM_MGGC, BLNK_SUB_NAM
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -700,6 +708,7 @@ emspnt0:          DO                                       ! so, run this loop u
 
       USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  ALLOCATE_L1_MGG
       USE DOF_ARRAY_INDEXING, ONLY    :  ARRAY_SIZE_ERROR_1, GET_GRID_NUM_COMPS
+      USE FILE_LIFECYCLE, ONLY        :  REQUIRE_SPARSE_INDEX_SIZE
 
       IMPLICIT NONE
 
@@ -710,7 +719,7 @@ emspnt0:          DO                                       ! so, run this loop u
       INTEGER(LONG)                   :: GRID_NUM          ! The actual grid number for which we create a 6 x 6 mass matrix for
 !                                                            one CONM2 or 1 element (if one exists for this grid)
       INTEGER(LONG)                   :: DELTA_KTERM_MGGC  ! Coumt of nonzero terms in MGGC array for 1 grid
-      INTEGER(LONG)                   :: KTERM_MGGC        ! Coumt of nonzero terms in MGGC array
+      INTEGER(SPARSE_INDEX)           :: KTERM_MGGC        ! Coumt of nonzero terms in MGGC array
       INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
       INTEGER(LONG)                   :: IJ                ! Index
       INTEGER(LONG)                   :: IROW_START        ! Row number in TDOF where data begins for IGRID
@@ -730,7 +739,8 @@ emspnt0:          DO                                       ! so, run this loop u
 ! **********************************************************************************************************************************
 ! Initialize
 
-      NTERM_MGGC = 36*NGRID                                ! Max possible NTERM_MGGC. Will be set to actual later by count nonzeros
+      CALL REQUIRE_SPARSE_INDEX_SIZE ( 'MGGC', 36_DBL_LONG*NGRID, 'concentrated mass storage' )
+      NTERM_MGGC = 36_SPARSE_INDEX*NGRID                   ! Max possible NTERM_MGGC. Will be set to actual later by count nonzeros
       CALL ALLOCATE_L1_MGG ( 'MGGC', SUBR_NAME )
 
       KTERM_MGGC = 0
@@ -813,7 +823,7 @@ i_do1:DO I=1,NGRID
 
 ! Generates 6 x 6 mass matrix, MGG_CONM2, for one CONM2 for grid GRID_NUM (if there is any CONM2 connected to this grid)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  NCONM2, NGRID, BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -910,7 +920,7 @@ i_do1:DO I=1,NGRID
 
 ! Forms the sparse scalar mass matrix, MGGS, (for masses defined on Bulk Data CMASS)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  FATAL_ERR, NCMASS, NDOFG, NGRID, NPMASS, NTERM_MGGS, BLNK_SUB_NAM
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -937,7 +947,7 @@ i_do1:DO I=1,NGRID
       INTEGER(LONG)                   :: ICOMP             ! Displ component that a scalar mass is attached to (from array CMASS)
       INTEGER(LONG)                   :: IERROR            ! Local error count
       INTEGER(LONG)                   :: IDOF(NCMASS)      ! G-set DOF number
-      INTEGER(LONG)                   :: KTERM_MGGS        ! Count of number of terma going into MGGS
+      INTEGER(SPARSE_INDEX)           :: KTERM_MGGS        ! Count of number of terma going into MGGS
       INTEGER(LONG)                   :: NUM_COMPS         ! Number of displ components (1 for SPOINT, 6 for physical grid)
       INTEGER(LONG)                   :: ROW_NUM           ! Row number in array GRID_ID where SGRID(I) exists
       INTEGER(LONG)                   :: SGRID(NCMASS)     ! Grid number for a scalar mass (from array CMASS)
@@ -1082,12 +1092,12 @@ j_do2:   DO
 
       SUBROUTINE DEB_MGGS ( WHAT )
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE PENTIUM_II_KIND, ONLY       :  LONG, SPARSE_INDEX
 
       IMPLICIT NONE
 
       INTEGER(LONG), INTENT(IN)       :: WHAT              ! What to print on this call
-      INTEGER(LONG)                   :: II                ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: II                ! DO loop index
 
 ! **********************************************************************************************************************************
       IF (WHAT == 1) THEN
@@ -1151,7 +1161,7 @@ j_do2:   DO
 ! Add sparse arrays for concentrated masses (array MGGC), scalar masses (array MGGS) and element mass (array EMS) to get the final
 ! sparse G-set mass matrix, MGG. Rows are sorted to be in numerical G-set DOF order and the final MGG is written to file LINK1R
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L1R, L1R_MSG, LINK1R, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NCMASS, NDOFG, NGRID, NTERM_MGG, NTERM_MGGC, NTERM_MGGE,         &
                                          NTERM_MGGS, WARN_ERR
@@ -1174,7 +1184,7 @@ j_do2:   DO
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
       USE LINK1_WORKSPACE_LIFECYCLE, ONLY:  ALLOCATE_L1_MGG
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
-      USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS
+      USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS, WRITE_MATRIX_COUNT
       USE LINK1_LOAD_SUPPORT, ONLY    :  GET_GRID_6X6_MASS
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
@@ -1187,13 +1197,14 @@ j_do2:   DO
 
       INTEGER(LONG)                   :: GRID_NUM          ! An actual grid ID
       INTEGER(LONG)                   :: I,J,K             ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: KT                ! Term index into MGG
       INTEGER(LONG)                   :: IERR              ! Local error count
       INTEGER(LONG)                   :: IGRID             ! Internal grid ID
       INTEGER(LONG)                   :: IK                ! Index for array I_MGGE
-      INTEGER(LONG)                   :: IS                ! Index into arrays EMSPNT, EMSLIS, EMSCOL
-      INTEGER(LONG)                   :: KTERM_MGGE        ! Count of terms written to MGG file LINK1R to compare with NTERM_MGGE
+      INTEGER(SPARSE_INDEX)           :: IS                ! Index into arrays EMSPNT, EMSLIS, EMSCOL
+      INTEGER(SPARSE_INDEX)           :: KTERM_MGGE        ! Count of terms written to MGG file LINK1R to compare with NTERM_MGGE
       INTEGER(LONG)                   :: MAX_NUM_IN_ROW    ! largest number of terms in any row of the MGG mass matrix
-      INTEGER(LONG)                   :: NTERM_CRS1        ! Count of nonzero terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        ! Count of nonzero terms in matrix CRS1
       INTEGER(LONG)                   :: NUM               ! Count of the actual number of nonzero terms in a row of MGG
       INTEGER(LONG)                   :: NUM_IN_ROW_I      ! Number of nonzero terms in a row of MGG
       INTEGER(LONG)                   :: NUM_COMPS         ! Number of displ components (1 for SPOINT, 6 for physical grid)
@@ -1374,9 +1385,9 @@ j_do3:      DO J = 1,NUM
          DO I=1,NDOFG+1
             I_MGG(I) = I_CRS1(I)
          ENDDO
-         DO I=1,NTERM_MGG
-            J_MGG(I) = J_CRS1(I)
-              MGG(I) = WTMASS*CRS1(I)
+         DO KT=1,NTERM_MGG
+            J_MGG(KT) = J_CRS1(KT)
+              MGG(KT) = WTMASS*CRS1(KT)
          ENDDO
 
 
@@ -1403,16 +1414,16 @@ j_do3:      DO J = 1,NUM
 ! *********************************************************************************************************************************
 ! Write row, col, value to L1R for matrix MGG
 
-      K = 0
-      WRITE(L1R) NTERM_MGG
+      KT = 0
+      CALL WRITE_MATRIX_COUNT ( L1R, NTERM_MGG )
       IF (NTERM_MGG > 0) THEN
          DO I=1,NDOFG
-            NUM_IN_ROW_I = I_MGG(I+1) - I_MGG(I)
+            NUM_IN_ROW_I = INT(I_MGG(I+1) - I_MGG(I),LONG)
             DO J=1,NUM_IN_ROW_I
-               K = K + 1
-               IF (K > NTERM_MGG)  CALL ARRAY_SIZE_ERROR_1 ( SUBR_NAME, K, 'MGG' )
-               I2_MGG(K) = I
-               WRITE(L1R) I2_MGG(K), J_MGG(K), MGG(K)
+               KT = KT + 1
+               IF (KT > NTERM_MGG)  CALL ARRAY_SIZE_ERROR_1 ( SUBR_NAME, KT, 'MGG' )
+               I2_MGG(KT) = I
+               WRITE(L1R) I2_MGG(KT), J_MGG(KT), MGG(KT)
             ENDDO
          ENDDO
       ENDIF
@@ -1425,7 +1436,7 @@ j_do3:      DO J = 1,NUM
 
          MAX_NUM_IN_ROW = 0
          DO I=1,NDOFG
-            IK = I_MGG(I+1) - I_MGG(I)
+            IK = INT(I_MGG(I+1) - I_MGG(I),LONG)
             IF (IK > MAX_NUM_IN_ROW) THEN
                MAX_NUM_IN_ROW = IK
             ENDIF

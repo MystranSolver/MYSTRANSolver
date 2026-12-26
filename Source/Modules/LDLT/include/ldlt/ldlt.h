@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "offset.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,15 +52,15 @@ typedef struct {
 void ldlt_options_default(ldlt_options *opt);
 
 /* Input: lower triangle of symmetric matrix in CSC, strictly increasing row indices per
-   column, Ap[0] == 0. Anything else returns LDLT_ERR_INPUT. An ordering that is not
-   compiled in returns LDLT_ERR_UNSUPPORTED. */
+   column, Ap[0] == 0. MYSTRAN_ILP64 widens Ap and its terminal entry count, not Ai or n.
+   An invalid pattern returns LDLT_ERR_INPUT; an unavailable ordering returns LDLT_ERR_UNSUPPORTED. */
 ldlt_status ldlt_analyze(int32_t n,
-                         const int32_t *Ap, const int32_t *Ai,
+                         const ldlt_offset *Ap, const int32_t *Ai,
                          const ldlt_options *opt,
                          ldlt_symbolic **out);
 
 ldlt_status ldlt_factorize(const ldlt_symbolic *S,
-                           const int32_t *Ap, const int32_t *Ai,
+                           const ldlt_offset *Ap, const int32_t *Ai,
                            const double  *Ax,
                            const ldlt_options *opt,
                            ldlt_numeric **out);

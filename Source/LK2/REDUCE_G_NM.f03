@@ -38,7 +38,7 @@
 
 ! Call routines to reduce stiffness, mass, loads and constraint matrices from G-set to N, M-sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L1C, LINK1C, L1C_MSG, SC1, WRT_ERR
 
       USE SCONTR, ONLY                :  FATAL_ERR, LINKNO    , NDOFG, NDOFN, NDOFM, NGRID, NSUB,                                  &
@@ -423,8 +423,8 @@
             CALL OURTIM
             MODNAM = '  EQUILIBRIUM CHECK ON KNN                '
             WRITE(SC1,2092) MODNAM,HOUR,MINUTE,SEC,SFRAC
-            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(2),'N ', SYM_KNN, NDOFN, NTERM_KNN, I_KNN, J_KNN, KNN, KNN_DIAG, KNN_MAX_DIAG,&
-                                       RBGLOBAL_NSET)
+            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(2),'N ', SYM_KNN, NDOFN, NTERM_KNN, I_KNN, &
+                                      J_KNN, KNN, KNN_DIAG, KNN_MAX_DIAG, RBGLOBAL_NSET )
          ENDIF
 
 ! If AUTOSPC = 'Y' check to see if any rows of KNN are null for DOF's that are not already in the S or O sets
@@ -567,7 +567,8 @@
 ! Write matrix diagonal and stats, if requested.
 ! NOTE: call this subr even if PRTSTIFFD(2) = 0 since we need KNN_DIAG, KNN_MAX_DIAG for the equilibrium check
 
-         CALL GET_MATRIX_DIAG_STATS ( 'KNND', 'N ', NDOFN, NTERM_KNND, I_KNND, J_KNND, KNND, PRTSTIFD(2), KNND_DIAG, KNND_MAX_DIAG )
+         CALL GET_MATRIX_DIAG_STATS ( 'KNND', 'N ', NDOFN, NTERM_KNND, I_KNND, J_KNND, KNND, &
+                                           PRTSTIFD(2), KNND_DIAG, KNND_MAX_DIAG )
 
       ENDIF
 
@@ -594,7 +595,7 @@
 ! Checks KNN to see if any rows are null for DOF's not already in the S or O-sets, and, if so, puts these in the SA set and
 ! reruns subr TDOF_PROC and writes the new TSET, TDOF, TDOFI tables to file L1C
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  DATA_NAM_LEN, FATAL_ERR, NDOFG, NDOFSA, NGRID, NUM_PCHD_SPC1
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, L1C, L1C_MSG, LINK1C, SPC, SPCFIL
       USE PARAMS, ONLY                :  AUTOSPC, AUTOSPC_INFO, AUTOSPC_NSET, PCHSPC1, PRTTSET, SPC1SID
@@ -801,7 +802,7 @@ i_do: DO I=1,NDOFN
 ! Checks KNN to see if any diag terms are small (compared to AUTOSPC_RAT) for DOF's not already in the S or O-sets, and, if so, puts
 ! these in the SA set and reruns subr TDOF_PROC and writes the new TSET, TDOF, TDOFI tables to file L1C
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  DATA_NAM_LEN, NDOFN, NDOFG, NDOFSA, NGRID, NUM_PCHD_SPC1, PROG_NAME
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, L1C, L1C_MSG, LINK1C, SPC, SPCFIL
       USE PARAMS, ONLY                :  AUTOSPC, AUTOSPC_INFO, AUTOSPC_NSET, AUTOSPC_RAT, PCHSPC1, PRTTSET, SPC1SID
@@ -991,7 +992,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 ! is complete and the remaining full matrix code has not been maintained since around 2005. In addition, new capability added to
 ! MYSTRAN since that approx time does not have full matrix code.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L2J, LINK2J, L2J_MSG, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NDOFN, NDOFM, NTERM_HMN, NTERM_KGG, NTERM_KNN,            &
                                          NTERM_KNM, NTERM_KMM, NTERM_GMN
@@ -1028,17 +1029,17 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_G_NM(NDOFG)! Partitioning vector (G set into N and M sets)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
       INTEGER(LONG)                   :: ITRNSPB             ! Transpose indicator for matrix multiply routine
       INTEGER(LONG)                   :: KNN_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KNM_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
 !xx   INTEGER(LONG)                   :: KMN_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KMM_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_CCS1          ! Number of terms in matrix CCS1
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3          ! Number of terms in matrix CRS3
-      INTEGER(LONG)                   :: NTERM_KMN           ! Number of nonzeros in sparse matrix KMN (should = NTERM_KNM)
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1          ! Number of terms in matrix CCS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3          ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: NTERM_KMN           ! Number of nonzeros in sparse matrix KMN (should = NTERM_KNM)
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
 
@@ -1056,14 +1057,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       IF (NDOFN > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG,      PART_VEC_G_NM, PART_VEC_G_NM,       &
-                                    NUM1, NUM1, KNN_ROW_MAX_TERMS, 'KNN', NTERM_KNN, SYM_KNN )
+         CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, &
+                                         PART_VEC_G_NM, PART_VEC_G_NM, NUM1, NUM1, KNN_ROW_MAX_TERMS, 'KNN', NTERM_KNN, SYM_KNN )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_KNN, SUBR_NAME )
 
          IF (NTERM_KNN > 0) THEN
-            CALL PARTITION_SS ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, KGG, PART_VEC_G_NM, PART_VEC_G_NM,          &
-                                 NUM1, NUM1, KNN_ROW_MAX_TERMS, 'KNN', NTERM_KNN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN )
+            CALL PARTITION_SS ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, KGG, &
+                                     PART_VEC_G_NM, PART_VEC_G_NM, NUM1, NUM1, KNN_ROW_MAX_TERMS, &
+                                     'KNN', NTERM_KNN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN )
          ENDIF
 
       ENDIF
@@ -1072,13 +1074,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       IF ((NDOFN > 0) .AND. (NDOFM > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG,      PART_VEC_G_NM, PART_VEC_G_NM,       &
+         CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, &
+                                              PART_VEC_G_NM, PART_VEC_G_NM, &
                                     NUM1, NUM2, KNM_ROW_MAX_TERMS, 'KNM', NTERM_KNM, SYM_KNM )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KNM', NDOFN, NTERM_KNM, SUBR_NAME )
 
          IF (NTERM_KNM > 0) THEN
-            CALL PARTITION_SS ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, KGG, PART_VEC_G_NM, PART_VEC_G_NM,          &
+            CALL PARTITION_SS ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, KGG, &
+                                            PART_VEC_G_NM, PART_VEC_G_NM, &
                                  NUM1, NUM2, KNM_ROW_MAX_TERMS, 'KNM', NTERM_KNM, NDOFN, SYM_KNM, I_KNM, J_KNM, KNM )
          ENDIF
 
@@ -1118,13 +1122,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       IF (NDOFM > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG,      PART_VEC_G_NM, PART_VEC_G_NM,       &
+         CALL PARTITION_SS_NTERM ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, &
+                                              PART_VEC_G_NM, PART_VEC_G_NM, &
                                     NUM2, NUM2, KMM_ROW_MAX_TERMS, 'KMM', NTERM_KMM, SYM_KMM )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KMM', NDOFM, NTERM_KMM, SUBR_NAME )
 
          IF (NTERM_KMM > 0) THEN
-            CALL PARTITION_SS ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, KGG, PART_VEC_G_NM, PART_VEC_G_NM,          &
+            CALL PARTITION_SS ( 'KGG', NTERM_KGG, NDOFG, NDOFG, SYM_KGG, I_KGG, J_KGG, KGG, &
+                                            PART_VEC_G_NM, PART_VEC_G_NM, &
                                  NUM2, NUM2, KMM_ROW_MAX_TERMS, 'KMM', NTERM_KMM, NDOFM, SYM_KMM, I_KMM, J_KMM, KMM )
          ENDIF
 
@@ -1203,10 +1209,11 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
             CALL DEALLOCATE_SCR_MAT ( 'CRS3' )             ! I-8, deallocate CRS3 which was KNM*GMN + (KNM*GMN)t and now is in CRS1
 
                                                            ! I-9, add to get CRS3 = KNN-bar + CRS1 = KNN-bar + KNM*GMN + (KNM*GMN)t
-            CALL MATADD_SSS_NTERM ( NDOFN, 'KNN-bar', NTERM_KNN , I_KNN , J_KNN , SYM_KNN , 'KNM*GMN + (KNM*GMN)t',                &
+            CALL MATADD_SSS_NTERM ( NDOFN, 'KNN-bar', NTERM_KNN, I_KNN, J_KNN, SYM_KNN, 'KNM*GMN + (KNM*GMN)t',&
                                                       NTERM_CRS1, I_CRS1, J_CRS1, SYM_CRS1, 'CRS3', NTERM_CRS3 )
             CALL ALLOCATE_SCR_CRS_MAT ( 'CRS3', NDOFN, NTERM_CRS3, SUBR_NAME )
-            CALL MATADD_SSS ( NDOFN, 'KNN-bar', NTERM_KNN, I_KNN, J_KNN, KNN, ONE, 'KNM*GMN + (KNM*GMN)t', NTERM_CRS1,             &
+            CALL MATADD_SSS ( NDOFN, 'KNN-bar', NTERM_KNN, I_KNN, J_KNN, KNN, ONE, &
+                              'KNM*GMN + (KNM*GMN)t', NTERM_CRS1, &
                                       I_CRS1, J_CRS1, CRS1, ONE, 'CRS1', NTERM_CRS3, I_CRS3, J_CRS3, CRS3 )
             CALL DEALLOCATE_SCR_MAT ( 'CRS1' )             ! I-10, deallocate CRS1 = KNM*GMN + (KNM*GMN)t
 
@@ -1216,12 +1223,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KNN', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KNN' )
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KNN', CR13
-            CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_KNN, SUBR_NAME )
+            CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_CRS3, SUBR_NAME )
 
             DO I=1,NDOFN+1                                 ! I-12, set KNN = CRS3
                I_KNN(I) = I_CRS3(I)
             ENDDO
-            DO J=1,NTERM_KNN
+            DO J=1,NTERM_CRS3
                J_KNN(J) = J_CRS3(J)
                  KNN(J) =   CRS3(J)
             ENDDO
@@ -1311,10 +1318,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
             ENDIF
                                                            ! II-8, sparse add to get CRS2 = KNN + CRS3 = KNN + GMNt*KMM*GMN
-            CALL MATADD_SSS_NTERM ( NDOFN, 'KNN-bar + KNM*GMN + (KNM*GMN)t', NTERM_KNN, I_KNN, J_KNN, SYM_KNN, 'GMNt*KMM*GMN',     &
+            CALL MATADD_SSS_NTERM ( NDOFN, 'KNN-bar + KNM*GMN + (KNM*GMN)t', NTERM_KNN, I_KNN, &
+                                    J_KNN, SYM_KNN, 'GMNt*KMM*GMN', &
                                     NTERM_CRS3, I_CRS3, J_CRS3, SYM_CRS3, 'CRS2', NTERM_CRS2 )
             CALL ALLOCATE_SCR_CRS_MAT ( 'CRS2', NDOFN, NTERM_CRS2, SUBR_NAME )
-            CALL MATADD_SSS ( NDOFN, 'KNN-bar + KNM*GMN + (KNM*GMN)t' , NTERM_KNN ,I_KNN, J_KNN, KNN, ONE, 'GMNt*KMM*GMN',         &
+            CALL MATADD_SSS ( NDOFN, 'KNN-bar + KNM*GMN + (KNM*GMN)t', NTERM_KNN, I_KNN, &
+                              J_KNN, KNN, ONE, 'GMNt*KMM*GMN', &
                               NTERM_CRS3, I_CRS3, J_CRS3, CRS3, ONE, 'CRS2', NTERM_CRS2, I_CRS2, J_CRS2, CRS2 )
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS1' )             ! II-9, deallocate CRS1
@@ -1326,12 +1335,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KNN', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KNN' )
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KNN', CR13
-            CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_KNN, SUBR_NAME )
+            CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_CRS2, SUBR_NAME )
 
             DO I=1,NDOFN+1                                 ! II-12, set reduced KNN = CRS2 until we see if KNM is null, below
                I_KNN(I) = I_CRS2(I)
             ENDDO
-            DO I=1,NTERM_KNN
+            DO I=1,NTERM_CRS2
                J_KNN(I) = J_CRS2(I)
                  KNN(I) =   CRS2(I)
             ENDDO
@@ -1441,14 +1450,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
          ENDIF
 
-         CALL CNT_NONZ_IN_FULL_MAT ( 'KNN_FULL  ', KNN_FULL, NDOFN, NDOFN, SYM_KNN, NTERM_KNN, SMALL )
+         CALL CNT_NONZ_IN_FULL_MAT ( 'KNN_FULL  ', KNN_FULL, NDOFN, NDOFN, SYM_KNN, NTERM_CRS1, SMALL )
+         NTERM_KNN = NTERM_CRS1
 
          WRITE(SC1, * ) '    Reallocate KNN'
    !xx   WRITE(SC1, * )                                    ! Advance 1 line for screen messages
          WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KNN', CR13
          CALL DEALLOCATE_SPARSE_MAT ( 'KNN' )
          WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KNN', CR13
-         CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_KNN, SUBR_NAME )
+         CALL ALLOCATE_SPARSE_MAT ( 'KNN', NDOFN, NTERM_CRS1, SUBR_NAME )
 
          IF (NTERM_KNN > 0) THEN                           ! Create new sparse arrays from KNN_FULL
 !xx         CALL FULL_TO_SPARSE_CRS ( 'KNN_FULL  ', NDOFN, NDOFN, KNN_FULL, NTERM_KNN, SYM_KNN, I_KNN, J_KNN, KNN )
@@ -1489,7 +1499,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
 ! Call routines to reduce the KGGD differential stiffness matrix from the G-set to the N, M-sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, LINK2A, L2A, L2ASTAT, L2A_MSG, L2J, LINK2J, L2J_MSG, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NDOFN, NDOFM, NTERM_HMN, NTERM_KGGD, NTERM_KNND,          &
                                          NTERM_KNMD, NTERM_KMMD, NTERM_GMN
@@ -1522,17 +1532,17 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_G_NM(NDOFG)! Partitioning vector (G set into N and M sets)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
 !                                                              the ones on and above the diagonal (controlled by param SPARSTOR)
       INTEGER(LONG)                   :: KNND_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KNMD_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
 !xx   INTEGER(LONG)                   :: KMND_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KMMD_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_CCS1          ! Number of terms in matrix CCS1
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3          ! Number of terms in matrix CRS3
-      INTEGER(LONG)                   :: NTERM_KMND           ! Number of nonzeros in sparse matrix KMND (should = NTERM_KNMD)
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1          ! Number of terms in matrix CCS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3          ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: NTERM_KMND           ! Number of nonzeros in sparse matrix KMND (should = NTERM_KNMD)
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
 
@@ -1546,14 +1556,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       IF (NDOFN > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD,      PART_VEC_G_NM, PART_VEC_G_NM,  &
-                                    NUM1, NUM1, KNND_ROW_MAX_TERMS, 'KNND', NTERM_KNND, SYM_KNND )
+         CALL PARTITION_SS_NTERM ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, &
+                                         PART_VEC_G_NM, PART_VEC_G_NM, NUM1, NUM1, KNND_ROW_MAX_TERMS, 'KNND', NTERM_KNND, SYM_KNND )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KNND', NDOFN, NTERM_KNND, SUBR_NAME )
 
          IF (NTERM_KNND > 0) THEN
-            CALL PARTITION_SS ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, KGGD, PART_VEC_G_NM, PART_VEC_G_NM,    &
-                                 NUM1, NUM1, KNND_ROW_MAX_TERMS, 'KNND', NTERM_KNND, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND )
+            CALL PARTITION_SS ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, KGGD, &
+                                     PART_VEC_G_NM, PART_VEC_G_NM, NUM1, NUM1, KNND_ROW_MAX_TERMS, &
+                                     'KNND', NTERM_KNND, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND )
          ENDIF
 
       ENDIF
@@ -1562,13 +1573,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       IF ((NDOFN > 0) .AND. (NDOFM > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD,      PART_VEC_G_NM, PART_VEC_G_NM,  &
+         CALL PARTITION_SS_NTERM ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, &
+                                              PART_VEC_G_NM, PART_VEC_G_NM, &
                                     NUM1, NUM2, KNMD_ROW_MAX_TERMS, 'KNMD', NTERM_KNMD, SYM_KNMD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KNMD', NDOFN, NTERM_KNMD, SUBR_NAME )
 
          IF (NTERM_KNMD > 0) THEN
-            CALL PARTITION_SS ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, KGGD, PART_VEC_G_NM, PART_VEC_G_NM,    &
+            CALL PARTITION_SS ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, KGGD, &
+                                            PART_VEC_G_NM, PART_VEC_G_NM, &
                                  NUM1, NUM2, KNMD_ROW_MAX_TERMS, 'KNMD', NTERM_KNMD, NDOFN, SYM_KNMD, I_KNMD, J_KNMD, KNMD )
          ENDIF
 
@@ -1609,13 +1622,15 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       IF (NDOFM > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD,      PART_VEC_G_NM, PART_VEC_G_NM,  &
+         CALL PARTITION_SS_NTERM ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, &
+                                              PART_VEC_G_NM, PART_VEC_G_NM, &
                                     NUM2, NUM2, KMMD_ROW_MAX_TERMS, 'KMMD', NTERM_KMMD, SYM_KMMD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KMMD', NDOFM, NTERM_KMMD, SUBR_NAME )
 
          IF (NTERM_KMMD > 0) THEN
-            CALL PARTITION_SS ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, KGGD, PART_VEC_G_NM, PART_VEC_G_NM,    &
+            CALL PARTITION_SS ( 'KGGD', NTERM_KGGD, NDOFG, NDOFG, SYM_KGGD, I_KGGD, J_KGGD, KGGD, &
+                                            PART_VEC_G_NM, PART_VEC_G_NM, &
                                  NUM2, NUM2, KMMD_ROW_MAX_TERMS, 'KMMD', NTERM_KMMD, NDOFM, SYM_KMMD, I_KMMD, J_KMMD, KMMD )
          ENDIF
 
@@ -1703,10 +1718,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
             CALL DEALLOCATE_SCR_MAT ( 'CRS3' )             ! I-8, deallocate CRS3 which was KNMD*GMN + (KNMD*GMN)t. Now is in CRS1
 
                                                            ! I-9, add: CRS3 = KNND-bar + CRS1 = KNND-bar + KNMD*GMN + (KNMD*GMN)t
-            CALL MATADD_SSS_NTERM ( NDOFN, 'KNND-bar', NTERM_KNND , I_KNND , J_KNND , SYM_KNND , 'KNMD*GMN + (KNMD*GMN)t',         &
+            CALL MATADD_SSS_NTERM ( NDOFN, 'KNND-bar', NTERM_KNND, I_KNND, J_KNND, SYM_KNND, &
+                                    'KNMD*GMN + (KNMD*GMN)t', &
                                                       NTERM_CRS1, I_CRS1, J_CRS1, SYM_CRS1, 'CRS3', NTERM_CRS3 )
             CALL ALLOCATE_SCR_CRS_MAT ( 'CRS3', NDOFN, NTERM_CRS3, SUBR_NAME )
-            CALL MATADD_SSS ( NDOFN, 'KNND-bar', NTERM_KNND, I_KNND, J_KNND, KNND, ONE, 'KNMD*GMN + (KNMD*GMN)t', NTERM_CRS1,      &
+            CALL MATADD_SSS ( NDOFN, 'KNND-bar', NTERM_KNND, I_KNND, J_KNND, KNND, ONE, &
+                              'KNMD*GMN + (KNMD*GMN)t', NTERM_CRS1, &
                                       I_CRS1, J_CRS1, CRS1, ONE, 'CRS1', NTERM_CRS3, I_CRS3, J_CRS3, CRS3 )
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS1' )             ! I-10, deallocate CRS1 = KNMD*GMN + (KNMD*GMN)t
@@ -1717,12 +1734,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KNND', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KNND' )
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KNND', CR13
-            CALL ALLOCATE_SPARSE_MAT ( 'KNND', NDOFN, NTERM_KNND, SUBR_NAME )
+            CALL ALLOCATE_SPARSE_MAT ( 'KNND', NDOFN, NTERM_CRS3, SUBR_NAME )
 
             DO I=1,NDOFN+1                                 ! I-12, set KNND = CRS3
                I_KNND(I) = I_CRS3(I)
             ENDDO
-            DO J=1,NTERM_KNND
+            DO J=1,NTERM_CRS3
                J_KNND(J) = J_CRS3(J)
                  KNND(J) =   CRS3(J)
             ENDDO
@@ -1816,10 +1833,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
             ENDIF
                                                            ! II-8, sparse add to get CRS2 = KNND + CRS3 = KNND + GMNt*KMMD*GMN
-            CALL MATADD_SSS_NTERM ( NDOFN, 'KNND-bar + KNMD*GMN + (KNMD*GMN)t', NTERM_KNND, I_KNND, J_KNND, SYM_KNND,              &
+            CALL MATADD_SSS_NTERM ( NDOFN, 'KNND-bar + KNMD*GMN + (KNMD*GMN)t', NTERM_KNND, I_KNND, &
+                                    J_KNND, SYM_KNND, &
                                    'GMNt*KMMD*GMN',NTERM_CRS3, I_CRS3, J_CRS3, SYM_CRS3, 'CRS2', NTERM_CRS2 )
             CALL ALLOCATE_SCR_CRS_MAT ( 'CRS2', NDOFN, NTERM_CRS2, SUBR_NAME )
-            CALL MATADD_SSS ( NDOFN, 'KNND-bar + KNMD*GMN + (KNMD*GMN)t' , NTERM_KNND ,I_KNND, J_KNND, KNND, ONE, 'GMNt*KMMD*GMN', &
+            CALL MATADD_SSS ( NDOFN, 'KNND-bar + KNMD*GMN + (KNMD*GMN)t', NTERM_KNND, I_KNND, &
+                              J_KNND, KNND, ONE, 'GMNt*KMMD*GMN', &
                               NTERM_CRS3, I_CRS3, J_CRS3, CRS3, ONE, 'CRS2', NTERM_CRS2, I_CRS2, J_CRS2, CRS2 )
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS1' )             ! II-9, deallocate CRS1
@@ -1831,12 +1850,12 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KNND', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KNND' )
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KNND', CR13
-            CALL ALLOCATE_SPARSE_MAT ( 'KNND', NDOFN, NTERM_KNND, SUBR_NAME )
+            CALL ALLOCATE_SPARSE_MAT ( 'KNND', NDOFN, NTERM_CRS2, SUBR_NAME )
 
             DO I=1,NDOFN+1                                 ! II-12, set reduced KNND = CRS2 until we see if KNMD is null, below
                I_KNND(I) = I_CRS2(I)
             ENDDO
-            DO I=1,NTERM_KNND
+            DO I=1,NTERM_CRS2
                J_KNND(I) = J_CRS2(I)
                  KNND(I) =   CRS2(I)
             ENDDO
@@ -1905,7 +1924,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 ! is complete and the remaining full matrix code has not been maintained since around 2005. In addition, new capability added to
 ! MYSTRAN since that approx time does not have full matrix code.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L2R, LINK2R, L2R_MSG, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NDOFN, NDOFM, NTERM_MGG, NTERM_MNN, NTERM_MNM, NTERM_MMM, &
                                          NTERM_GMN, NTERM_LMN
@@ -1942,17 +1961,17 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_G_NM(NDOFG)! Partitioning vector (G set into N and M sets)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
       INTEGER(LONG)                   :: ITRNSPB             ! Transpose indicator for matrix multiply routine
       INTEGER(LONG)                   :: MNN_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: MNM_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
 !xx   INTEGER(LONG)                   :: MMN_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: MMM_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_CCS1          ! Number of terms in matrix CCS1
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3          ! Number of terms in matrix CRS3
-      INTEGER(LONG)                   :: NTERM_MMN           ! Number of nonzeros in sparse matrix MMN (should = NTERM_MNM)
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1          ! Number of terms in matrix CCS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3          ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: NTERM_MMN           ! Number of nonzeros in sparse matrix MMN (should = NTERM_MNM)
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
 
@@ -2420,7 +2439,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 ! is complete and the remaining full matrix code has not been maintained since around 2005. In addition, new capability added to
 ! MYSTRAN since that approx time does not have full matrix code.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NDOFN, NDOFM, NSUB, NTERM_GMN, NTERM_PG, NTERM_PN, NTERM_PM
       USE TIMDAT, ONLY                :  TSEC
@@ -2450,10 +2469,10 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_G_NM(NDOFG)! Partitioning vector (G set into N and M sets)
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_SUB(NSUB)  ! Partitioning vector (1's for all subcases)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
       INTEGER(LONG), PARAMETER        :: ITRNSPB     = 0     ! Transpose indicator for matrix multiply routine
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
       INTEGER(LONG)                   :: PN_ROW_MAX_TERMS    ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
@@ -2660,7 +2679,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 ! load matrices from the G-set to the N, M_sets. If RMM is diagonal, a simple algorithm is used. If it is not, routines
 ! are called to do the decomp of RMM and the forward-backward substitution (FBS) to obtain GMN
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SCR, L2A, LINK2A, L2A_MSG, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NDOFM, NTERM_RMG, NTERM_RMN, NTERM_RMM, NTERM_GMN
       USE PARAMS, ONLY                :  EPSIL, PRTRMG, PRTGMN, SOLLIB, SPARSE_FLAVOR, SUPINFO
@@ -2697,7 +2716,8 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_G_NM(NDOFG)! Partitioning vector (G set into N and M sets)
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_M(NDOFM)   ! Partitioning vector (1's for all M set DOF's)
-      INTEGER(LONG)                   :: I,J,K               ! DO loop indices
+      INTEGER(LONG)                   :: I,J
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
       INTEGER(LONG)                   :: RMN_ROW_I_NTERMS    ! No. terms in row I of matrix RMN
@@ -2806,7 +2826,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
          ENDDO
          K = 0
          DO I=1,NDOFM
-            RMN_ROW_I_NTERMS = I_RMN(I+1) - I_RMN(I)
+            RMN_ROW_I_NTERMS = INT(I_RMN(I+1) - I_RMN(I),LONG)
             DO J=1,RMN_ROW_I_NTERMS
                K = K + 1
                J_GMN(K) = J_RMN(K)
@@ -2910,7 +2930,7 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
 ! Solves RMM x GMN = -RMN for matrix GMN using unsymmetric decomp from LAPACK
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONE
       USE IOUNT1, ONLY                :  FILE_NAM_MAXLEN, WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  NDOFG, NDOFM, NDOFN, NTERM_GMN, NTERM_RMM, NTERM_RMN, BLNK_SUB_NAM
@@ -2942,7 +2962,8 @@ j_do:       DO J=JSTART,NDOFG                               ! Loop over rows of 
 
       INTEGER(LONG)                   :: COMPV             ! Component number (1-6) of a grid DOF
       INTEGER(LONG)                   :: GRIDV             ! Grid number
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
+      INTEGER(LONG)                   :: I,J
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices or counters
       INTEGER(LONG)                   :: INFO      = 0     ! Output from factorization routines
       INTEGER(LONG)                   :: IPIV(NDOFM)       ! Pivot indices from factorization of RMM
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when opening a file
@@ -3224,7 +3245,7 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
 
 ! Allocate some arrays for use in LINK2
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFM, NTERM_GMN, TOT_MB_MEM_ALLOC
@@ -3241,10 +3262,10 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
       CHARACTER(LEN=*), INTENT(IN)    :: CALLING_SUBR      ! Array name of the matrix to be allocated in sparse format
       CHARACTER(24*BYTE)              :: NAME              ! Array name (used for output error message)
 
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
-      INTEGER(LONG)                   :: NROWS             ! Number of rows in array
+      INTEGER(SPARSE_INDEX)           :: NROWS             ! Number of rows in array
       INTEGER(LONG), PARAMETER        :: NCOLS     = 1     ! Number of cols in array
 
 
@@ -3323,7 +3344,7 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
 
 ! Deallocate some arrays used in LINK
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, TOT_MB_MEM_ALLOC
       USE TIMDAT, ONLY                :  TSEC

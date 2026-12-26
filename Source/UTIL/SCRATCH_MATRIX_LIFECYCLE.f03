@@ -38,7 +38,7 @@
 
 ! Allocate scratch matrices in sparse, compressed column storage (CCS), format.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, TOT_MB_MEM_ALLOC
@@ -58,8 +58,8 @@
       CHARACTER(6*BYTE)               :: NAMEO             ! Array name (used for output error message)
 
       INTEGER(LONG), INTENT(IN)       :: NCOLS             ! Number of cols for matrix CCSi
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzero terms that will be in matrix CCSi
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of nonzero terms that will be in matrix CCSi
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
 
@@ -313,7 +313,7 @@
 
 ! Allocate scratch matrices in sparse, compressed row storage (CRS), format.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, TOT_MB_MEM_ALLOC
@@ -333,8 +333,8 @@
       CHARACTER(6*BYTE)               :: NAMEO             ! Array name (used for output error message)
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows for matrix CRSi
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzero terms that will be in matrix CRSi
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of nonzero terms that will be in matrix CRSi
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
 

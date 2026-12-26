@@ -28,7 +28,7 @@
 
 ! Arrays for scratch matrices. CRSi are matrices in sparse CRS format. CCSi are matrices in sparse CCS format
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
 
       IMPLICIT NONE
 
@@ -38,13 +38,13 @@
       INTEGER(LONG), ALLOCATABLE      :: I_CCS2(:)         ! Row indicators for nonzero terms in scratch matrix CCS2
       INTEGER(LONG), ALLOCATABLE      :: I_CCS3(:)         ! Row indicators for nonzero terms in scratch matrix CCS3
 
-      INTEGER(LONG), ALLOCATABLE      :: I_CRS1(:)         ! Row indicators for nonzero terms in scratch matrix CRS1
-      INTEGER(LONG), ALLOCATABLE      :: I_CRS2(:)         ! Row indicators for nonzero terms in scratch matrix CRS2
-      INTEGER(LONG), ALLOCATABLE      :: I_CRS3(:)         ! Row indicators for nonzero terms in scratch matrix CRS3
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_CRS1(:)         ! Row indicators for nonzero terms in scratch matrix CRS1
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_CRS2(:)         ! Row indicators for nonzero terms in scratch matrix CRS2
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_CRS3(:)         ! Row indicators for nonzero terms in scratch matrix CRS3
 
-      INTEGER(LONG), ALLOCATABLE      :: J_CCS1(:)         ! Col numbers for nonzero terms in scratch matrix CCS1
-      INTEGER(LONG), ALLOCATABLE      :: J_CCS2(:)         ! Col numbers for nonzero terms in scratch matrix CCS2
-      INTEGER(LONG), ALLOCATABLE      :: J_CCS3(:)         ! Col numbers for nonzero terms in scratch matrix CCS3
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: J_CCS1(:)         ! Col numbers for nonzero terms in scratch matrix CCS1
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: J_CCS2(:)         ! Col numbers for nonzero terms in scratch matrix CCS2
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: J_CCS3(:)         ! Col numbers for nonzero terms in scratch matrix CCS3
 
       INTEGER(LONG), ALLOCATABLE      :: J_CRS1(:)         ! Col numbers for nonzero terms in scratch matrix CRS1
       INTEGER(LONG), ALLOCATABLE      :: J_CRS2(:)         ! Col numbers for nonzero terms in scratch matrix CRS2

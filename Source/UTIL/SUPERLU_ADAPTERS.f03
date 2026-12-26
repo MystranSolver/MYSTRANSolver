@@ -27,78 +27,78 @@
    MODULE SUPERLU_ADAPTERS
 
    USE SPARSE_FORMAT_CONVERSION, ONLY :  SPARSE_CRS_SPARSE_CCS
+   USE PENTIUM_II_KIND, ONLY : SPARSE_INDEX
+   USE ISO_C_BINDING, ONLY : C_INT, C_DOUBLE, C_PTR, C_ASSOCIATED, C_INT64_T
 
    IMPLICIT NONE
 
    PRIVATE
 
-   PUBLIC :: FBS_SUPRLU, SYM_MAT_DECOMP_SUPRLU, FREE_SUPRLU
+   PUBLIC :: FBS_SUPRLU_FACTORED, SYM_MAT_DECOMP_SUPRLU, FREE_SUPRLU
+
+#ifdef MYSTRAN_ILP64
+   INTEGER, PARAMETER :: C_SPARSE_INDEX = C_INT64_T
+#else
+   INTEGER, PARAMETER :: C_SPARSE_INDEX = C_INT
+#endif
+   INTERFACE
+      SUBROUTINE C_FORTRAN_DGSSV ( IOPT, N, NNZ, NRHS, A, ROWIND, COLPTR, B, LDB, FACTORS, INFO ) &
+                                 BIND(C, NAME='mys_superlu_dgssv')
+         IMPORT :: C_INT, C_DOUBLE, C_PTR, C_SPARSE_INDEX
+         INTEGER(C_INT), INTENT(IN) :: IOPT, N, NRHS, LDB, ROWIND(*)
+         INTEGER(C_SPARSE_INDEX), INTENT(IN) :: NNZ, COLPTR(*)
+         REAL(C_DOUBLE), INTENT(IN) :: A(*)
+         REAL(C_DOUBLE), INTENT(INOUT) :: B(*)
+         TYPE(C_PTR), INTENT(INOUT) :: FACTORS
+         INTEGER(C_INT), INTENT(OUT) :: INFO
+      END SUBROUTINE C_FORTRAN_DGSSV
+   END INTERFACE
 
    CONTAINS
 
       SUBROUTINE FREE_SUPRLU
 
-      USE PENTIUM_II_KIND, ONLY : LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY : LONG, DOUBLE, SPARSE_INDEX
       USE SuperLU_STUF, ONLY : SLU_FACTORS, SLU_INFO
 
       INTEGER(LONG) :: I_DUMMY(1)
+      INTEGER(SPARSE_INDEX) :: OFFSET_DUMMY(1)
       REAL(DOUBLE) :: D_DUMMY(1)
 
       SLU_INFO = 0
-      IF (SLU_FACTORS == 0) RETURN
+      IF (.NOT. C_ASSOCIATED(SLU_FACTORS)) RETURN
       I_DUMMY = 0
       D_DUMMY = 0
-      CALL C_FORTRAN_DGSSV ( 3, 0, 0, 1, D_DUMMY, I_DUMMY, I_DUMMY, D_DUMMY, 0, SLU_FACTORS, SLU_INFO )
-      SLU_FACTORS = 0
+      OFFSET_DUMMY = 0
+      CALL C_FORTRAN_DGSSV ( 3, 0, 0_SPARSE_INDEX, 1, D_DUMMY, I_DUMMY, OFFSET_DUMMY, D_DUMMY, 0, SLU_FACTORS, SLU_INFO )
 
       END SUBROUTINE FREE_SUPRLU
 
-      SUBROUTINE FBS_SUPRLU ( CALLING_SUBR, MATIN_NAME, NROWS, NTERMS, I_MATIN, J_MATIN, MATIN, ICOL, RHS_COL, INFO )
-
-! FBS_SUPRLU performs the forward-backward substitution to get displacements after the stiffness matrix has been decomposed using
-! subr SYM_MAT_DECOMP_SUPRLU
-
-! (1) Scales the INOUT (e.g. load) vector if requested
-! (2) Does the forward-backward solution to solve for a left-hand side vector given 1 right-hand side input vector (INOUT_COL)
-!     The reult is returned in INOUT_COL
-! (3) Scales the solution vector if requested
-
-      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
-      USE IOUNT1, ONLY                :  ERR, F06, SC1
-      USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
-      USE TIMDAT, ONLY                :  TSEC
-      USE CONSTANTS_1, ONLY           :  ZERO
-      USE PARAMS, ONLY                :  CRS_CCS
-      USE SuperLU_STUF, ONLY          :  SLU_FACTORS
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-
-      IMPLICIT NONE
-
-      CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'FBS_SUPRLU'
-      CHARACTER(LEN=*), INTENT(IN)    :: CALLING_SUBR      ! The subr that called this subr (used for output error purposes)
-      CHARACTER(LEN=*), INTENT(IN)    :: MATIN_NAME        ! Name of matrix to be decomposed
-
-      INTEGER(LONG)                   :: I                 ! DO loop index
-      INTEGER(LONG), INTENT(IN)       :: ICOL              ! Internal subcase or row number for which the FBS is being performed
-      INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzeros in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Indicators of number of nonzero terms in rows of matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERMS)   ! Col numberts of nonzero terms in matrix MATIN
-
-      INTEGER(LONG), INTENT(INOUT)    :: INFO              ! Output from SuperLU routine
-
-
-
-      REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERMS)     ! A small number to compare real zero
-      REAL(DOUBLE) , INTENT(INOUT)    :: RHS_COL(NROWS)    ! RHS column for which the FBS is solving
-
+      SUBROUTINE FBS_SUPRLU_FACTORED ( CALLING_SUBR, NROWS, RHS_COL, INFO )
+      USE PENTIUM_II_KIND, ONLY: LONG, DOUBLE, SPARSE_INDEX
+      USE IOUNT1, ONLY: ERR, F06
+      USE SCONTR, ONLY: FATAL_ERR
+      USE PARAMS, ONLY: CRS_CCS
+      USE SuperLU_STUF, ONLY: SLU_FACTORS
+      USE FILE_LIFECYCLE, ONLY: OUTA_HERE
+      CHARACTER(*), INTENT(IN) :: CALLING_SUBR
+      INTEGER(LONG), INTENT(IN) :: NROWS
+      REAL(DOUBLE), INTENT(INOUT) :: RHS_COL(NROWS)
+      INTEGER(LONG), INTENT(INOUT) :: INFO
+      CHARACTER(*), PARAMETER :: SUBR_NAME = 'FBS_SUPRLU'
+      INTEGER(LONG) :: I_DUMMY(1)
+      INTEGER(SPARSE_INDEX) :: OFFSET_DUMMY(1)
+      REAL(DOUBLE) :: D_DUMMY(1)
 
 
 ! **********************************************************************************************************************************
 
       IF (CRS_CCS == 'CRS' .OR. CRS_CCS == 'CCS') THEN
 
-          CALL C_FORTRAN_DGSSV( 2, NROWS, NTERMS, 1, MATIN, J_MATIN, I_MATIN, RHS_COL, NROWS, SLU_FACTORS, INFO )
+          I_DUMMY = 0
+          OFFSET_DUMMY = 0
+          D_DUMMY = 0
+          CALL C_FORTRAN_DGSSV( 2, NROWS, 0_SPARSE_INDEX, 1, D_DUMMY, I_DUMMY, OFFSET_DUMMY, RHS_COL, NROWS, SLU_FACTORS, INFO )
 
       ELSE
 
@@ -137,24 +137,21 @@
 
 !***********************************************************************************************************************************
 
-      END SUBROUTINE FBS_SUPRLU
+      END SUBROUTINE FBS_SUPRLU_FACTORED
 
 
       SUBROUTINE SYM_MAT_DECOMP_SUPRLU ( CALLING_SUBR, MATIN_NAME, MATIN_SET, NROWS, NTERMS, I_MATIN, J_MATIN, MATIN, INFO )
 
 ! Decomposes a symmetric band matrix into triangular factors. The input matrix, MATIN, is stored in CRS sparse format
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE PARAMS, ONLY                :  CRS_CCS, SPARSTOR, BAILOUT
-      USE SCRATCH_MATRICES, ONLY      :  I_CCS1, J_CCS1, CCS1
       USE SuperLU_STUF, ONLY          :  SLU_FACTORS
 
-      USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, DEALLOCATE_SCR_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  SPARSE_CRS_SPARSE_CCS
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_GRID_AND_COMP
 
@@ -171,8 +168,8 @@
 !                                                            set designator it should be blank
       INTEGER(LONG)                   :: I                 ! DO loop index
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzeros in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Indicators of number of nonzero terms in rows of matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERMS          ! Number of nonzeros in sparse matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_MATIN(NROWS+1) ! Indicators of number of nonzero terms in rows of matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERMS)   ! Col numberts of nonzero terms in matrix MATIN
 
       INTEGER(LONG), INTENT(INOUT)    :: INFO              ! Output from SuperLU routine
@@ -183,6 +180,10 @@
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERMS)
       REAL(DOUBLE)                    :: DUM_COL(NROWS)    ! Temp variable for solving equations
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: CCS_OFFSETS(:)
+      INTEGER(LONG), ALLOCATABLE       :: CCS_ROWS(:)
+      REAL(DOUBLE), ALLOCATABLE        :: CCS_VALUES(:)
+      INTEGER(LONG)                   :: ALLOC_STAT
 
 
 
@@ -205,11 +206,17 @@
 
          ELSE IF (CRS_CCS == 'CCS') THEN                ! Use MATIN stored in Compressed Col Storage (CCS) format
 
-            CALL ALLOCATE_SCR_CCS_MAT ( 'CCS1', NROWS, NTERMS, SUBR_NAME )
-            CALL SPARSE_CRS_SPARSE_CCS ( NROWS, NROWS, NTERMS, MATIN_NAME, I_MATIN, J_MATIN, MATIN, 'CCS1', J_CCS1, I_CCS1, CCS1,  &
-                                        'Y' )
-            CALL C_FORTRAN_DGSSV( 1, NROWS, NTERMS, 1, CCS1, I_CCS1, J_CCS1, DUM_COL, NROWS, SLU_FACTORS, INFO )
-            CALL DEALLOCATE_SCR_MAT ( 'CCS1' )
+            ALLOCATE ( CCS_OFFSETS(NROWS+1), CCS_ROWS(NTERMS), CCS_VALUES(NTERMS), STAT=ALLOC_STAT )
+            IF (ALLOC_STAT /= 0) THEN
+               WRITE(ERR,9905) TRIM(MATIN_NAME), ALLOC_STAT
+               WRITE(F06,9905) TRIM(MATIN_NAME), ALLOC_STAT
+               FATAL_ERR = FATAL_ERR + 1
+               CALL OUTA_HERE ( 'Y' )
+            ENDIF
+            CALL SPARSE_CRS_SPARSE_CCS ( NROWS, NROWS, NTERMS, MATIN_NAME, I_MATIN, J_MATIN, MATIN, &
+                                         'CCS1', CCS_OFFSETS, CCS_ROWS, CCS_VALUES, 'Y' )
+            CALL C_FORTRAN_DGSSV( 1, NROWS, NTERMS, 1, CCS_VALUES, CCS_ROWS, CCS_OFFSETS, DUM_COL, NROWS, SLU_FACTORS, INFO )
+            DEALLOCATE ( CCS_OFFSETS, CCS_ROWS, CCS_VALUES )
 
          ELSE
 
@@ -300,6 +307,7 @@
  9902 FORMAT(' SUPERLU FACTORIZATION OF MATRIX ', A, ' SUCCEEDED IN SUBR ', A)
 
  9903 FORMAT(' *ERROR  9903: SUPERLU SPARSE SOLVER HAS FAILED WITH INFO = ', I12,' IN SUBR ', A, ' CALLED BY SUBR ', A)
+ 9905 FORMAT(' *ERROR: FAILED TO ALLOCATE WIDE CCS MATRIX FOR ',A,' (STAT=',I0,').')
 
 99999 FORMAT(/,' PROCESSING TERMINATED DUE TO ABOVE MESSAGES AND BULK DATA PARAMETER BAILOUT = ',I7)
 

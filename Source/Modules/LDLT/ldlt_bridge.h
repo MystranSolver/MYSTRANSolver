@@ -29,6 +29,7 @@ End MIT license text.
 #define MYSTRAN_LDLT_BRIDGE_H
 
 #include <stdint.h>
+#include "include/ldlt/offset.h"
 
 enum
 {
@@ -54,10 +55,10 @@ typedef struct
     double max_ratio;
 } mys_ldlt_info;
 
-int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai,
+int mys_ldlt_factor(int32_t n, ldlt_offset nnz, const ldlt_offset *ap, const int32_t *ai,
                     const double *ax, int32_t nmap, const int32_t *map,
                     int32_t nthreads, double maxratio, void **handle, mys_ldlt_info *info);
-int mys_ldlt_solve(void *handle, const int32_t *ap, const int32_t *ai,
+int mys_ldlt_solve(void *handle, const ldlt_offset *ap, const int32_t *ai,
                    const double *ax, double *b, double *backward_error);
 void mys_ldlt_free(void **handle);
 void mys_ldlt_clear_cache(void);

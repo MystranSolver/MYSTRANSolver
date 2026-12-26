@@ -111,18 +111,18 @@
 ! Calc KMSM = KLL - EIG_SIGMA*MLL (or - EIG_SIGMA*KLLD for BUCKLING) where EIG_SIGMA = shift freq
 
       IF (SOL_NAME(1:8) == 'BUCKLING') THEN
-         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL',  NTERM_KLL , I_KLL , J_KLL , SYM_KLL ,  'eig_sigma*KLLD',                           &
+         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, 'eig_sigma*KLLD', &
                                                 NTERM_KLLD, I_KLLD, J_KLLD, SYM_KLLD, 'KMSM', NTERM_KMSM )
          CALL ALLOCATE_SPARSE_MAT ( 'KMSM', NDOFL, NTERM_KMSM, SUBR_NAME )
-         CALL MATADD_SSS       ( NDOFL, 'KLL' , NTERM_KLL , I_KLL , J_KLL , KLL , ONE, 'eig_sigma*KLLD',                           &
-                                                NTERM_KLLD, I_KLLD, J_KLLD, KLLD, EIG_SIGMA,                                       &
+         CALL MATADD_SSS       ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, 'eig_sigma*KLLD', &
+                                                NTERM_KLLD, I_KLLD, J_KLLD, KLLD, EIG_SIGMA, &
                                         'KMSM', NTERM_KMSM, I_KMSM, J_KMSM, KMSM )
 
       ELSE
-         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL',  NTERM_KLL , I_KLL , J_KLL , SYM_KLL ,  '-eig_sigma*MLL',                           &
+         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, '-eig_sigma*MLL', &
                                                 NTERM_MLL , I_MLL , J_MLL , SYM_MLL , 'KMSM', NTERM_KMSM )
          CALL ALLOCATE_SPARSE_MAT ( 'KMSM', NDOFL, NTERM_KMSM, SUBR_NAME )
-         CALL MATADD_SSS       ( NDOFL, 'KLL' , NTERM_KLL , I_KLL , J_KLL , KLL , ONE, '-eig_sigma*MLL',                           &
+         CALL MATADD_SSS       ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, '-eig_sigma*MLL', &
                                                 NTERM_MLL , I_MLL , J_MLL , MLL, -EIG_SIGMA,                                       &
                                         'KMSM', NTERM_KMSM, I_KMSM, J_KMSM, KMSM )
       ENDIF
@@ -210,7 +210,8 @@ iters:DO
 
          IF (SOL_NAME(1:8) == 'BUCKLING') THEN
 
-            CALL MATMULT_SFF ('KLLD', NDOFL, NDOFL, NTERM_KLLD, SYM_KLLD, I_KLLD, J_KLLD, KLLD, 'EIGENVEC', NDOFL, 1,              &
+            CALL MATMULT_SFF ('KLLD', NDOFL, NDOFL, NTERM_KLLD, SYM_KLLD, I_KLLD, J_KLLD, KLLD, &
+                                'EIGENVEC', NDOFL, 1, &
                                EIGEN_VEC, 'N', 'MVEC',-ONE, MVEC)
          ELSE
 
@@ -229,9 +230,11 @@ iters:DO
                INFO = 0
 
                IF (SOL_NAME(1:8) == 'BUCKLING') THEN
-                  CALL FBS_SPARSE ( SUBR_NAME, 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, ITER_NUM, MVEC, INFO )
+                  CALL FBS_SPARSE ( SUBR_NAME, 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, &
+                                    J_KLLD, KLLD, ITER_NUM, MVEC, INFO )
                ELSE
-                  CALL FBS_SPARSE ( SUBR_NAME, 'KLL' , NDOFL, NTERM_KLL , I_KLL , J_KLL , KLL , ITER_NUM, MVEC, INFO )
+                  CALL FBS_SPARSE ( SUBR_NAME, 'KLL', NDOFL, NTERM_KLL, I_KLL, &
+                                    J_KLL, KLL, ITER_NUM, MVEC, INFO )
                ENDIF
 
             ELSE

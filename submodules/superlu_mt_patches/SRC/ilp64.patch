@@ -1,0 +1,234 @@
+diff --git a/slu_mt_ddefs.h b/slu_mt_ddefs.h
+--- a/slu_mt_ddefs.h
++++ b/slu_mt_ddefs.h
+@@ -55,6 +55,7 @@
+ /* Define my integer type int_t */
+ #ifdef _LONGINT
+-typedef long long int int_t;
+-#define IFMT "%lld"
++#include <inttypes.h>
++typedef int64_t int_t;
++#define IFMT "%" PRId64
+ #else
+ typedef int int_t; /* default */
+diff --git a/slu_mt_sdefs.h b/slu_mt_sdefs.h
+--- a/slu_mt_sdefs.h
++++ b/slu_mt_sdefs.h
+@@ -55,6 +55,7 @@
+ /* Define my integer type int_t */
+ #ifdef _LONGINT
+-typedef long long int int_t;
+-#define IFMT "%lld"
++#include <inttypes.h>
++typedef int64_t int_t;
++#define IFMT "%" PRId64
+ #else
+ typedef int int_t; /* default */
+diff --git a/slu_mt_cdefs.h b/slu_mt_cdefs.h
+--- a/slu_mt_cdefs.h
++++ b/slu_mt_cdefs.h
+@@ -55,6 +55,7 @@
+ /* Define my integer type int_t */
+ #ifdef _LONGINT
+-typedef long long int int_t;
+-#define IFMT "%lld"
++#include <inttypes.h>
++typedef int64_t int_t;
++#define IFMT "%" PRId64
+ #else
+ typedef int int_t; /* default */
+diff --git a/slu_mt_zdefs.h b/slu_mt_zdefs.h
+--- a/slu_mt_zdefs.h
++++ b/slu_mt_zdefs.h
+@@ -55,6 +55,7 @@
+ /* Define my integer type int_t */
+ #ifdef _LONGINT
+-typedef long long int int_t;
+-#define IFMT "%lld"
++#include <inttypes.h>
++typedef int64_t int_t;
++#define IFMT "%" PRId64
+ #else
+ typedef int int_t; /* default */
+diff --git a/colamd.h b/colamd.h
+--- a/colamd.h
++++ b/colamd.h
+@@ -159,6 +159,11 @@
+ #ifndef SuiteSparse_long
+ 
+-#ifdef _WIN64
++#ifdef _LONGINT
++#include <inttypes.h>
++#define SuiteSparse_long int64_t
++#define SuiteSparse_long_max INT64_MAX
++#define SuiteSparse_long_idd PRId64
++#elif defined(_WIN64)
+ 
+ #define SuiteSparse_long __int64
+ #define SuiteSparse_long_max _I64_MAX
+diff --git a/pdmemory.c b/pdmemory.c
+--- a/pdmemory.c
++++ b/pdmemory.c
+@@ -282,6 +282,12 @@
+     if ( refact == NO ) {
+ 
+ 	/* Guess amount of storage needed by L\U factors. */
++	if ((FILL_UCOL < 0 && annz > INT64_MAX / -FILL_UCOL) ||
++	    (FILL_LSUB < 0 && annz > INT64_MAX / -FILL_LSUB) ||
++	    (Glu->dynamic_snode_bound == YES &&
++	     FILL_LUSUP < 0 && annz > INT64_MAX / -FILL_LUSUP))
++	    SUPERLU_ABORT("SuperLU_MT fill estimate exceeds its index range");
++
+         if ( FILL_UCOL < 0 ) nzumax = -FILL_UCOL * annz;
+ 	else nzumax = FILL_UCOL;
+ 	if ( FILL_LSUB < 0 ) nzlmax = -FILL_LSUB * annz;
+@@ -633,7 +639,8 @@
+     else lword = sizeof(double);
+ 
+     if ( whichspace == SYSTEM ) {
+-        new_mem = (void *) SUPERLU_MALLOC( (size_t) new_len * lword );
++        new_mem = new_len >= 0 && (uint64_t)new_len <= PTRDIFF_MAX / (size_t)lword ?
++                  SUPERLU_MALLOC((size_t)new_len * lword) : NULL;
+ 
+         if ( no_expand != 0 ) {
+             tries = 0;
+@@ -644,7 +651,8 @@
+                     if ( ++tries > 10 ) return (NULL);
+                     alpha = Reduce(alpha);
+                     new_len = alpha * *prev_len;
+-                    new_mem = (void *) SUPERLU_MALLOC((size_t) new_len * lword);
++                    new_mem = new_len >= 0 && (uint64_t)new_len <= PTRDIFF_MAX / (size_t)lword ?
++                              SUPERLU_MALLOC((size_t)new_len * lword) : NULL;
+                 }
+             }
+             if ( type == LSUB || type == USUB ) {
+diff --git a/colamd.c b/colamd.c
+--- a/colamd.c
++++ b/colamd.c
+@@ -2196,5 +2196,5 @@
+     Int max_score ;		/* maximum possible score */
+     Int cur_score ;		/* score of current column */
+-    unsigned Int hash ;		/* hash value for supernode detection */
++    uint64_t hash ;		/* hash value for supernode detection */
+     Int head_column ;		/* head of hash bucket */
+     Int first_col ;		/* first column in hash bucket */
+diff --git a/dgstrs.c b/dgstrs.c
+--- a/dgstrs.c
++++ b/dgstrs.c
+@@ -82,3 +82,3 @@
+     register int_t j, k, jcol, iptr, luptr, ksupno, istart, irow, bptr;
+-    register int_t fsupc, nsuper;
++    register int_t fsupc, nsuper, pos;
+     int        i, n, nsupc, nsupr, nrow, nrhs, ldb;
+@@ -108,4 +108,4 @@
+ 
+     n = L->nrow;
+-    work = doubleCalloc(n * nrhs);
++    work = doubleCalloc((int_t)n * nrhs);
+     if ( !work ) SUPERLU_ABORT("Malloc fails for local work[].");
+@@ -141,6 +141,6 @@
+ 	    nrow = nsupr - nsupc;
+ 
+-	    solve_ops += nsupc * (nsupc - 1) * nrhs;
+-	    solve_ops += 2 * nrow * nsupc * nrhs;
++	    solve_ops += (double)nsupc * (nsupc - 1) * nrhs;
++	    solve_ops += 2.0 * nrow * nsupc * nrhs;
+ 	    
+ 	    if ( nsupc == 1 ) {
+@@ -224,4 +224,4 @@
+ 
+-	    solve_ops += nsupc * (nsupc + 1) * nrhs;
++	    solve_ops += (double)nsupc * (nsupc + 1) * nrhs;
+ 
+ 	    /* dense triangular matrix */
+@@ -256,7 +256,7 @@
+ 		for (jcol = fsupc; jcol < fsupc + nsupc; jcol++) {
+-                    solve_ops += 2*(U_NZ_END(jcol) - U_NZ_START(jcol));
+-		    for (i = U_NZ_START(jcol); i < U_NZ_END(jcol); i++ ){
+-			irow = U_SUB(i);
+-                        rhs_work[irow] -= rhs_work[jcol] * Uval[i];
++                    solve_ops += 2.0*(U_NZ_END(jcol) - U_NZ_START(jcol));
++		    for (pos = U_NZ_START(jcol); pos < U_NZ_END(jcol); pos++) {
++			irow = U_SUB(pos);
++                        rhs_work[irow] -= rhs_work[jcol] * Uval[pos];
+ 		    }
+ 		}
+diff --git a/dsp_blas2.c b/dsp_blas2.c
+--- a/dsp_blas2.c
++++ b/dsp_blas2.c
+@@ -99,2 +99,2 @@
+-    register int_t fsupc, luptr, istart, irow, k, iptr, jcol, nsuper;
++    register int_t fsupc, luptr, istart, irow, k, iptr, jcol, nsuper, pos;
+     int          nsupr, nsupc, nrow, i;
+@@ -140,5 +140,5 @@
+ 
+-	        solve_ops += nsupc * (nsupc - 1);
+-	        solve_ops += 2 * nrow * nsupc;
++	        solve_ops += (double)nsupc * (nsupc - 1);
++	        solve_ops += 2.0 * nrow * nsupc;
+ 
+ 		if ( nsupc == 1 ) {
+@@ -197,9 +197,9 @@
+-    	        solve_ops += nsupc * (nsupc + 1);
++	        solve_ops += (double)nsupc * (nsupc + 1);
+ 
+ 		if ( nsupc == 1 ) {
+ 		    x[fsupc] /= Lval[luptr];
+-		    for (i = U_NZ_START(fsupc); i < U_NZ_END(fsupc); ++i) {
+-			irow = U_SUB(i);
+-			x[irow] -= x[fsupc] * Uval[i];
++		    for (pos = U_NZ_START(fsupc); pos < U_NZ_END(fsupc); ++pos) {
++			irow = U_SUB(pos);
++			x[irow] -= x[fsupc] * Uval[pos];
+ 		    }
+ 		} else {
+@@ -222,8 +222,8 @@
+                     for (jcol = fsupc; jcol < fsupc + nsupc; jcol++) {
+-		        solve_ops += 2*(U_NZ_END(jcol) - U_NZ_START(jcol));
+-		    	for (i = U_NZ_START(jcol); i < U_NZ_END(jcol); i++) {
+-			    irow = U_SUB(i);
+-			    x[irow] -= x[jcol] * Uval[i];
++		        solve_ops += 2.0*(U_NZ_END(jcol) - U_NZ_START(jcol));
++			for (pos = U_NZ_START(jcol); pos < U_NZ_END(jcol); pos++) {
++			    irow = U_SUB(pos);
++			    x[irow] -= x[jcol] * Uval[pos];
+ 		    	}
+                     }
+ 		}
+@@ -246,10 +246,10 @@
+-		solve_ops += 2 * (nsupr - nsupc) * nsupc;
++		solve_ops += 2.0 * (nsupr - nsupc) * nsupc;
+ 
+ 		for (jcol = fsupc; jcol < L_LAST_SUPC(k); jcol++) {
+ 		    iptr = istart + nsupc;
+-		    for (i = L_NZ_START(jcol) + nsupc; 
+-				i < L_NZ_END(jcol); i++) {
++		    for (pos = L_NZ_START(jcol) + nsupc;
++				pos < L_NZ_END(jcol); pos++) {
+ 			irow = L_SUB(iptr);
+-			x[jcol] -= x[irow] * Lval[i];
++			x[jcol] -= x[irow] * Lval[pos];
+ 			iptr++;
+ 		    }
+@@ -258,3 +258,3 @@
+ 		if ( nsupc > 1 ) {
+-		    solve_ops += nsupc * (nsupc - 1);
++		    solve_ops += (double)nsupc * (nsupc - 1);
+ #ifdef _CRAY
+@@ -282,11 +282,11 @@
+ 		for (jcol = fsupc; jcol < fsupc + nsupc; jcol++) {
+-		    solve_ops += 2*(U_NZ_END(jcol) - U_NZ_START(jcol));
+-		    for (i = U_NZ_START(jcol); i < U_NZ_END(jcol); i++) {
+-			irow = U_SUB(i);
+-			x[jcol] -= x[irow] * Uval[i];
++		    solve_ops += 2.0*(U_NZ_END(jcol) - U_NZ_START(jcol));
++		    for (pos = U_NZ_START(jcol); pos < U_NZ_END(jcol); pos++) {
++			irow = U_SUB(pos);
++			x[jcol] -= x[irow] * Uval[pos];
+ 		    }
+ 		}
+ 
+-		solve_ops += nsupc * (nsupc + 1);
++		solve_ops += (double)nsupc * (nsupc + 1);
+ 
+ 		if ( nsupc == 1 ) {

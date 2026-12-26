@@ -26,6 +26,7 @@
 
    MODULE REDUCTION_A_TO_L
 
+
    IMPLICIT NONE
 
    PRIVATE
@@ -318,7 +319,8 @@
 ! Write matrix diagonal and stats, if requested.
 ! NOTE: call this subr even if PRTSTIFFD(2) = 0 since we need KNN_DIAG, KNN_MAX_DIAG for the equilibrium check
 
-         CALL GET_MATRIX_DIAG_STATS ( 'KLL', 'L ', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, PRTSTIFD(5), KLL_DIAG, KLL_MAX_DIAG )
+         CALL GET_MATRIX_DIAG_STATS ( 'KLL', 'L ', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, &
+                                           PRTSTIFD(5), KLL_DIAG, KLL_MAX_DIAG )
 
 ! Print out mass matrix partitions, if requested
 
@@ -396,8 +398,8 @@
             CALL OURTIM
             MODNAM = '  EQUILIBRIUM CHECK ON KLL                '
             WRITE(SC1,2092) MODNAM,HOUR,MINUTE,SEC,SFRAC
-            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(3),'L ', SYM_KLL, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, KLL_DIAG, KLL_MAX_DIAG, &
-                                       RBGLOBAL_LSET)
+            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(3),'L ', SYM_KLL, NDOFL, NTERM_KLL, I_KLL, &
+                                       J_KLL, KLL, KLL_DIAG, KLL_MAX_DIAG, RBGLOBAL_LSET )
          ENDIF
          CALL DEALLOCATE_RBGLOBAL ( 'A ' )
          CALL DEALLOCATE_RBGLOBAL ( 'L ' )
@@ -502,7 +504,8 @@
 ! Write matrix diagonal and stats, if requested.
 ! NOTE: call this subr even if PRTSTIFFD(2) = 0 since we need KNN_DIAG, KNN_MAX_DIAG for the equilibrium check
 
-         CALL GET_MATRIX_DIAG_STATS ( 'KLLD', 'L ', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, PRTSTIFD(5), KLLD_DIAG, KLLD_MAX_DIAG )
+         CALL GET_MATRIX_DIAG_STATS ( 'KLLD', 'L ', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, &
+                                           PRTSTIFD(5), KLLD_DIAG, KLLD_MAX_DIAG )
 
       ENDIF
 
@@ -560,13 +563,15 @@
 
       IF (NDOFL > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD,      PART_VEC_A_LR, PART_VEC_A_LR,  &
+         CALL PARTITION_SS_NTERM ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, &
+                                              PART_VEC_A_LR, PART_VEC_A_LR, &
                                     NUM1, NUM1, KLLD_ROW_MAX_TERMS, 'KLLD', NTERM_KLLD, SYM_KLLD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KLLD', NDOFL, NTERM_KLLD, SUBR_NAME )
 
          IF (NTERM_KLLD > 0) THEN
-            CALL PARTITION_SS ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD, PART_VEC_A_LR, PART_VEC_A_LR,    &
+            CALL PARTITION_SS ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD, &
+                                            PART_VEC_A_LR, PART_VEC_A_LR, &
                                  NUM1, NUM1, KLLD_ROW_MAX_TERMS, 'KLLD', NTERM_KLLD, NDOFL, SYM_KLLD, I_KLLD, J_KLLD, KLLD )
          ENDIF
 
@@ -576,13 +581,15 @@
 
       IF ((NDOFL > 0) .AND. (NDOFR > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD,      PART_VEC_A_LR, PART_VEC_A_LR,  &
+         CALL PARTITION_SS_NTERM ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, &
+                                              PART_VEC_A_LR, PART_VEC_A_LR, &
                                     NUM2, NUM1, KRLD_ROW_MAX_TERMS, 'KRLD', NTERM_KRLD, SYM_KRLD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KRLD', NDOFR, NTERM_KRLD, SUBR_NAME )
 
          IF (NTERM_KRLD > 0) THEN
-            CALL PARTITION_SS ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD, PART_VEC_A_LR, PART_VEC_A_LR,    &
+            CALL PARTITION_SS ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD, &
+                                            PART_VEC_A_LR, PART_VEC_A_LR, &
                                  NUM2, NUM1, KRLD_ROW_MAX_TERMS, 'KRLD', NTERM_KRLD, NDOFR, SYM_KRLD, I_KRLD, J_KRLD, KRLD )
          ENDIF
 
@@ -592,13 +599,15 @@
 
       IF (NDOFR > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD,      PART_VEC_A_LR, PART_VEC_A_LR,  &
+         CALL PARTITION_SS_NTERM ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, &
+                                              PART_VEC_A_LR, PART_VEC_A_LR, &
                                     NUM2, NUM2, KRRD_ROW_MAX_TERMS, 'KRRD', NTERM_KRRD, SYM_KRRD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KRRD', NDOFR, NTERM_KRRD, SUBR_NAME )
 
          IF (NTERM_KRRD > 0) THEN
-            CALL PARTITION_SS ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD, PART_VEC_A_LR, PART_VEC_A_LR,    &
+            CALL PARTITION_SS ( 'KAAD', NTERM_KAAD, NDOFA, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD, &
+                                            PART_VEC_A_LR, PART_VEC_A_LR, &
                                  NUM2, NUM2, KRRD_ROW_MAX_TERMS, 'KRRD', NTERM_KRRD, NDOFR, SYM_KRRD, I_KRRD, J_KRRD, KRRD )
          ENDIF
 
@@ -649,13 +658,15 @@
 
       IF (NDOFL > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA,      PART_VEC_A_LR, PART_VEC_A_LR,       &
+         CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, &
+                                              PART_VEC_A_LR, PART_VEC_A_LR, &
                                     NUM1, NUM1, KLL_ROW_MAX_TERMS, 'KLL', NTERM_KLL, SYM_KLL )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KLL', NDOFL, NTERM_KLL, SUBR_NAME )
 
          IF (NTERM_KLL > 0) THEN
-            CALL PARTITION_SS ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA, PART_VEC_A_LR, PART_VEC_A_LR,          &
+            CALL PARTITION_SS ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA, &
+                                            PART_VEC_A_LR, PART_VEC_A_LR, &
                                  NUM1, NUM1, KLL_ROW_MAX_TERMS, 'KLL', NTERM_KLL, NDOFL, SYM_KLL, I_KLL, J_KLL, KLL )
          ENDIF
 
@@ -665,13 +676,15 @@
 
       IF ((NDOFL > 0) .AND. (NDOFR > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA,      PART_VEC_A_LR, PART_VEC_A_LR,       &
+         CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, &
+                                              PART_VEC_A_LR, PART_VEC_A_LR, &
                                     NUM2, NUM1, KRL_ROW_MAX_TERMS, 'KRL', NTERM_KRL, SYM_KRL )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KRL', NDOFR, NTERM_KRL, SUBR_NAME )
 
          IF (NTERM_KRL > 0) THEN
-            CALL PARTITION_SS ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA, PART_VEC_A_LR, PART_VEC_A_LR,          &
+            CALL PARTITION_SS ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA, &
+                                            PART_VEC_A_LR, PART_VEC_A_LR, &
                                  NUM2, NUM1, KRL_ROW_MAX_TERMS, 'KRL', NTERM_KRL, NDOFR, SYM_KRL, I_KRL, J_KRL, KRL )
          ENDIF
 
@@ -681,13 +694,15 @@
 
       IF (NDOFR > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA,      PART_VEC_A_LR, PART_VEC_A_LR,       &
+         CALL PARTITION_SS_NTERM ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, &
+                                              PART_VEC_A_LR, PART_VEC_A_LR, &
                                     NUM2, NUM2, KRR_ROW_MAX_TERMS, 'KRR', NTERM_KRR, SYM_KRR )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KRR', NDOFR, NTERM_KRR, SUBR_NAME )
 
          IF (NTERM_KRR > 0) THEN
-            CALL PARTITION_SS ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA, PART_VEC_A_LR, PART_VEC_A_LR,          &
+            CALL PARTITION_SS ( 'KAA', NTERM_KAA, NDOFA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA, &
+                                            PART_VEC_A_LR, PART_VEC_A_LR, &
                                  NUM2, NUM2, KRR_ROW_MAX_TERMS, 'KRR', NTERM_KRR, NDOFR, SYM_KRR, I_KRR, J_KRR, KRR )
          ENDIF
 

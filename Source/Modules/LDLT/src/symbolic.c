@@ -133,12 +133,13 @@ static int32_t find_supernodes(int32_t n, const int32_t *parent, const int32_t *
     return nsuper;
 }
 
-ldlt_status ldlt_build_symbolic(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_build_symbolic(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                                 const ldlt_options *opt, ldlt_symbolic *S)
 {
     ldlt_status st = LDLT_ERR_NOMEM;
     scratch T = {{0}, 0};
-    int32_t *B0p = NULL, *B0i = NULL;
+    ldlt_offset *B0p = NULL;
+    int32_t *B0i = NULL;
     S->n = n;
 
     size_t un = (size_t)n;
@@ -175,7 +176,7 @@ ldlt_status ldlt_build_symbolic(int32_t n, const int32_t *Ap, const int32_t *Ai,
     if (st != LDLT_OK) goto done;
     st = ldlt_col_counts(n, B0p, B0i, parent0, post, count0);
     if (st != LDLT_OK) goto done;
-    free(B0p); free(B0i); B0p = B0i = NULL;
+    free(B0p); free(B0i); B0p = NULL; B0i = NULL;
 
     /* The final numbering: a postorder of the same tree, with each node's heaviest child
        last. A postorder does not change the fill or the counts. */
@@ -198,11 +199,11 @@ ldlt_status ldlt_build_symbolic(int32_t n, const int32_t *Ap, const int32_t *Ai,
     if (st != LDLT_OK) goto done;
     st = LDLT_ERR_NOMEM;
     S->nnz = Ap[n];
-    S->Bdiag = (int32_t*)ldlt_alloc_array(un, sizeof(int32_t));
+    S->Bdiag = ldlt_alloc_array(un, sizeof(*S->Bdiag));
     if (!S->Bdiag) goto done;
     for (int32_t j = 0; j < n; ++j) {
         S->Bdiag[j] = -1;
-        for (int32_t p = S->Bp[j]; p < S->Bp[j+1]; ++p)
+        for (ldlt_offset p = S->Bp[j]; p < S->Bp[j+1]; ++p)
             if (S->Bi[p] == j) S->Bdiag[j] = p;
     }
 
@@ -292,7 +293,7 @@ ldlt_status ldlt_build_symbolic(int32_t n, const int32_t *Ap, const int32_t *Ai,
         int64_t m = 0;
         int64_t cap = Ss->nrows_below;
         for (int32_t c = fc; c < end; ++c) {
-            for (int32_t p = S->Bp[c]; p < S->Bp[c+1]; ++p) {
+            for (ldlt_offset p = S->Bp[c]; p < S->Bp[c+1]; ++p) {
                 int32_t r = S->Bi[p];
                 if (r >= end && mark[r] != s) {
                     if (m == cap) { st = LDLT_ERR_INPUT; goto done; }
@@ -348,13 +349,14 @@ done:
 }
 
 /* The input contract: lower triangle in CSC, strictly increasing rows in each column. */
-static int valid_lower_csc(int32_t n, const int32_t *Ap, const int32_t *Ai)
+static int valid_lower_csc(int32_t n, const ldlt_offset *Ap, const int32_t *Ai)
 {
-    if (Ap[0] != 0) return 0;
+    if (Ap[0] != 0 || Ap[n] < 0 || (uint64_t)Ap[n] > SIZE_MAX / sizeof(ldlt_offset)) return 0;
+    for (int32_t j = 0; j < n; ++j)
+        if (Ap[j+1] < Ap[j] || Ap[j+1] > Ap[n] || Ap[j+1] - Ap[j] > n - j) return 0;
     for (int32_t j = 0; j < n; ++j) {
-        if (Ap[j+1] < Ap[j]) return 0;
         int32_t prev = j - 1;
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t i = Ai[p];
             if (i <= prev || i >= n) return 0;
             prev = i;
@@ -363,7 +365,7 @@ static int valid_lower_csc(int32_t n, const int32_t *Ap, const int32_t *Ai)
     return 1;
 }
 
-ldlt_status ldlt_analyze(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_analyze(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                          const ldlt_options *opt, ldlt_symbolic **out)
 {
     if (!out) return LDLT_ERR_INPUT;

@@ -171,13 +171,15 @@
  3006    FORMAT(6(1ES15.6))
       ENDIF
       IF ((SOL_NAME(1:8) == 'BUCKLING') .AND. (LOAD_ISTEP == 2)) THEN
-         CALL GET_MATRIX_DIAG_STATS ( 'KGGD', 'G ', NDOFG, NTERM_KGGD, I_KGGD, J_KGGD, KGGD, PRTSTIFD(1), KGGD_DIAG , KGGD_MAX_DIAG)
+         CALL GET_MATRIX_DIAG_STATS ( 'KGGD', 'G ', NDOFG, NTERM_KGGD, I_KGGD, J_KGGD, KGGD, &
+                                           PRTSTIFD(1), KGGD_DIAG, KGGD_MAX_DIAG )
       ELSE
-         CALL GET_MATRIX_DIAG_STATS ( 'KGG ', 'G ', NDOFG, NTERM_KGG , I_KGG , J_KGG , KGG , PRTSTIFD(1), KGG_DIAG  , KGG_MAX_DIAG )
+         CALL GET_MATRIX_DIAG_STATS ( 'KGG ', 'G ', NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, &
+                                           PRTSTIFD(1), KGG_DIAG, KGG_MAX_DIAG )
          IF (EQCHK_OUTPUT(1) > 0) THEN
             CALL LINK_MESSAGE('EQUILIBRIUM CHECK ON KGG                  ')
-            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(1), 'G ', SYM_KGG, NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, KGG_DIAG, KGG_MAX_DIAG,&
-                                       RBGLOBAL_GSET )
+            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(1), 'G ', SYM_KGG, NDOFG, NTERM_KGG, I_KGG, &
+                                      J_KGG, KGG, KGG_DIAG, KGG_MAX_DIAG, RBGLOBAL_GSET )
          ENDIF
       ENDIF
 

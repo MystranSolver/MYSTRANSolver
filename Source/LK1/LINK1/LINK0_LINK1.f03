@@ -26,6 +26,8 @@
 
    MODULE LINK0_LINK1_MOD
 
+   USE PENTIUM_II_KIND, ONLY:  SPARSE_INDEX
+
    IMPLICIT NONE
 
    PRIVATE
@@ -902,8 +904,6 @@ res17:IF (RESTART == 'Y') THEN
             CALL READ_MATRIX_1 ( LINK1L, L1L, 'N', 'Y', L1LSTAT, L1L_MSG,'KGG', NTERM_KGG, 'Y', NDOFG, I_KGG, J_KGG, KGG)
          ENDIF
          CALL PRT_MATS_ON_RESTART
-         WRITE(SC1, * ) '       Deallocate KGG          '
-         CALL DEALLOCATE_SPARSE_MAT ( 'KGG' )
 
          IF (EQCHK_OUTPUT(1) > 0) THEN                     ! Do equilibrium check on the G-set stiffness matrix, if requested
 
@@ -917,14 +917,17 @@ res17:IF (RESTART == 'Y') THEN
             ELSE
                PRINTIT = 1
             ENDIF
-            CALL GET_MATRIX_DIAG_STATS ( 'KGG', 'G ', NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, PRINTIT, KGG_DIAG, KGG_MAX_DIAG  )
+            CALL GET_MATRIX_DIAG_STATS ( 'KGG', 'G ', NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, &
+                                         PRINTIT, KGG_DIAG, KGG_MAX_DIAG )
 
             CALL LINK_MESSAGE('EQUILIBRIUM CHECK ON KGG                  ')
-            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(1), 'G ', SYM_KGG, NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, KGG_DIAG, KGG_MAX_DIAG,&
-                                       RBGLOBAL_GSET )
+            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(1), 'G ', SYM_KGG, NDOFG, NTERM_KGG, I_KGG, &
+                                      J_KGG, KGG, KGG_DIAG, KGG_MAX_DIAG, RBGLOBAL_GSET )
 
          ENDIF
 
+         WRITE(SC1, * ) '       Deallocate KGG          '
+         CALL DEALLOCATE_SPARSE_MAT ( 'KGG' )
       ENDIF res17
 
 res18:IF (RESTART == 'N') THEN
@@ -1556,7 +1559,7 @@ res20:IF (RESTART == 'N') THEN
       INTEGER(LONG)                   :: I2                ! Intermediate integer variable
       INTEGER(LONG)                   :: I3                ! Intermediate integer variable
       INTEGER(LONG)                   :: I4                ! Intermediate integer variable
-      INTEGER(LONG)                   :: LTERM             ! Value for LTERM_KGGD or LTERM_KGG
+      INTEGER(SPARSE_INDEX)           :: LTERM             ! Value for LTERM_KGGD or LTERM_KGG
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG), PARAMETER        :: P_LINKNO    = 0   ! Prior LINK no's that should have run before this LINK can execute
 

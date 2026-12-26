@@ -41,7 +41,7 @@
 
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, DBL_LONG, SPARSE_INDEX
 
       USE IOUNT1, ONLY                :  WRT_BUG, WRT_ERR, ERR, F06, ERRSTAT, MOU4, SC1,                             &
                                          L2I    , L2K    , L2L    , L2M    , L2N    , L3A    ,OU4,                                 &
@@ -95,7 +95,7 @@
       USE TEMP_FILE_WRITERS, ONLY     :  WRITE_USERIN_BD_CARDS
       USE MATRIX_FILE_IO, ONLY        :  READ_MATRIX_1, WRITE_SPARSE_CRS
       USE OUTPUT4_FILE_IO, ONLY       :  OUTPUT4_PROC
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, WRITE_L1A
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, WRITE_L1A, REQUIRE_SPARSE_INDEX_SIZE
       IMPLICIT NONE
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
@@ -308,7 +308,8 @@
       ENDDO
 
       CALL PARTITION_VEC ( NDOFA, 'A ', 'L ', 'R ', PART_VEC_A_LR )
-      NTERM_PHIXA = NDOFR + NTERM_DLR + NDOFL*NVEC
+      CALL REQUIRE_SPARSE_INDEX_SIZE ( 'PHIXA', INT(NDOFR,DBL_LONG) + NTERM_DLR + INT(NDOFL,DBL_LONG)*NVEC, 'Craig-Bampton storage' )
+      NTERM_PHIXA = INT(INT(NDOFR,DBL_LONG) + NTERM_DLR + INT(NDOFL,DBL_LONG)*NVEC, SPARSE_INDEX)
       CALL ALLOCATE_SPARSE_MAT ( 'PHIXA', NDOFA, NTERM_PHIXA, 'LINK6' )
       CALL LINK_MESSAGE('MERGE MATRICES INTO PHIXA  ')
       CALL MERGE_PHIXA ( PART_VEC_A_LR )

@@ -359,7 +359,7 @@ static ldlt_status factor_node(const ldlt_symbolic *S, ldlt_numeric *N, int32_t 
     /* The panel started out zero. */
     for (int32_t lc = 0; lc < k; ++lc) {
         double *col = P + (size_t)lc*R;
-        for (int32_t p = S->Bp[fc + lc]; p < S->Bp[fc + lc + 1]; ++p)
+        for (ldlt_offset p = S->Bp[fc + lc]; p < S->Bp[fc + lc + 1]; ++p)
             col[rowmap[S->Bi[p]]] = Bx[p];
     }
     size_t low = ws->stack_top;
@@ -461,7 +461,7 @@ static void finish_info_nopiv(const ldlt_symbolic *S, ldlt_numeric *N, const dou
     }
 }
 
-static ldlt_status remap_values(const ldlt_symbolic *S, const int32_t *Ap, const int32_t *Ai,
+static ldlt_status remap_values(const ldlt_symbolic *S, const ldlt_offset *Ap, const int32_t *Ai,
                                 const double *Ax, int nth, double **Bx_out)
 {
     int32_t n = S->n;
@@ -476,9 +476,9 @@ static ldlt_status remap_values(const ldlt_symbolic *S, const int32_t *Ap, const
 #endif
     for (int32_t j = 0; j < n; ++j) {
         int32_t nj = S->iperm[j];
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t ni = S->iperm[Ai[p]];
-            int32_t q = S->Bmap[p];
+            ldlt_offset q = S->Bmap[p];
             /* The pattern must be the one that was analyzed. */
             if (S->Bi[q] != (ni > nj ? ni : nj)) { bad = 1; continue; }
             Bx[q] = Ax[p];
@@ -490,7 +490,7 @@ static ldlt_status remap_values(const ldlt_symbolic *S, const int32_t *Ap, const
 }
 
 ldlt_status ldlt_factorize(const ldlt_symbolic *S,
-                           const int32_t *Ap, const int32_t *Ai, const double *Ax,
+                           const ldlt_offset *Ap, const int32_t *Ai, const double *Ax,
                            const ldlt_options *opt, ldlt_numeric **out)
 {
     if (!out) return LDLT_ERR_INPUT;

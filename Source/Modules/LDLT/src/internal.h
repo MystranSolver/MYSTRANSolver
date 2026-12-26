@@ -61,10 +61,11 @@ struct ldlt_symbolic {
     int32_t *child_idx;    /* child_ptr[nsuper] entries */
     /* Sizes: per-supernode L panel size = (width+nrows_below)*width doubles. */
     int64_t *panel_off;    /* length nsuper+1; offsets into a packed L array (in doubles) */
-    int32_t  nnz;          /* entries of A */
-    int32_t *Bp, *Bi;      /* pattern of P A P^T, lower triangle, rows unsorted */
-    int32_t *Bmap;         /* entry p of A is entry Bmap[p] of B */
-    int32_t *Bdiag;        /* position in B of each diagonal entry, -1 if A has none */
+    ldlt_offset nnz;      /* entries of A */
+    ldlt_offset *Bp;      /* column offsets of P A P^T, lower triangle */
+    int32_t *Bi;          /* unsorted rows of P A P^T */
+    ldlt_offset *Bmap;    /* entry p of A is entry Bmap[p] of B */
+    ldlt_offset *Bdiag;   /* position in B of each diagonal entry, -1 if A has none */
     int64_t  lnz;
     double   flops;        /* multiply-add pairs for an unpivoted factorization */
 };
@@ -98,25 +99,25 @@ uint64_t ldlt_available_memory_bytes(void);
 double ldlt_wall_time_seconds(void);
 
 /* etree.c */
-ldlt_status ldlt_etree(int32_t n, const int32_t *Ap, const int32_t *Ai, int32_t *parent);
+ldlt_status ldlt_etree(int32_t n, const ldlt_offset *Ap, const int32_t *Ai, int32_t *parent);
 ldlt_status ldlt_postorder(int32_t n, const int32_t *parent, const int32_t *weight,
                            int32_t *post);
-ldlt_status ldlt_col_counts(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_col_counts(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                             const int32_t *parent, const int32_t *post,
                             int32_t *colcount);
 
 /* perm.c */
 ldlt_status ldlt_permute_lower_pattern(int32_t n,
-    const int32_t *Ap, const int32_t *Ai, const int32_t *iperm,
-    int32_t **Bp_out, int32_t **Bi_out, int32_t **map_out);
+    const ldlt_offset *Ap, const int32_t *Ai, const int32_t *iperm,
+    ldlt_offset **Bp_out, int32_t **Bi_out, ldlt_offset **map_out);
 
 /* ordering.c */
-ldlt_status ldlt_compute_ordering(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_compute_ordering(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                                   const ldlt_options *opt, int32_t *perm,
                                   ldlt_ordering *used);
 
 /* symbolic.c */
-ldlt_status ldlt_build_symbolic(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_build_symbolic(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                                 const ldlt_options *opt, ldlt_symbolic *S);
 
 /* factor.c / factor_kernels.c / factor_pivot.c */
@@ -176,7 +177,7 @@ ldlt_status ldlt_factorize_threshold(const ldlt_symbolic *S, ldlt_numeric *N, do
 
 /* io_mm.c (used by tests) */
 ldlt_status ldlt_read_mm_symmetric(const char *path, int32_t *n_out,
-                                   int32_t **Ap_out, int32_t **Ai_out,
+                                   ldlt_offset **Ap_out, int32_t **Ai_out,
                                    double **Ax_out);
 
 #endif

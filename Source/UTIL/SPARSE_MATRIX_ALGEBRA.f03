@@ -27,6 +27,7 @@
    MODULE SPARSE_MATRIX_ALGEBRA
 
    USE SPARSE_CRS_ACCESS, ONLY :  ROW_AT_COLJ_BEGEND
+   USE PENTIUM_II_KIND, ONLY : SPARSE_INDEX
 
    IMPLICIT NONE
 
@@ -56,7 +57,7 @@
 ! symmetric and have only terms on and above its diagonal in array C. Thus, this subr cannot add 2 matrices where one is stored
 ! symmetric and the other is not. The user is required to ensure that this is the case.
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
 
@@ -68,14 +69,14 @@
       CHARACTER(LEN=*), INTENT(IN)    :: MAT_C_NAME        ! Name of matrix C
 
       INTEGER(LONG), INTENT(IN )      :: NROWS             ! Number of rows in input matrices A and B
-      INTEGER(LONG), INTENT(IN )      :: NTERM_A           ! Number of nonzero terms in input matrix A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_B           ! Number of nonzero terms in input matrix B
-      INTEGER(LONG), INTENT(IN )      :: NTERM_C           ! Number of nonzero terms in output matrix C
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROWS+1)      ! I_A(I+1) - I_A(I) = no. terms in row I of matrix A
-      INTEGER(LONG), INTENT(IN )      :: I_B(NROWS+1)      ! I_B(I+1) - I_B(I) = no. terms in row I of matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_A           ! Number of nonzero terms in input matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_B           ! Number of nonzero terms in input matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_C           ! Number of nonzero terms in output matrix C
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_A(NROWS+1)      ! I_A(I+1) - I_A(I) = no. terms in row I of matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_B(NROWS+1)      ! I_B(I+1) - I_B(I) = no. terms in row I of matrix B
       INTEGER(LONG), INTENT(IN )      :: J_A(NTERM_A)      ! Col no's for nonzero terms in matrix A
       INTEGER(LONG), INTENT(IN )      :: J_B(NTERM_B)      ! Col no's for nonzero terms in matrix B
-      INTEGER(LONG), INTENT(OUT)      :: I_C(NROWS+1)      ! I_C(I+1) - I_C(I) = no. terms in row I of matrix C
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: I_C(NROWS+1)      ! I_C(I+1) - I_C(I) = no. terms in row I of matrix C
       INTEGER(LONG), INTENT(OUT)      :: J_C(NTERM_C)      ! Col no's for nonzero terms in matrix C
 
 
@@ -86,11 +87,11 @@
       REAL(DOUBLE) , INTENT(OUT)      :: C(NTERM_C)        ! Nonzero terms in matrix C
 
       INTEGER(LONG)                   :: ROW
-      INTEGER(LONG)                   :: P_A
-      INTEGER(LONG)                   :: P_B
+      INTEGER(SPARSE_INDEX)           :: P_A
+      INTEGER(SPARSE_INDEX)           :: P_B
       INTEGER(LONG)                   :: COL_A
       INTEGER(LONG)                   :: COL_B
-      INTEGER(LONG)                   :: CNT
+      INTEGER(SPARSE_INDEX)           :: CNT
       REAL(DOUBLE)                    :: V
 
 
@@ -172,13 +173,13 @@
 ! symmetric and have only terms on and above its diagonal in array C. Thus, this subr cannot add 2 matrices where one is stored
 ! symmetric and the other is not. The user is required to ensure that this is the case.
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE PENTIUM_II_KIND, ONLY       :  LONG, DBL_LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, REQUIRE_SPARSE_INDEX_SIZE
 
       IMPLICIT NONE
 
@@ -192,22 +193,22 @@
 !                                                            or nonsym (all terms)
 
       INTEGER(LONG), INTENT(IN )      :: NROWS             ! Number of rows in input matrices A and B
-      INTEGER(LONG), INTENT(IN )      :: NTERM_A           ! Number of nonzero terms in input matrix A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_B           ! Number of nonzero terms in input matrix B
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROWS+1)      ! I_A(I+1) - I_A(I) = no. terms in row I of matrix A
-      INTEGER(LONG), INTENT(IN )      :: I_B(NROWS+1)      ! I_B(I+1) - I_B(I) = no. terms in row I of matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_A           ! Number of nonzero terms in input matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_B           ! Number of nonzero terms in input matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_A(NROWS+1)      ! I_A(I+1) - I_A(I) = no. terms in row I of matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_B(NROWS+1)      ! I_B(I+1) - I_B(I) = no. terms in row I of matrix B
       INTEGER(LONG), INTENT(IN )      :: J_A(NTERM_A)      ! Col no's for nonzero terms in matrix A
       INTEGER(LONG), INTENT(IN )      :: J_B(NTERM_B)      ! Col no's for nonzero terms in matrix B
-      INTEGER(LONG), INTENT(OUT)      :: NTERM_C           ! Number of nonzero terms in output matrix C
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: NTERM_C           ! Number of nonzero terms in output matrix C
 
 
 
       INTEGER(LONG)                   :: ROW
-      INTEGER(LONG)                   :: P_A
-      INTEGER(LONG)                   :: P_B
+      INTEGER(SPARSE_INDEX)           :: P_A
+      INTEGER(SPARSE_INDEX)           :: P_B
       INTEGER(LONG)                   :: COL_A
       INTEGER(LONG)                   :: COL_B
-      INTEGER(LONG)                   :: CNT
+      INTEGER(DBL_LONG)               :: CNT
 
 
 
@@ -262,7 +263,8 @@
 
       ENDDO
 
-      NTERM_C = CNT
+      CALL REQUIRE_SPARSE_INDEX_SIZE ( MAT_C_NAME, CNT, 'sparse matrix addition' )
+      NTERM_C = INT(CNT,SPARSE_INDEX)
 
 
 
@@ -332,7 +334,7 @@
 ! AROW times matrix B. AROW is a compact array containing only the nonzero terms from one row of matrix A. Thus, integer array
 ! J_AROW is needed to give the column numbers, from matrix A (for one row), that the terms in array AROW are for.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -355,28 +357,29 @@
       INTEGER(LONG), INTENT(IN )      :: AROW_MAX_TERMS        ! Max number of terms in any row of A
       INTEGER(LONG), INTENT(IN )      :: NCOL_B                ! Number of cols in input matrix B
       INTEGER(LONG), INTENT(IN )      :: NROW_A                ! Num rows in input matrix A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_A               ! Num non 0's in input  matrix A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_B               ! Num non 0's in input  matrix B
-      INTEGER(LONG), INTENT(IN )      :: NTERM_C               ! Size of arrays J_C and C (MUST be determined by subr MATMULT_SSS)
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROW_A+1)         ! I_A(I+1) - I_A(I) = num nonzeros in row I of matrix A (CRS format)
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_A               ! Num non 0's in input  matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_B               ! Num non 0's in input  matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_C               ! Size of arrays J_C and C (MUST be determined by subr MATMULT_SSS)
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_A(NROW_A+1)         ! I_A(I+1) - I_A(I) = num nonzeros in row I of matrix A (CRS format)
       INTEGER(LONG), INTENT(IN )      :: J_A(NTERM_A)          ! Col no's for nonzero terms in matrix A
-      INTEGER(LONG), INTENT(IN )      :: J_B(NCOL_B+1)         ! J_B(I+1) - J_B(I) = num nonzeros in col I of matrix B (CCS format)
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: J_B(NCOL_B+1)         ! J_B(I+1) - J_B(I) = num nonzeros in col I of matrix B (CCS format)
       INTEGER(LONG), INTENT(IN )      :: I_B(NTERM_B)          ! Row no's for nonzero terms in matrix B
-      INTEGER(LONG), INTENT(OUT)      :: I_C(NROW_A+1)         ! I_C(I+1) - I_C(I) = num nonzeros in row I of matrix C (CRS format)
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: I_C(NROW_A+1)         ! I_C(I+1) - I_C(I) = num nonzeros in row I of matrix C (CRS format)
       INTEGER(LONG), INTENT(OUT)      :: J_C(NTERM_C)          ! Col no's for nonzero terms in matrix C
-      INTEGER(LONG)                   :: A_ROW_BEG             ! Index into array A where a row of matrix A begins
-      INTEGER(LONG)                   :: A_ROW_END             ! Index into array A where a row of matrix A ends
+      INTEGER(SPARSE_INDEX)           :: A_ROW_BEG             ! Index into array A where a row of matrix A begins
+      INTEGER(SPARSE_INDEX)           :: A_ROW_END             ! Index into array A where a row of matrix A ends
       INTEGER(LONG)                   :: A_COL_NUM             ! A col number in matrix A
-      INTEGER(LONG)                   :: B_COL_BEG             ! Index into array B where a col of matrix B begins
-      INTEGER(LONG)                   :: B_COL_END             ! Index into array B where a col of matrix B ends
+      INTEGER(SPARSE_INDEX)           :: B_COL_BEG             ! Index into array B where a col of matrix B begins
+      INTEGER(SPARSE_INDEX)           :: B_COL_END             ! Index into array B where a col of matrix B ends
       INTEGER(LONG)                   :: B_ROW_NUM             ! A row number in matrix B
-      INTEGER(LONG)                   :: A_NTERM_ROW_I         ! Number of terms in row I of matrix A
-      INTEGER(LONG)                   :: B_NTERM_COL_J         ! Number of terms in col J of matrix B
+      INTEGER(SPARSE_INDEX)           :: A_NTERM_ROW_I         ! Number of terms in row I of matrix A
+      INTEGER(SPARSE_INDEX)           :: B_NTERM_COL_J         ! Number of terms in col J of matrix B
       INTEGER(LONG)                   :: DELTA_KTERM_C         ! Incr in KTERM_C (0 or 1) when mult row I of A times col J of B
-      INTEGER(LONG)                   :: I,J,K,L,II            ! DO loop indices
+      INTEGER(LONG)                   :: J,II
+      INTEGER(SPARSE_INDEX)           :: I,K,L  ! DO loop indices
       INTEGER(LONG)                   :: I1,I2                 ! DO loop range
       INTEGER(LONG)                   :: J_AROW(AROW_MAX_TERMS)! Col numbers of terms in real array AROW (see below)
-      INTEGER(LONG)                   :: KTERM_C               ! Count of number of nonzero terms put into output matrix C
+      INTEGER(SPARSE_INDEX)           :: KTERM_C               ! Count of number of nonzero terms put into output matrix C
       INTEGER(LONG)                   :: NHITS                 ! Number of "hits" of terms in a row of A existing where terms in a
 !                                                                col of B exist when a row of A is multiplied by a col of B
       INTEGER(LONG)                   :: NTERM_AROW            ! Number of nonzero terms in AROW (one row of A)
@@ -412,10 +415,8 @@
          I_C(I) = 0
       ENDDO
 
-      DO I=1,NTERM_C
-         J_C(I) = 0
-           C(I) = ZERO
-      ENDDO
+      J_C(1:NTERM_C) = 0
+      C(1:NTERM_C) = ZERO
 
       IF ((DEBUG(84) == 2) .OR. (DEBUG(84) == 3)) CALL MATMULT_SSS_DEB ( '1', '   ' )
 
@@ -541,7 +542,7 @@ l_do:          DO L=B_COL_BEG,B_COL_END
       CHARACTER(LEN=*), INTENT(IN)    :: ALG                    ! Which algorithm is used (#1 for terms above diag when SYM_A='Y'
 !                                                                 or #2 for terms in row from diag out)
       CHARACTER( 1*BYTE)              :: WHICH                  ! Decides what to print out for this call to this subr
-      INTEGER(LONG)                   :: IDBG,KDBG              ! Local loop indices
+      INTEGER(SPARSE_INDEX)           :: IDBG,KDBG              ! Local loop indices
 
 ! **********************************************************************************************************************************
       IF      (WHICH == '1') THEN
@@ -737,14 +738,14 @@ l_do:          DO L=B_COL_BEG,B_COL_END
 ! information is used to allocate memory for arrays J_C and C prior to calling subr MATMULT_SSS so that it can it can do the sparse
 ! matrix multiply
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, DBL_LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE SPARSE_ALG_ARRAYS, ONLY     :  J_AROW
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, REQUIRE_SPARSE_INDEX_SIZE
       USE SPARSE_ALGORITHM_LIFECYCLE, ONLY:  ALLOCATE_SPARSE_ALG, DEALLOCATE_SPARSE_ALG
       USE SPARSE_CRS_ACCESS, ONLY     :  ROW_AT_COLJ_BEGEND
 
@@ -759,26 +760,27 @@ l_do:          DO L=B_COL_BEG,B_COL_END
 
       INTEGER(LONG), INTENT(IN )      :: NCOL_B                 ! Number of cols in input matrix B
       INTEGER(LONG), INTENT(IN )      :: NROW_A                 ! Number of rows in input matrix A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_A                ! Number of nonzero terms in input matrix A
-      INTEGER(LONG), INTENT(IN )      :: NTERM_B                ! Number of nonzero terms in input matrix B
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROW_A+1)          ! I_A(I+1) - I_A(I) = no. terms in row I of matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_A                ! Number of nonzero terms in input matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM_B                ! Number of nonzero terms in input matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_A(NROW_A+1)          ! I_A(I+1) - I_A(I) = no. terms in row I of matrix A
       INTEGER(LONG), INTENT(IN )      :: J_A(NTERM_A)           ! Col no's for nonzero terms in matrix A
-      INTEGER(LONG), INTENT(IN )      :: J_B(NCOL_B+1)          ! J_B(I+1) - J_B(I) = no. terms in row I of matrix B
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: J_B(NCOL_B+1)          ! J_B(I+1) - J_B(I) = no. terms in row I of matrix B
       INTEGER(LONG), INTENT(IN )      :: I_B(NTERM_B)           ! Row no's for nonzero terms in matrix B
       INTEGER(LONG), INTENT(OUT)      :: AROW_MAX_TERMS         ! Max number of terms in any row of A
-      INTEGER(LONG), INTENT(OUT)      :: NTERM_C                ! Number of nonzero terms in output matrix C
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: NTERM_C                ! Number of nonzero terms in output matrix C
       INTEGER(LONG)                   :: A_ROW_COLJ_BEG(NROW_A) ! jth term is row number in A where col j nonzeros begin
       INTEGER(LONG)                   :: A_ROW_COLJ_END(NROW_A) ! jth term is row number in A where col j nonzeros end
-      INTEGER(LONG)                   :: A_NTERM_ROW_I          ! Number of terms in row I of matrix A
+      INTEGER(SPARSE_INDEX)           :: A_NTERM_ROW_I          ! Number of terms in row I of matrix A
       INTEGER(LONG)                   :: A_COL_NUM              ! A col number in matrix A
-      INTEGER(LONG)                   :: A_ROW_BEG              ! Index into array I_A where a row of matrix A begins
-      INTEGER(LONG)                   :: A_ROW_END              ! Index into array I_A where a row of matrix A ends
-      INTEGER(LONG)                   :: B_NTERM_COL_J          ! Number of terms in col J of matrix B
+      INTEGER(SPARSE_INDEX)           :: A_ROW_BEG              ! Index into array I_A where a row of matrix A begins
+      INTEGER(SPARSE_INDEX)           :: A_ROW_END              ! Index into array I_A where a row of matrix A ends
+      INTEGER(SPARSE_INDEX)           :: B_NTERM_COL_J          ! Number of terms in col J of matrix B
       INTEGER(LONG)                   :: B_ROW_NUM              ! A row number in matrix B
-      INTEGER(LONG)                   :: B_COL_BEG              ! Index into array J_B where a col of matrix B begins
-      INTEGER(LONG)                   :: B_COL_END              ! Index into array J_B where a col of matrix B ends
+      INTEGER(SPARSE_INDEX)           :: B_COL_BEG              ! Index into array J_B where a col of matrix B begins
+      INTEGER(SPARSE_INDEX)           :: B_COL_END              ! Index into array J_B where a col of matrix B ends
       INTEGER(LONG)                   :: DELTA_NTERM_C = 0      ! Incr in NTERM_C (0,1) resulting from mult row of A times col of B
-      INTEGER(LONG)                   :: I,J,K,L,II             ! DO loop indices
+      INTEGER(LONG)                   :: J,II
+      INTEGER(SPARSE_INDEX)           :: I,K,L  ! DO loop indices
       INTEGER(LONG)                   :: I1,I2                  ! DO loop range
       INTEGER(LONG)                   :: NHITS                  ! Num of "hits" of terms in a col of A existing where terms in a
 !                                                                 row of B exist when a row of A is multiplied by a col of B
@@ -907,7 +909,10 @@ l_do:          DO L=B_COL_BEG,B_COL_END
             ENDDO k_do
             B_COL_BEG = B_COL_END + 1
 
-            NTERM_C = NTERM_C + DELTA_NTERM_C
+            IF (DELTA_NTERM_C > 0) THEN
+               IF (NTERM_C == HUGE(NTERM_C)) CALL REQUIRE_SPARSE_INDEX_SIZE ( MAT_C_NAME, INT(NTERM_C,DBL_LONG)+1, 'sparse matrix multiplication' )
+               NTERM_C = NTERM_C + 1
+            ENDIF
             IF ((DEBUG(84) == 1) .OR. (DEBUG(84) == 3)) CALL MATMULT_SSS_NTERM_DEB ( '7', '   ' )
             DELTA_NTERM_C = 0
             NHITS = 0
@@ -1113,7 +1118,7 @@ l_do:          DO L=B_COL_BEG,B_COL_END
 
 !        AT is a real array of the nonzero terms in matrix AT (same values as in A but arranged differently).
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -1128,20 +1133,21 @@ l_do:          DO L=B_COL_BEG,B_COL_END
 
       INTEGER(LONG), INTENT(IN)       :: NCOLA             ! Number of cols in input matrix, A
       INTEGER(LONG), INTENT(IN)       :: NROWA             ! Number of rows in input matrix, A
-      INTEGER(LONG), INTENT(IN)       :: NTERM             ! Number of nonzero terms in input matrix, A
-      INTEGER(LONG), INTENT(IN)       :: I_A(NROWA+1)      ! I_A(I+1) - I_A(I) are the number of nonzeros in A row I
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM             ! Number of nonzero terms in input matrix, A
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_A(NROWA+1)      ! I_A(I+1) - I_A(I) are the number of nonzeros in A row I
       INTEGER(LONG), INTENT(IN)       :: J_A(NTERM)        ! Col numbers for nonzero terms in A
-      INTEGER(LONG), INTENT(OUT)      :: I_AT(NCOLA+1)     ! I_AT(I+1) - I_AT(I) are the num of nonzeros in AT row I
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: I_AT(NCOLA+1)     ! I_AT(I+1) - I_AT(I) are the num of nonzeros in AT row I
       INTEGER(LONG), INTENT(OUT)      :: J_AT(NTERM)       ! Col numbers for nonzero terms in AT
-      INTEGER(LONG)                   :: I,J               ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: I,J               ! DO loop indices or counters
       INTEGER(LONG)                   :: ISTART            ! Starting value of I when looking for row number of a term in MATIN
 
 
       REAL(DOUBLE) , INTENT(IN)       :: A(NTERM)          ! Real nonzero values in input  matrix A
       REAL(DOUBLE) , INTENT(OUT)      :: AT(NTERM)         ! Real nonzero values in output matrix AT
 
-      INTEGER(LONG)                   :: TMP, COL          ! temp variables for storage in loops
-      INTEGER(LONG)                   :: CUMSUM            ! cumulative sum
+      INTEGER(LONG)                   :: COL
+      INTEGER(SPARSE_INDEX)           :: TMP  ! temp variables for storage in loops
+      INTEGER(SPARSE_INDEX)           :: CUMSUM            ! cumulative sum
 
 
 ! **********************************************************************************************************************************
@@ -1151,10 +1157,8 @@ l_do:          DO L=B_COL_BEG,B_COL_END
          I_AT(I) = 0
       ENDDO
 
-      DO I=1,NTERM
-         J_AT(I) = 0
-           AT(I) = ZERO
-      ENDDO
+      J_AT(1:NTERM) = 0
+      AT(1:NTERM) = ZERO
 
       IF ((DEBUG(85) == 1) .OR. (DEBUG(85) == 3)) CALL MATTRNSP_SS_DEB ( '1', '   ' )
 
@@ -1181,7 +1185,7 @@ l_do:          DO L=B_COL_BEG,B_COL_END
          DO J=I_A(I),I_A(I+1)-1
             COL = J_A(J)
             TMP = I_AT(COL)+1
-            J_AT(TMP) = I
+            J_AT(TMP) = INT(I,LONG)
             AT(TMP) = A(J)
             I_AT(COL) = I_AT(COL) + 1
          ENDDO
@@ -1215,7 +1219,7 @@ l_do:          DO L=B_COL_BEG,B_COL_END
 !                                                                 or #2 for terms in row from diag out)
       CHARACTER( 1*BYTE)              :: WHICH                  ! Decides what to print out for this call to this subr
 
-      INTEGER(LONG)                   :: II                     ! Local DO loop index
+      INTEGER(SPARSE_INDEX)           :: II                     ! Local DO loop index
 
 ! **********************************************************************************************************************************
       IF      (WHICH == '1') THEN

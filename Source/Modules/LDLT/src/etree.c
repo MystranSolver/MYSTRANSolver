@@ -10,11 +10,11 @@
    (outer = "k"), walking upward from each upper-triangle row index of column k.
    Input is lower-CSC, so we first build per-row lists of cols j<i (Up/Ui), then
    process each row's upper entries against the in-progress ancestor[] chain. */
-ldlt_status ldlt_etree(int32_t n, const int32_t *Ap, const int32_t *Ai, int32_t *parent) {
+ldlt_status ldlt_etree(int32_t n, const ldlt_offset *Ap, const int32_t *Ai, int32_t *parent) {
     int32_t *Up = (int32_t*)ldlt_calloc_array((size_t)n+1, sizeof(int32_t));
     if (!Up) return LDLT_ERR_NOMEM;
     for (int32_t k = 0; k < n; ++k)
-        for (int32_t p = Ap[k]; p < Ap[k+1]; ++p) {
+        for (ldlt_offset p = Ap[k]; p < Ap[k+1]; ++p) {
             int32_t i = Ai[p];
             if (i > k) Up[i+1]++;
         }
@@ -25,7 +25,7 @@ ldlt_status ldlt_etree(int32_t n, const int32_t *Ap, const int32_t *Ai, int32_t 
     if (!Ui || !cur || !anc) { free(Up); free(Ui); free(cur); free(anc); return LDLT_ERR_NOMEM; }
     if (n > 0) memcpy(cur, Up, (size_t)n * sizeof(int32_t));
     for (int32_t k = 0; k < n; ++k)
-        for (int32_t p = Ap[k]; p < Ap[k+1]; ++p) {
+        for (ldlt_offset p = Ap[k]; p < Ap[k+1]; ++p) {
             int32_t i = Ai[p];
             if (i > k) Ui[cur[i]++] = k;
         }
@@ -108,7 +108,7 @@ ldlt_status ldlt_postorder(int32_t n, const int32_t *parent, const int32_t *weig
    leaves to the row. Walking the columns in postorder finds those leaves in order, and
    the least common ancestor of consecutive leaves says where two paths join and must not
    be counted twice. Close to linear in nnz(A). */
-ldlt_status ldlt_col_counts(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_col_counts(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                             const int32_t *parent, const int32_t *post,
                             int32_t *count) {
     int32_t *w = (int32_t*)ldlt_alloc_array((size_t)n * 4 + 1, sizeof(int32_t));
@@ -125,7 +125,7 @@ ldlt_status ldlt_col_counts(int32_t n, const int32_t *Ap, const int32_t *Ai,
     for (int32_t k = 0; k < n; ++k) {
         int32_t j = post[k];
         if (parent[j] != -1) count[parent[j]]--;
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t i = Ai[p];
             if (i <= j || first[j] <= maxfirst[i]) continue;
             maxfirst[i] = first[j];

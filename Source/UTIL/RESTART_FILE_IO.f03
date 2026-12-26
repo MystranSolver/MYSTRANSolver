@@ -46,7 +46,7 @@
 
 ! Upon user request (via Bulk Data PARAM PRTijk entries) writes matrices to F06 on a restart
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
 
       USE IOUNT1, ONLY                :  ERR, F06, SC1
 
@@ -92,17 +92,17 @@
 
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
+   USE SPARSE_MATRIX_ALLOCATION, ONLY :  ALLOCATE_SPARSE_MAT
       USE MATRIX_FILE_IO, ONLY: READ_MATRIX_1
       USE MATRIX_FILE_IO, ONLY: WRITE_SPARSE_CRS
-      USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
+   USE SPARSE_MATRIX_DEALLOCATION, ONLY :  DEALLOCATE_SPARSE_MAT
       USE FILE_LIFECYCLE, ONLY: FILE_OPEN
-      USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
+   USE COL_VEC_LIFECYCLE, ONLY :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE FILE_LIFECYCLE, ONLY: READERR
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE MATRIX_TEXT_OUTPUT, ONLY: WRITE_VECTOR
+   USE MATRIX_TEXT_OUTPUT, ONLY :  WRITE_VECTOR
       USE FILE_LIFECYCLE, ONLY: FILE_CLOSE
-      USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_MATRIX_DIAG_STATS
+   USE DIAGNOSTICS_MEMORY_REPORTING, ONLY :  GET_MATRIX_DIAG_STATS
 
       IMPLICIT NONE
 
@@ -117,7 +117,7 @@
       INTEGER(LONG)                   :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: IERROR            ! Error count
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when opening/reading a file
-      INTEGER(LONG)                   :: NTERM_KSF         ! Number of nonzeros in sparse matrix KSF (= NTERM_KFS)
+      INTEGER(SPARSE_INDEX)           :: NTERM_KSF         ! Number of nonzeros in sparse matrix KSF (= NTERM_KFS)
       INTEGER(LONG)                   :: NUM_SOLNS         ! NSUB for statics, NVEC for eigenvalues, etc
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading a file
@@ -253,7 +253,8 @@
                CALL WRITE_SPARSE_CRS ( L1L_MSG, 'G ', 'G ', NTERM_KGG, NDOFG, I_KGG, J_KGG, KGG )
             ENDIF
             IF (PRTSTIFD(1) > 0) THEN
-               CALL GET_MATRIX_DIAG_STATS ( 'KGG', 'G ', NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, PRTSTIFD(1), KGG_DIAG, KGG_MAX_DIAG  )
+               CALL GET_MATRIX_DIAG_STATS ( 'KGG', 'G ', NDOFG, NTERM_KGG, I_KGG, J_KGG, KGG, &
+                                            PRTSTIFD(1), KGG_DIAG, KGG_MAX_DIAG )
             ENDIF
 !xx         CALL DEALLOCATE_SPARSE_MAT ( 'KGG' )
          ELSE
@@ -452,12 +453,14 @@
          IF ((FILE_EXIST) .AND. (NTERM_KLL > 0)) THEN
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KLL ', CR13
             CALL ALLOCATE_SPARSE_MAT ( 'KLL', NDOFL, NTERM_KLL, SUBR_NAME )
-            CALL READ_MATRIX_1 ( LINK2G, L2G, OPND, CLOSE_IT, L2GSTAT, L2G_MSG,'KLL', NTERM_KLL, NTERM_RD, NDOFL, I_KLL, J_KLL, KLL)
+            CALL READ_MATRIX_1 ( LINK2G, L2G, OPND, CLOSE_IT, L2GSTAT, L2G_MSG, 'KLL', &
+                                      NTERM_KLL, NTERM_RD, NDOFL, I_KLL, J_KLL, KLL )
             IF ((PRTSTIFF(5) == 1) .OR. (PRTSTIFF(5) == 3)) THEN
                CALL WRITE_SPARSE_CRS ( L2G_MSG, 'L ', 'L ', NTERM_KLL, NDOFL, I_KLL, J_KLL, KLL )
             ENDIF
             IF (PRTSTIFD(5) > 0) THEN
-               CALL GET_MATRIX_DIAG_STATS ( 'KLL', 'L ', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, PRTSTIFD(5), KLL_DIAG, KLL_MAX_DIAG  )
+               CALL GET_MATRIX_DIAG_STATS ( 'KLL', 'L ', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, &
+                                                 PRTSTIFD(5), KLL_DIAG, KLL_MAX_DIAG )
             ENDIF
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KLL ', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KLL' )
@@ -630,12 +633,14 @@
          IF ((FILE_EXIST) .AND. (NTERM_KAA > 0)) THEN
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KAA ', CR13
             CALL ALLOCATE_SPARSE_MAT ( 'KAA', NDOFA, NTERM_KAA, SUBR_NAME )
-            CALL READ_MATRIX_1 ( LINK2O, L2O, OPND, CLOSE_IT, L2OSTAT, L2O_MSG,'KAA', NTERM_KAA, NTERM_RD, NDOFA, I_KAA, J_KAA, KAA)
+            CALL READ_MATRIX_1 ( LINK2O, L2O, OPND, CLOSE_IT, L2OSTAT, L2O_MSG,'KAA', &
+                                      NTERM_KAA, NTERM_RD, NDOFA, I_KAA, J_KAA, KAA )
             IF ((PRTSTIFF(4) == 1) .OR. (PRTSTIFF(4) == 3)) THEN
                CALL WRITE_SPARSE_CRS ( L2O_MSG, 'A ', 'A ', NTERM_KAA, NDOFA, I_KAA, J_KAA, KAA )
             ENDIF
             IF (PRTSTIFD(4) > 0) THEN
-               CALL GET_MATRIX_DIAG_STATS ( 'KAA', 'A ', NDOFA, NTERM_KAA, I_KAA, J_KAA, KAA, PRTSTIFD(4), KAA_DIAG, KAA_MAX_DIAG  )
+               CALL GET_MATRIX_DIAG_STATS ( 'KAA', 'A ', NDOFA, NTERM_KAA, I_KAA, J_KAA, KAA, &
+                                                 PRTSTIFD(4), KAA_DIAG, KAA_MAX_DIAG )
             ENDIF
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KAA ', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KAA' )
@@ -816,7 +821,7 @@
 !     NUM_SOLNS >= ISUB).
 ! On error, IERROR is incremented; on success it is left unchanged.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L5A, LINK5A, L5A_MSG
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG
       USE COL_VECS, ONLY              :  UG_COL
@@ -919,7 +924,7 @@
 
 ! Reads STIME from an unformatted file and calls READERR if there is an error condition
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -964,7 +969,7 @@
 
 ! Reads matrices needed when a restart is made in LINK3
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE IOUNT1, ONLY                :  L2G, LINK2G, L2G_MSG, L2GSTAT
       USE IOUNT1, ONLY                :  L2H, LINK2H, L2H_MSG, L2HSTAT
@@ -973,7 +978,7 @@
       USE SPARSE_MATRICES, ONLY       :  I_KLL , J_KLL , KLL ,I_PL , J_PL , PL
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
+   USE SPARSE_MATRIX_ALLOCATION, ONLY :  ALLOCATE_SPARSE_MAT
       USE MATRIX_FILE_IO, ONLY: READ_MATRIX_1
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
 
@@ -1004,7 +1009,8 @@
          WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KLL ', CR13
          WRITE(SC1,*) CR13
          CALL ALLOCATE_SPARSE_MAT ( 'KLL', NDOFL, NTERM_KLL, SUBR_NAME )
-         CALL READ_MATRIX_1 ( LINK2G, L2G, OPND, CLOSE_IT, L2GSTAT, L2G_MSG,'KLL', NTERM_KLL, NTERM_RD, NDOFL, I_KLL, J_KLL, KLL)
+         CALL READ_MATRIX_1 ( LINK2G, L2G, OPND, CLOSE_IT, L2GSTAT, L2G_MSG, 'KLL', &
+                                   NTERM_KLL, NTERM_RD, NDOFL, I_KLL, J_KLL, KLL )
       ELSE
          IERR = IERR + 1
          FATAL_ERR = FATAL_ERR + 1

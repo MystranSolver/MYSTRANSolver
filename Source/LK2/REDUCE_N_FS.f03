@@ -38,7 +38,7 @@
 
 ! Call routines to reduce stiffness, mass, loads from N-set to F, S-sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L1H, LINK1H, L1H_MSG, L2C, LINK2C, L2C_MSG, SC1, WRT_ERR
       USE SCONTR, ONLY                :  FATAL_ERR, LINKNO    , NDOFF, NDOFG, NDOFN, NDOFS, NDOFSE, NSUB,                          &
                                          NTERM_KNN , NTERM_KFF , NTERM_KFS , NTERM_KSS , NTERM_KSSe ,                              &
@@ -389,7 +389,8 @@
 ! NOTE: call this subr even if PRTSTIFFD(3) = 0 since we need KFF_DIAG, KFF_MAX_DIAG for the equilibrium check
 
          IF (NDOFF > 0) THEN
-            CALL GET_MATRIX_DIAG_STATS ( 'KFF', 'F ', NDOFF, NTERM_KFF, I_KFF, J_KFF, KFF, PRTSTIFD(3), KFF_DIAG, KFF_MAX_DIAG )
+            CALL GET_MATRIX_DIAG_STATS ( 'KFF', 'F ', NDOFF, NTERM_KFF, I_KFF, J_KFF, KFF, &
+                                              PRTSTIFD(3), KFF_DIAG, KFF_MAX_DIAG )
          ENDIF
 
 ! Print out mass matrix partitions, if requested
@@ -465,8 +466,8 @@
             CALL OURTIM
             MODNAM = '   EQUILIBRIUM CHECK ON KFF                '
             WRITE(SC1,2092) MODNAM,HOUR,MINUTE,SEC,SFRAC
-            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(3),'F ', SYM_KFF, NDOFF, NTERM_KFF, I_KFF, J_KFF, KFF, KFF_DIAG, KFF_MAX_DIAG, &
-                                       RBGLOBAL_FSET)
+            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(3),'F ', SYM_KFF, NDOFF, NTERM_KFF, I_KFF, &
+                                       J_KFF, KFF, KFF_DIAG, KFF_MAX_DIAG, RBGLOBAL_FSET )
          ENDIF
          CALL DEALLOCATE_RBGLOBAL ( 'N ' )
 
@@ -571,7 +572,7 @@
 
 ! Call routines to reduce the KNND differential stiffness matrix from the N-set to the F, S-sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, L2B, LINK2B, L2B_MSG
       USE SCONTR, ONLY                :  FATAL_ERR, NDOFN, NDOFF, NDOFS, NDOFSE, NTERM_KNND, NTERM_KFFD, NTERM_KFSD, NTERM_KSSD,   &
                                          NTERM_KFSDe, NTERM_KSSDe, BLNK_SUB_NAM
@@ -581,6 +582,8 @@
       USE SPARSE_MATRICES, ONLY       :  SYM_KNND, SYM_KFFD, SYM_KFSD, SYM_KFSDe, SYM_KSSD, SYM_KSSD, SYM_KSSDe
       USE SCRATCH_MATRICES
 
+      USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
+      USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
       USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATTRNSP_SS
@@ -602,7 +605,7 @@
       INTEGER(LONG)                   :: KFSDe_ROW_MAX_TERMS    ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KSSD_ROW_MAX_TERMS     ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KSSDe_ROW_MAX_TERMS    ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_KSFD             ! Number of nonzeros in sparse matrix KSFD (should = NTERM_KFSD)
+      INTEGER(SPARSE_INDEX)           :: NTERM_KSFD             ! Number of nonzeros in sparse matrix KSFD (should = NTERM_KFSD)
       INTEGER(LONG), PARAMETER        :: NUM1        = 1        ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2        ! Used in subr's that partition matrices
 
@@ -617,13 +620,15 @@
 
       IF (NDOFF > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND,      PART_VEC_N_FS, PART_VEC_N_FS,  &
+         CALL PARTITION_SS_NTERM ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, &
+                                              PART_VEC_N_FS, PART_VEC_N_FS, &
                                     NUM1, NUM1, KFFD_ROW_MAX_TERMS, 'KFFD', NTERM_KFFD, SYM_KFFD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KFFD', NDOFF, NTERM_KFFD, SUBR_NAME )
 
          IF (NTERM_KFFD > 0) THEN
-            CALL PARTITION_SS ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND, PART_VEC_N_FS, PART_VEC_N_FS,    &
+            CALL PARTITION_SS ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND, &
+                                            PART_VEC_N_FS, PART_VEC_N_FS, &
                                  NUM1, NUM1, KFFD_ROW_MAX_TERMS, 'KFFD', NTERM_KFFD, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD )
          ENDIF
 
@@ -633,13 +638,15 @@
 
       IF ((NDOFF > 0) .AND. (NDOFS > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND,      PART_VEC_N_FS, PART_VEC_N_FS,  &
+         CALL PARTITION_SS_NTERM ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, &
+                                              PART_VEC_N_FS, PART_VEC_N_FS, &
                                     NUM1, NUM2, KFSD_ROW_MAX_TERMS, 'KFSD', NTERM_KFSD, SYM_KFSD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KFSD', NDOFF, NTERM_KFSD, SUBR_NAME )
 
          IF (NTERM_KFSD > 0) THEN
-            CALL PARTITION_SS ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND, PART_VEC_N_FS, PART_VEC_N_FS,    &
+            CALL PARTITION_SS ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND, &
+                                            PART_VEC_N_FS, PART_VEC_N_FS, &
                                  NUM1, NUM2, KFSD_ROW_MAX_TERMS, 'KFSD', NTERM_KFSD, NDOFF, SYM_KFSD, I_KFSD, J_KFSD, KFSD )
 
             IF (NDOFSE > 0) THEN
@@ -704,14 +711,16 @@
 
       IF (NDOFS > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND,      PART_VEC_N_FS, PART_VEC_N_FS,  &
+         CALL PARTITION_SS_NTERM ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, &
+                                              PART_VEC_N_FS, PART_VEC_N_FS, &
                                     NUM2, NUM2, KSSD_ROW_MAX_TERMS, 'KSSD', NTERM_KSSD, SYM_KSSD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KSSD', NDOFS, NTERM_KSSD, SUBR_NAME )
 
          IF (NTERM_KSSD > 0) THEN
 
-            CALL PARTITION_SS ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND, PART_VEC_N_FS, PART_VEC_N_FS,    &
+            CALL PARTITION_SS ( 'KNND', NTERM_KNND, NDOFN, NDOFN, SYM_KNND, I_KNND, J_KNND, KNND, &
+                                            PART_VEC_N_FS, PART_VEC_N_FS, &
                                  NUM2, NUM2, KSSD_ROW_MAX_TERMS, 'KSSD', NTERM_KSSD, NDOFS, SYM_KSSD, I_KSSD, J_KSSD, KSSD )
 
             IF (NDOFSE > 0) THEN
@@ -751,7 +760,7 @@
 ! Call routines to reduce the KNN linear stiffness matrix from the N-set to the F, S-sets. See Appendix B to the MYSTRAN User's
 ! Reference Manual for the derivation of the reduction equations.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, L2B, LINK2B, L2B_MSG, SC1
       USE SCONTR, ONLY                :  FATAL_ERR, NDOFN, NDOFF, NDOFS, NDOFSE, NTERM_KNN, NTERM_KFF, NTERM_KFS, NTERM_KSS,       &
                                          NTERM_KFSe, NTERM_KSSe, BLNK_SUB_NAM
@@ -761,6 +770,8 @@
       USE SPARSE_MATRICES, ONLY       :  SYM_KNN, SYM_KFF, SYM_KFS, SYM_KFSe, SYM_KSS, SYM_KSS, SYM_KSSe
       USE SCRATCH_MATRICES
 
+      USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
+      USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
       USE MATRIX_PARTITIONING, ONLY   :  PARTITION_SS, PARTITION_SS_NTERM
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATTRNSP_SS
@@ -783,7 +794,7 @@
       INTEGER(LONG)                   :: KFSe_ROW_MAX_TERMS     ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KSS_ROW_MAX_TERMS      ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KSSe_ROW_MAX_TERMS     ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_KSF              ! Number of nonzeros in sparse matrix KSF (should = NTERM_KFS)
+      INTEGER(SPARSE_INDEX)           :: NTERM_KSF              ! Number of nonzeros in sparse matrix KSF (should = NTERM_KFS)
       INTEGER(LONG), PARAMETER        :: NUM1        = 1        ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2        ! Used in subr's that partition matrices
 
@@ -798,13 +809,15 @@
 
       IF (NDOFF > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN,      PART_VEC_N_FS, PART_VEC_N_FS,       &
+         CALL PARTITION_SS_NTERM ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, &
+                                              PART_VEC_N_FS, PART_VEC_N_FS, &
                                     NUM1, NUM1, KFF_ROW_MAX_TERMS, 'KFF', NTERM_KFF, SYM_KFF )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KFF', NDOFF, NTERM_KFF, SUBR_NAME )
 
          IF (NTERM_KFF > 0) THEN
-            CALL PARTITION_SS ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN, PART_VEC_N_FS, PART_VEC_N_FS,          &
+            CALL PARTITION_SS ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN, &
+                                            PART_VEC_N_FS, PART_VEC_N_FS, &
                                  NUM1, NUM1, KFF_ROW_MAX_TERMS, 'KFF', NTERM_KFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF )
          ENDIF
 
@@ -814,12 +827,14 @@
 
       IF ((NDOFF > 0) .AND. (NDOFS > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN,      PART_VEC_N_FS, PART_VEC_N_FS,       &
+         CALL PARTITION_SS_NTERM ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, &
+                                              PART_VEC_N_FS, PART_VEC_N_FS, &
                                     NUM1, NUM2, KFS_ROW_MAX_TERMS, 'KFS', NTERM_KFS, SYM_KFS )
          CALL ALLOCATE_SPARSE_MAT ( 'KFS', NDOFF, NTERM_KFS, SUBR_NAME )
 
          IF (NTERM_KFS > 0) THEN
-            CALL PARTITION_SS ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN, PART_VEC_N_FS, PART_VEC_N_FS,          &
+            CALL PARTITION_SS ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN, &
+                                            PART_VEC_N_FS, PART_VEC_N_FS, &
                                  NUM1, NUM2, KFS_ROW_MAX_TERMS, 'KFS', NTERM_KFS, NDOFF, SYM_KFS, I_KFS, J_KFS, KFS )
 
             IF (NDOFSE > 0) THEN
@@ -884,14 +899,16 @@
 
       IF (NDOFS > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN,      PART_VEC_N_FS, PART_VEC_N_FS,       &
+         CALL PARTITION_SS_NTERM ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, &
+                                              PART_VEC_N_FS, PART_VEC_N_FS, &
                                     NUM2, NUM2, KSS_ROW_MAX_TERMS, 'KSS', NTERM_KSS, SYM_KSS )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KSS', NDOFS, NTERM_KSS, SUBR_NAME )
 
          IF (NTERM_KSS > 0) THEN
 
-            CALL PARTITION_SS ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN, PART_VEC_N_FS, PART_VEC_N_FS,          &
+            CALL PARTITION_SS ( 'KNN', NTERM_KNN, NDOFN, NDOFN, SYM_KNN, I_KNN, J_KNN, KNN, &
+                                            PART_VEC_N_FS, PART_VEC_N_FS, &
                                  NUM2, NUM2, KSS_ROW_MAX_TERMS, 'KSS', NTERM_KSS, NDOFS, SYM_KSS, I_KSS, J_KSS, KSS )
 
             IF (NDOFSE > 0) THEN
@@ -930,7 +947,7 @@
 ! Call routines to reduce the MNN mass matrix from the N-set to the F, S-sets. See Appendix B to the MYSTRAN User's Reference Manual
 ! for the derivation of the reduction equations.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, L2S, LINK2S, L2S_MSG
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFN, NDOFF, NDOFS, NTERM_MNN, NTERM_MFF, NTERM_MFS, NTERM_MSS
       USE TIMDAT, ONLY                :  TSEC
@@ -957,7 +974,7 @@
       INTEGER(LONG)                   :: MSS_ROW_MAX_TERMS      ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG), PARAMETER        :: NUM1        = 1        ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2        ! Used in subr's that partition matrices
-      INTEGER(LONG)                   :: NTERM_MSF              ! Number of nonzeros in sparse matrix MSF (should = NTERM_MFS)
+      INTEGER(SPARSE_INDEX)           :: NTERM_MSF              ! Number of nonzeros in sparse matrix MSF (should = NTERM_MFS)
 
 
       INTRINSIC                       :: DABS
@@ -1071,7 +1088,7 @@
 ! Call routines to reduce the PN grid point load matrix from the N-set to the F, S-sets. See Appendix B to the MYSTRAN User's
 ! Reference Manual for the derivation of the reduction equations.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, DBL_LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L2D, LINK2D, L2D_MSG, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFN, NDOFF, NDOFS, NDOFSE, NSUB, NTERM_KFSe, NTERM_PN,         &
                                          NTERM_PF, NTERM_PFYS, NTERM_PS
@@ -1096,7 +1113,7 @@
       USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT, DEALLOCATE_FULL_MAT
       USE SPARSE_FORMAT_CONVERSION, ONLY:  SPARSE_CRS_TO_FULL
       USE FULL_MATRIX_ALGEBRA, ONLY   :  MATADD_FFF, MATMULT_FFF
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, REQUIRE_SPARSE_INDEX_SIZE
 
       IMPLICIT NONE
 
@@ -1109,14 +1126,15 @@
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_N_FS(NDOFN)! Partitioning vector (F set into A and O sets)
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_SUB(NSUB)  ! Partitioning vector (1's for all subcases)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I                   ! DO loop index
+      INTEGER(LONG)                   :: J                   ! DO loop index
       INTEGER(LONG), PARAMETER        :: ITRNSPB     = 0     ! Transpose indicator for matrix multiply routine
-      INTEGER(LONG)                   :: K                   ! Counter or DO loop index
+      INTEGER(SPARSE_INDEX)           :: K                   ! Counter or DO loop index
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM_YS_COLS = 1     ! Variable for number of cols in array YSe
-      INTEGER(LONG)                   :: NTERM_PF_TMP   = 0  ! No. of terms in matrix PF_TMP
-      INTEGER(LONG)                   :: NTERM_PFYS1 = 0     ! No. of terms in matrix PFYS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_PF_TMP   = 0  ! No. of terms in matrix PF_TMP
+      INTEGER(SPARSE_INDEX)           :: NTERM_PFYS1 = 0     ! No. of terms in matrix PFYS1
       INTEGER(LONG)                   :: PF_ROW_MAX_TERMS    ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: PS_ROW_MAX_TERMS    ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
 
@@ -1191,7 +1209,8 @@
                               ,'YSe', NDOFSE, NUM_YS_COLS, YSe, AROW_MAX_TERMS, 'PFYS1', ONE, NTERM_PFYS1, I_PFYS1, J_PFYS1, PFYS1 )
 
 
-            NTERM_PFYS = NSUB*NTERM_PFYS1                  ! Step (2), expand PFS1 (1 col) into PFYS (NSUB cols, all = KFSe*YSe)
+            CALL REQUIRE_SPARSE_INDEX_SIZE ( 'PFYS', INT(NSUB,DBL_LONG)*NTERM_PFYS1, 'enforced displacement loads' )
+            NTERM_PFYS = INT(INT(NSUB,DBL_LONG)*NTERM_PFYS1, SPARSE_INDEX)! Step (2), expand PFS1 (1 col) into PFYS (NSUB cols)
 
             CALL ALLOCATE_SPARSE_MAT ( 'PFYS', NDOFF, NTERM_PFYS, SUBR_NAME )
 
@@ -1251,7 +1270,8 @@
 
                IF (NTERM_PFYS > 0) THEN                    ! Only do step (3b) if there are nonzero's in PFYS, otherwise PF = 0
 
-                  NTERM_PF = NTERM_PFYS*NSUB
+                  CALL REQUIRE_SPARSE_INDEX_SIZE ( 'PF', INT(NTERM_PFYS,DBL_LONG)*NSUB, 'enforced displacement loads' )
+                  NTERM_PF = INT(INT(NTERM_PFYS,DBL_LONG)*NSUB, SPARSE_INDEX)
                   WRITE(SC1, * ) '    Reallocate PF '
             !xx   WRITE(SC1, * )                           ! Advance 1 line for screen messages
                   WRITE(SC1,12345,ADVANCE='NO') '       Deallocate PF ', CR13

@@ -19,7 +19,6 @@
 #define PARALLEL_ENTRIES 2000000  /* entries touched before a plain loop is worth threading */
 
 #if LDLT_HAVE_LAPACK
-extern void dpotrf_(char *uplo, int *n, double *a, int *lda, int *info);
 #endif
 
 /* Grows by half again at least: every new block means page faults on all of it. */
@@ -198,7 +197,7 @@ int ldlt_try_potrf(double *P, int32_t ld, int32_t k, double *save)
     for (int32_t j = 0; j < k; ++j)
         memcpy(save + (size_t)j*k + j, P + (size_t)j*ld + j, (size_t)(k - j) * sizeof(double));
     char uplo = 'L';
-    int nk = k, lda = ld, info = 0;
+    ldlt_blas_int nk = k, lda = ld, info = 0;
     dpotrf_(&uplo, &nk, P, &lda, &info);
     if (info == 0) return 1;
     for (int32_t j = 0; j < k; ++j)

@@ -62,7 +62,7 @@
 !          calculates only the lowest eigenvalue and its eigenvector of KLL, MLL (or KLL, KLLD for buckling).
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DBL_LONG, SPARSE_INDEX, DOUBLE
       USE IOUNT1, ONLY                :  WRT_BUG, WRT_ERR, ERR, ERRSTAT, F06, L1M, L3A, SC1
       USE IOUNT1, ONLY                :  LINK1M,  LINK2I,  LINK3A, L1M_MSG, L3A_MSG
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, COMM, FATAL_ERR, LINKNO, MBUG, NDOFG, NDOFL, NSUB,                           &
@@ -94,7 +94,7 @@
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, WRITE_L1A
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_MAT_DIAG_ZEROS
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
       USE EIGEN_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_EIGEN1_MAT, DEALLOCATE_EIGEN1_MAT
       USE TEMP_FILE_WRITERS, ONLY     :  WRITE_L1M
@@ -114,7 +114,8 @@
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'LINK4'
 
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices or counters.
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop indices or counters.
       INTEGER(LONG)                   :: IERROR              ! Error count when reading records from a file.
       INTEGER(LONG)                   :: OUNT(2)             ! File units to write messages to. Input to subr UNFORMATTED_OPEN.
       INTEGER(LONG), PARAMETER        :: P_LINKNO = 2        ! Prior LINK no's that should have run before this LINK can execute.
@@ -124,8 +125,8 @@
       INTEGER(LONG)                   :: CANONICAL_ISUB      ! Subcase whose EIGR/EIGRL params were written to L1M
       INTEGER(LONG)                   :: N_MODES_ITER        ! Number of solver iterations (= max(1, NUM_MODES_SUBS))
       INTEGER(LONG)                   :: ITER, KCNT, KMODE, IDX, TOTAL_MODES_LOCAL
-      INTEGER(LONG)                   :: NTERM_KLL_BAK       ! Backup of NTERM_KLL for multi-iter restore
-      INTEGER(LONG), ALLOCATABLE      :: I_KLL_BAK(:)        ! Shadow of I_KLL across solver iterations (eigensolver deallocates KLL)
+      INTEGER(SPARSE_INDEX)           :: NTERM_KLL_BAK       ! Backup of NTERM_KLL for multi-iter restore
+      INTEGER(SPARSE_INDEX), ALLOCATABLE :: I_KLL_BAK(:)      ! Shadow of I_KLL across solver iterations (eigensolver deallocates KLL)
       INTEGER(LONG), ALLOCATABLE      :: J_KLL_BAK(:)        ! Shadow of J_KLL across solver iterations
       REAL(DOUBLE),  ALLOCATABLE      :: KLL_BAK(:)          ! Shadow of KLL across solver iterations
 
@@ -238,20 +239,12 @@
 
          IF (SOL_NAME(1:8) == 'BUCKLING') THEN
 
-            CALL SPARSE_MAT_DIAG_ZEROS ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, NUM_KLLD_DIAG_ZEROS )
-            NTERM_KLLDn = 2*NTERM_KLLD  - (NDOFL - NUM_KLLD_DIAG_ZEROS)
-
-            CALL LINK_MESSAGE('ALLOCATE SPARSE KLLDn ARRAYS')
-            CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
-
-            CALL LINK_MESSAGE('CONVERT SYM CRS KLLD TO NONSYM CRS KLLDn')
-            CALL CRS_SYM_TO_CRS_NONSYM ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, 'KLLDn', NTERM_KLLDn,                    &
-                                         I_KLLDn, J_KLLDn, KLLDn, 'Y' )
+            CALL PREPARE_KLLDN
 
          ELSE
 
             CALL SPARSE_MAT_DIAG_ZEROS ( 'MLL', NDOFL, NTERM_MLL, I_MLL, J_MLL, NUM_MLL_DIAG_ZEROS )
-            NTERM_MLLn = 2*NTERM_MLL  - (NDOFL - NUM_MLL_DIAG_ZEROS)
+            NTERM_MLLn = NONSYM_NTERM ( 'MLLn', NDOFL, NTERM_MLL, NUM_MLL_DIAG_ZEROS )
 
             CALL LINK_MESSAGE('ALLOCATE SPARSE MLLn ARRAYS')
             CALL ALLOCATE_SPARSE_MAT ( 'MLLn', NDOFL, NTERM_MLLn, SUBR_NAME )
@@ -265,18 +258,7 @@
 
          IF (SOL_NAME(1:8) == 'BUCKLING') THEN
 
-            CALL LINK_MESSAGE('ALLOCATE ARRAYS FOR NONSYM STORAGE OF KLLD')
-            NTERM_KLLDn = NTERM_KLLD
-            CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
-
-            CALL LINK_MESSAGE('GET VALUES FOR NONSYM FORM OF KLLD')
-            DO I=1,NDOFL+1
-               I_KLLDn(I) = I_KLLD(I)
-            ENDDO
-            DO J=1,NTERM_KLLDn
-               J_KLLDn(J) = J_KLLD(J)
-                 KLLDn(J) =   KLLD(J)
-            ENDDO
+            CALL PREPARE_KLLDN
 
          ELSE
 
@@ -429,46 +411,13 @@ m_lp: DO ITER = 1, N_MODES_ITER
                   CALL LINK_MESSAGE('REBUILD KLLD FROM CORRECTED UG_COL (STATSUB ITER=1)')
                   CALL DEALLOCATE_SPARSE_MAT ( 'KLLDn' )  ! LINK2 left KLLDn allocated; free before REBUILD+realloc
                   CALL REBUILD_KLLD_FROM_KGGD
-                  IF      (SPARSTOR == 'SYM   ') THEN
-                     CALL SPARSE_MAT_DIAG_ZEROS ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, NUM_KLLD_DIAG_ZEROS )
-                     NTERM_KLLDn = 2*NTERM_KLLD - (NDOFL - NUM_KLLD_DIAG_ZEROS)
-                     CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
-                     CALL CRS_SYM_TO_CRS_NONSYM ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, 'KLLDn', NTERM_KLLDn,          &
-                                                  I_KLLDn, J_KLLDn, KLLDn, 'Y' )
-                  ELSE IF (SPARSTOR == 'NONSYM') THEN
-                     NTERM_KLLDn = NTERM_KLLD
-                     CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
-                     DO I=1,NDOFL+1
-                        I_KLLDn(I) = I_KLLD(I)
-                     ENDDO
-                     DO J=1,NTERM_KLLDn
-                        J_KLLDn(J) = J_KLLD(J)
-                          KLLDn(J) =   KLLD(J)
-                     ENDDO
-                  ENDIF
+                  CALL PREPARE_KLLDN
                ENDIF
             ENDIF
             IF (ITER > 1) THEN
                CALL LINK_MESSAGE('REBUILD KLLD FROM CURRENT UG_COL (STATSUB)')
                CALL REBUILD_KLLD_FROM_KGGD
-               ! Redo KLLDn conversion / copy (mirrors the pre-loop SPARSTOR block for BUCKLING)
-               IF      (SPARSTOR == 'SYM   ') THEN
-                  CALL SPARSE_MAT_DIAG_ZEROS ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, NUM_KLLD_DIAG_ZEROS )
-                  NTERM_KLLDn = 2*NTERM_KLLD - (NDOFL - NUM_KLLD_DIAG_ZEROS)
-                  CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
-                  CALL CRS_SYM_TO_CRS_NONSYM ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, 'KLLDn', NTERM_KLLDn,             &
-                                               I_KLLDn, J_KLLDn, KLLDn, 'Y' )
-               ELSE IF (SPARSTOR == 'NONSYM') THEN
-                  NTERM_KLLDn = NTERM_KLLD
-                  CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
-                  DO I=1,NDOFL+1
-                     I_KLLDn(I) = I_KLLD(I)
-                  ENDDO
-                  DO J=1,NTERM_KLLDn
-                     J_KLLDn(J) = J_KLLD(J)
-                       KLLDn(J) =   KLLD(J)
-                  ENDDO
-               ENDIF
+               CALL PREPARE_KLLDN
             ENDIF
          ENDIF
 
@@ -816,6 +765,29 @@ m_lp: DO ITER = 1, N_MODES_ITER
 99001 FORMAT(1X,6(1ES14.6))
 
 ! **********************************************************************************************************************************
+
+   CONTAINS
+
+      SUBROUTINE PREPARE_KLLDN
+
+      IF (SPARSTOR == 'SYM') THEN
+         CALL SPARSE_MAT_DIAG_ZEROS ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, NUM_KLLD_DIAG_ZEROS )
+         NTERM_KLLDn = NONSYM_NTERM ( 'KLLDn', NDOFL, NTERM_KLLD, NUM_KLLD_DIAG_ZEROS )
+         CALL LINK_MESSAGE('ALLOCATE SPARSE KLLDn ARRAYS')
+         CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
+         CALL LINK_MESSAGE('CONVERT SYM CRS KLLD TO NONSYM CRS KLLDn')
+         CALL CRS_SYM_TO_CRS_NONSYM ( 'KLLD', NDOFL, NTERM_KLLD, I_KLLD, J_KLLD, KLLD, &
+                                      'KLLDn', NTERM_KLLDn, I_KLLDn, J_KLLDn, KLLDn, 'Y' )
+      ELSE IF (SPARSTOR == 'NONSYM') THEN
+         CALL LINK_MESSAGE('ALLOCATE ARRAYS FOR NONSYM STORAGE OF KLLD')
+         NTERM_KLLDn = NTERM_KLLD
+         CALL ALLOCATE_SPARSE_MAT ( 'KLLDn', NDOFL, NTERM_KLLDn, SUBR_NAME )
+         CALL LINK_MESSAGE('GET VALUES FOR NONSYM FORM OF KLLD')
+         I_KLLDn(:) = I_KLLD
+         J_KLLDn(:) = J_KLLD
+         KLLDn(:) = KLLD
+      ENDIF
+      END SUBROUTINE PREPARE_KLLDN
 
    END SUBROUTINE LINK4
 

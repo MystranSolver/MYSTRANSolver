@@ -49,7 +49,7 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, COMM, FATAL_ERR, KLL_SDIA, LINKNO, MBUG, NDOFL, NSUB,                       &
                                          NTERM_KLL, NTERM_PL, RESTART,  SOL_NAME, WARN_ERR
       USE CONSTANTS_1, ONLY           :  ZERO, ONE, TWO, TEN
-      USE PARAMS, ONLY                :  CRS_CCS, EPSERR, EPSIL, KLLRAT, RELINK3, RCONDK, SOLLIB, SUPWARN, SPARSE_FLAVOR
+      USE PARAMS, ONLY                :  CRS_CCS, EPSERR, EPSIL, KLLRAT, RELINK3, RCONDK, SOLLIB, SUPWARN, SPARSTOR, SPARSE_FLAVOR
       USE SPARSE_MATRICES, ONLY       :  I_KLL, J_KLL, KLL, I_PL, J_PL, PL
       USE LAPACK_DPB_MATRICES, ONLY   :  RES
       USE COL_VECS, ONLY              :  UL_COL, PL_COL
@@ -67,7 +67,7 @@
 
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_COL
       USE LAPACK_ADAPTERS, ONLY       :  FBS_LAPACK, SYM_MAT_DECOMP_LAPACK
-      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE, SYM_MAT_DECOMP_SPARSE
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE_FACTORED, SYM_MAT_DECOMP_SPARSE
       USE DATE_TIME_UTILS, ONLY       :  OURDAT, OURTIM, TIME_INIT
       USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE LAPACK_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_LAPACK_MAT, DEALLOCATE_LAPACK_MAT
@@ -76,6 +76,9 @@
       USE MATRIX_TEXT_OUTPUT, ONLY    :  WRITE_VECTOR
       USE TEMP_FILE_READERS, ONLY     :  READ_L1A
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, WRITE_L1A
+#ifdef MYSTRAN_ILP64
+      USE SPARSE_SOLVER_ADAPTERS, ONLY: SYM_MAT_DECOMP_LDLT_DIRECT, FBS_LDLT_DIRECT
+#endif
       IMPLICIT NONE
 
       CHARACTER, PARAMETER            :: CR13 = CHAR(13)   ! This causes a carriage return simulating the "+" action in a FORMAT
@@ -90,6 +93,9 @@
       INTEGER(LONG)                   :: IER_DECOMP        ! Overall error indicator
       INTEGER(LONG)                   :: ISUB              ! DO loop index for subcases
       INTEGER(LONG)                   :: INFO     = 0      ! Info output from some routine that has been called
+#ifdef MYSTRAN_ILP64
+      LOGICAL                         :: LDLT_WIDE
+#endif
       INTEGER(LONG)                   :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG), PARAMETER        :: P_LINKNO = 2      ! Prior LINK no's that should have run before this LINK can execute
@@ -195,12 +201,19 @@ sol_do:  DO
          ENDDO sol_do
       ENDIF
 
+#ifdef MYSTRAN_ILP64
+      LDLT_WIDE = .FALSE.
+#ifdef _STATIC_LDLT
+      LDLT_WIDE = SOLLIB == 'LDLT' .AND. SPARSTOR == 'NONSYM' .AND. NDOFL > 0 .AND. SOL_NAME(1:7) == 'STATICS'
+#endif
+#endif
 Factr:IF (SOLLIB == 'BANDED  ') THEN                       ! Use LAPACK
 
          CALL LINK_MESSAGE('MATRIX SOLVE: FACTOR KLL WITH LAPACK (BLAS THREAD TARGET = 1)')
          FLUSH(SC1)
          INFO = 0
-         CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, 'Y', KLLRAT, 'Y', RCONDK,      &
+         CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, &
+                                      'Y', KLLRAT, 'Y', RCONDK, &
                                       DEB_PRT, EQUED, KLL_SDIA, K_INORM, RCOND, EQUIL_SCALE_FACS, INFO )
 
       ELSE IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN
@@ -208,7 +221,15 @@ Factr:IF (SOLLIB == 'BANDED  ') THEN                       ! Use LAPACK
          IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
             SLU_INFO = 0
-            CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, SLU_INFO )
+#ifdef MYSTRAN_ILP64
+            IF (LDLT_WIDE) THEN
+               CALL SYM_MAT_DECOMP_LDLT_DIRECT ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, SLU_INFO )
+            ELSE
+#endif
+               CALL SYM_MAT_DECOMP_SPARSE ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, SLU_INFO )
+#ifdef MYSTRAN_ILP64
+            ENDIF
+#endif
 
          ELSE
 
@@ -279,7 +300,15 @@ Solve:DO ISUB = 1,NSUB
             IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                SLU_INFO = 0
-               CALL FBS_SPARSE ( SUBR_NAME, 'KLL', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, ISUB, DUM_COL, SLU_INFO )
+#ifdef MYSTRAN_ILP64
+               IF (LDLT_WIDE) THEN
+                  CALL FBS_LDLT_DIRECT ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, DUM_COL, SLU_INFO )
+               ELSE
+#endif
+                  CALL FBS_SPARSE_FACTORED ( SUBR_NAME, NDOFL, DUM_COL, SLU_INFO )
+#ifdef MYSTRAN_ILP64
+               ENDIF
+#endif
 
             ELSE
 
@@ -500,7 +529,8 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
       USE SPARSE_MATRICES, ONLY       :  SYM_KLL
       USE COL_VECS, ONLY              :  UL_COL, PL_COL
 
-      USE SPARSE_FULL_MULTIPLICATION, ONLY:  MATMULT_SFF
+      USE SPARSE_FULL_MULTIPLICATION, ONLY:  MATMULT_SFF, MATMULT_SFF_DIRECT
+      USE DEBUG_PARAMETERS, ONLY: DEBUG
       USE FULL_MATRIX_ALGEBRA, ONLY   :  MATADD_FFF
 
       IMPLICIT NONE
@@ -526,8 +556,12 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
    ! **********************************************************************************************************************************
    ! Calculate residual vector. First, multiply KLL x UL_COL and then add -PL_COL:
 
-      CALL MATMULT_SFF ( 'KLL', NDOFL, NDOFL, NTERM_KLL, SYM_KLL, I_KLL, J_KLL, KLL, 'UL_COL', NDOFL, 1, UL_COL, 'Y',             &
-                'KLL*UL_COL',  ONE, KU )
+      IF (DEBUG(82) == 1) THEN
+         CALL MATMULT_SFF ( 'KLL', NDOFL, NDOFL, NTERM_KLL, SYM_KLL, I_KLL, J_KLL, KLL, &
+                            'UL_COL', NDOFL, 1, UL_COL, 'Y', 'KLL*UL_COL', ONE, KU )
+      ELSE
+         CALL MATMULT_SFF_DIRECT ( NDOFL, NTERM_KLL, SYM_KLL, I_KLL, J_KLL, KLL, NDOFL, 1, UL_COL, ONE, KU )
+      ENDIF
       CALL MATADD_FFF  ( KU, PL_COL, NDOFL, 1, ALPHA, BETA, 0, RES )
 
 

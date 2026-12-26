@@ -38,7 +38,7 @@
 
 ! Allocate arrays for MYSTRAN sparse matrices
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFM, NDOFO, NDOFS, NDOFR, TOT_MB_MEM_ALLOC
@@ -106,8 +106,8 @@
       CHARACTER(6*BYTE)               :: NAME2             ! Array name (used for output error message)
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows for matrix NAME
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzero terms that will be in matrix NAME
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERMS          ! Number of nonzero terms that will be in matrix NAME
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
 
@@ -123,7 +123,8 @@
 
 
 ! **********************************************************************************************************************************
-      MB_ALLOCATED = (REAL(LONG)*REAL(NROWS + 1 + NTERMS) + REAL(DOUBLE)*REAL(NTERMS))/ONEPP6
+      MB_ALLOCATED = (STORAGE_SIZE(0_SPARSE_INDEX)/8)*(REAL(NROWS,DOUBLE)+1)
+      MB_ALLOCATED = (MB_ALLOCATED + (LONG+DOUBLE)*REAL(NTERMS,DOUBLE))/ONEPP6
       JERR = 0
 
 ! Write blank line to screen
@@ -194,9 +195,7 @@
          ELSE
             ALLOCATE (J_KGG(NTERMS),STAT=IERR)
             IF (IERR == 0) THEN
-               DO I=1,NTERMS
-                  J_KGG(I) = 0
-               ENDDO
+               J_KGG = 0
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
                WRITE(F06,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -214,9 +213,7 @@
          ELSE
             ALLOCATE (KGG(NTERMS),STAT=IERR)
             IF (IERR == 0) THEN
-               DO I=1,NTERMS
-                  KGG(I) = ZERO
-               ENDDO
+               KGG = ZERO
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
                WRITE(F06,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -256,9 +253,7 @@
          ELSE
             ALLOCATE (J_KGGD(NTERMS),STAT=IERR)
             IF (IERR == 0) THEN
-               DO I=1,NTERMS
-                  J_KGGD(I) = 0
-               ENDDO
+               J_KGGD = 0
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
                WRITE(F06,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -276,9 +271,7 @@
          ELSE
             ALLOCATE (KGGD(NTERMS),STAT=IERR)
             IF (IERR == 0) THEN
-               DO I=1,NTERMS
-                  KGGD(I) = ZERO
-               ENDDO
+               KGGD = ZERO
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
                WRITE(F06,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -516,13 +509,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFM == 0) .AND. (ALLOCATED(J_KGG))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KNN(I) = J_KGG(I)
-                  ENDDO
+                  J_KNN(:) = J_KGG(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KNN(I) = 0
-                  ENDDO
+                  J_KNN = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -543,13 +532,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFM == 0) .AND. (ALLOCATED(KGG))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KNN(I) = KGG(I)
-                  ENDDO
+                  KNN(:) = KGG(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KNN(I) = ZERO
-                  ENDDO
+                  KNN = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -784,13 +769,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFM == 0) .AND. (ALLOCATED(J_KGGD))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KNND(I) = J_KGGD(I)
-                  ENDDO
+                  J_KNND(:) = J_KGGD(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KNND(I) = 0
-                  ENDDO
+                  J_KNND = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -811,13 +792,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFM == 0) .AND. (ALLOCATED(KGGD))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KNND(I) = KGGD(I)
-                  ENDDO
+                  KNND(:) = KGGD(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KNND(I) = ZERO
-                  ENDDO
+                  KNND = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -1842,13 +1819,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFS == 0) .AND. (ALLOCATED(J_KNN))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KFF(I) = J_KNN(I)
-                  ENDDO
+                  J_KFF(:) = J_KNN(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KFF(I) = 0
-                  ENDDO
+                  J_KFF = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -1869,13 +1842,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFS == 0) .AND. (ALLOCATED(KNN))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KFF(I) = KNN(I)
-                  ENDDO
+                  KFF(:) = KNN(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KFF(I) = ZERO
-                  ENDDO
+                  KFF = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -2235,13 +2204,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFS == 0) .AND. (ALLOCATED(J_KNND))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KFFD(I) = J_KNND(I)
-                  ENDDO
+                  J_KFFD(:) = J_KNND(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KFFD(I) = 0
-                  ENDDO
+                  J_KFFD = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -2262,13 +2227,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFS == 0) .AND. (ALLOCATED(KNND))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KFFD(I) = KNND(I)
-                  ENDDO
+                  KFFD(:) = KNND(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KFFD(I) = ZERO
-                  ENDDO
+                  KFFD = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -3293,13 +3254,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFO == 0) .AND. (ALLOCATED(J_KFF))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KAA(I) = J_KFF(I)
-                  ENDDO
+                  J_KAA(:) = J_KFF(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KAA(I) = 0
-                  ENDDO
+                  J_KAA = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -3320,13 +3277,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFO == 0) .AND. (ALLOCATED(KFF))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KAA(I) = KFF(I)
-                  ENDDO
+                  KAA(:) = KFF(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KAA(I) = ZERO
-                  ENDDO
+                  KAA = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -3562,13 +3515,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFO == 0) .AND. (ALLOCATED(J_KFFD))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KAAD(I) = J_KFFD(I)
-                  ENDDO
+                  J_KAAD(:) = J_KFFD(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KAAD(I) = 0
-                  ENDDO
+                  J_KAAD = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -3589,13 +3538,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFO == 0) .AND. (ALLOCATED(KFFD))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KAAD(I) = KFFD(I)
-                  ENDDO
+                  KAAD(:) = KFFD(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KAAD(I) = ZERO
-                  ENDDO
+                  KAAD = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -4310,13 +4255,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFR == 0) .AND. (ALLOCATED(J_KAA))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KLL(I) = J_KAA(I)
-                  ENDDO
+                  J_KLL(:) = J_KAA(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KLL(I) = 0
-                  ENDDO
+                  J_KLL = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -4337,13 +4278,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFR == 0) .AND. (ALLOCATED(KAA))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KLL(I) = KAA(I)
-                  ENDDO
+                  KLL(:) = KAA(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KLL(I) = ZERO
-                  ENDDO
+                  KLL = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -4367,7 +4304,7 @@
                IF ((NDOFR == 0) .AND. (ALLOCATED(I_KAA))) THEN
                   WRITE(SC1,12345,ADVANCE='NO') NAME1, NROWS+1, CR13
                   DO I=1,NROWS+1
-                     I_KLLs(I) = I_KAA(I)
+                     I_KLLs(I) = INT(I_KAA(I),LONG)
                   ENDDO
                ELSE
                   DO I=1,NROWS+1
@@ -4600,13 +4537,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFR == 0) .AND. (ALLOCATED(J_KAAD))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     J_KLLD(I) = J_KAAD(I)
-                  ENDDO
+                  J_KLLD(:) = J_KAAD(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     J_KLLD(I) = 0
-                  ENDDO
+                  J_KLLD = 0
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -4627,13 +4560,9 @@
             IF (IERR == 0) THEN
                IF ((NDOFR == 0) .AND. (ALLOCATED(KAAD))) THEN
                   WRITE(SC1,22345,ADVANCE='NO') NAME1, NTERMS, CR13
-                  DO I=1,NTERMS
-                     KLLD(I) = KAAD(I)
-                  ENDDO
+                  KLLD(:) = KAAD(:NTERMS)
                ELSE
-                  DO I=1,NTERMS
-                     KLLD(I) = ZERO
-                  ENDDO
+                  KLLD = ZERO
                ENDIF
             ELSE
                WRITE(ERR,991) MB_ALLOCATED,NAME1,SUBR_NAME,IERR
@@ -7065,7 +6994,7 @@
 
 12345 FORMAT(7X,'Equate ',A5,' with ',I8,' rows ',A)
 
-22345 FORMAT(7X,'Equate ',A5,' with ',I8,' terms',A)
+22345 FORMAT(7X,'Equate ',A5,' with ',I0,' terms',A)
 
 ! **********************************************************************************************************************************
 

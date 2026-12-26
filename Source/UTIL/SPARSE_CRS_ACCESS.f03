@@ -26,6 +26,8 @@
 
    MODULE SPARSE_CRS_ACCESS
 
+   USE PENTIUM_II_KIND, ONLY : SPARSE_INDEX
+
    IMPLICIT NONE
 
    PRIVATE
@@ -39,7 +41,7 @@
 ! Gets col number COL_NUM from a matrix in sparse (compressed row storage) format described by I_MATIN, J_MATIN, MATIN
 ! arrays, multiplies it by BETA, and puts result into array OUT_VEC. Sets NULL_COL to 'Y' if result is null.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -54,13 +56,14 @@
       CHARACTER(1*BYTE),INTENT(OUT)   :: NULL_COL          ! = 'Y' if OUT_VEC is null
 
       INTEGER(LONG), INTENT(IN )      :: NROWS             ! No. rows in MATIN
-      INTEGER(LONG), INTENT(IN )      :: NTERM             ! No. terms in MATIN
-      INTEGER(LONG), INTENT(IN )      :: I_MATIN(NROWS+1)  ! Starting locations in MATIN for each row
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM             ! No. terms in MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_MATIN(NROWS+1)  ! Starting locations in MATIN for each row
       INTEGER(LONG), INTENT(IN )      :: J_MATIN(NTERM)    ! Col numbers for terms in MATIN
       INTEGER(LONG), INTENT(IN )      :: NCOLS             ! No. cols in MATIN
       INTEGER(LONG), INTENT(IN )      :: COL_NUM           ! Col number for the col to get in MATIN
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
-      INTEGER(LONG)                   :: NUM_TERMS_IN_ROW  ! No. terms in a row of MATIN. Each term will be checked to see if it
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J,K  ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: NUM_TERMS_IN_ROW  ! No. terms in a row of MATIN. Each term will be checked to see if it
 !                                                            belongs to col number COL_NUM
 
 
@@ -125,7 +128,7 @@
 ! Gets a row (ROW_NUM) from a matrix in sparse (compressed row storage) format described by I_MATIN, J_MATIN, MATIN
 ! arrays, multiplies it by BETA, and puts result into array OUT_VEC. Sets NULL_ROW to 'Y' if result is null.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -141,12 +144,12 @@
 
       INTEGER(LONG), INTENT(IN )      :: NCOLS             ! No. cols in MATIN
       INTEGER(LONG), INTENT(IN )      :: NROWS             ! No. rows in MATIN
-      INTEGER(LONG), INTENT(IN )      :: NTERM             ! No. terms in MATIN
-      INTEGER(LONG), INTENT(IN )      :: I_MATIN(NROWS+1)  ! Starting locations in MATIN for each row
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM             ! No. terms in MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_MATIN(NROWS+1)  ! Starting locations in MATIN for each row
       INTEGER(LONG), INTENT(IN )      :: J_MATIN(NTERM)    ! Col numbers for terms in MATIN
       INTEGER(LONG), INTENT(IN )      :: ROW_NUM           ! Row number for the row to get in MATIN
-      INTEGER(LONG)                   :: J,K               ! DO loop indices or counters
-      INTEGER(LONG)                   :: NUM_TERMS_IN_ROW  ! No. terms in row ROW_NUM of MATIN
+      INTEGER(SPARSE_INDEX)           :: J,K  ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: NUM_TERMS_IN_ROW  ! No. terms in row ROW_NUM of MATIN
 
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERM)      ! Nonzero terms in matrix MATIN
@@ -202,7 +205,7 @@
 
 ! Given a row/col index, gets the real value from a sparse CRS matrix
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -217,14 +220,14 @@
       CHARACTER(LEN=*), INTENT(IN )   :: MATIN_NAME        ! Name of input matrix MATIN
 
       INTEGER(LONG), INTENT(IN)       :: N                 ! Row/col size of MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzero terms in sparse matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of nonzero terms in sparse matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: IROW              ! Row index of the term to retrieve from sparse MATIN
       INTEGER(LONG), INTENT(IN)       :: JCOL              ! Col index of the term to retrieve from sparse MATIN
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(N+1)      ! Indices of the beginning terms in each row for MATIN values
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(N+1)      ! Indices of the beginning terms in each row for MATIN values
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERMS)   ! Col numbers of nonzero term in MATIN
-      INTEGER(LONG)                   :: NUM_TERMS_IN_ROW  ! No. terms in row IROW of MATIN
-      INTEGER(LONG)                   :: J                 ! DO loop index
-      INTEGER(LONG)                   :: K                 ! Counter
+      INTEGER(SPARSE_INDEX)           :: NUM_TERMS_IN_ROW  ! No. terms in row IROW of MATIN
+      INTEGER(SPARSE_INDEX)           :: J                 ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: K                 ! Counter
 
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERMS)     ! Real vals in sparse matrix MATIN
@@ -284,7 +287,7 @@
 ! ROW_AT_COLJ_BEG is an array that gives, for each col of sparse CRS input matrix A, the start row no. of nonzero terms in that col.
 ! ROW_AT_COLJ_END is an array that gives, for each col of sparse CRS input matrix A, the last  row no. of nonzero terms in that col.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -296,16 +299,17 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'ROW_AT_COLJ_BEGEND'
       CHARACTER(LEN=*), INTENT(IN )   :: NAME                  ! Name of input matrix A
 
-      INTEGER(LONG), INTENT(IN )      :: NTERM                 ! No. terms in MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: NTERM                 ! No. terms in MATIN
       INTEGER(LONG), INTENT(IN )      :: NROWS                 ! No. rows in MATIN
       INTEGER(LONG), INTENT(IN )      :: NCOLS                 ! No. cols in MATIN
-      INTEGER(LONG), INTENT(IN )      :: I_A(NROWS+1)          ! I_A(i+1) - I_A(i) is no. terms in row i of matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN )      :: I_A(NROWS+1)          ! I_A(i+1) - I_A(i) is no. terms in row i of matrix A
       INTEGER(LONG), INTENT(IN )      :: J_A(NTERM)            ! Array of column numbers for matrix A
       INTEGER(LONG), INTENT(OUT)      :: ROW_AT_COLJ_BEG(NCOLS)! jth term is row number in MATIN where col j nonzeros begin
       INTEGER(LONG), INTENT(OUT)      :: ROW_AT_COLJ_END(NCOLS)! jth term is row number in MATIN where col j nonzeros end
       INTEGER(LONG)                   :: COL_NUM               ! A column number from J_MATIN
-      INTEGER(LONG)                   :: I,J,K                 ! DO loop indices or counters
-      INTEGER(LONG)                   :: NTERM_ROW_I           ! Number of terms in matrix A row I
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J,K  ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: NTERM_ROW_I           ! Number of terms in matrix A row I
 
 
 
@@ -364,7 +368,7 @@
 ! Counts terms in sparse compressed row (CRS) storage format matrices that are on, or above, the diagonal. Used to get the number
 ! of terms from a matrix stored as sparse nonsym that will be in the same matrix stored as sparse sym.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -375,11 +379,12 @@
       CHARACTER(LEN=*), INTENT(IN)    :: MATIN_NAME          ! Name of input matrix
 
       INTEGER(LONG), INTENT(IN)       :: NROWS               ! Number of rows in input matrix, MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERM_IN            ! Number of nonzero terms in input matrix, MATIN
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(NROWS+1)    ! I_MATIN(I+1) - I_MATIN(I) are the number of nonzeros in MATIN row I
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_IN            ! Number of nonzero terms in input matrix, MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(NROWS+1)    ! I_MATIN(I+1) - I_MATIN(I) are the number of nonzeros in MATIN row I
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERM_IN)   ! Col numbers for nonzero terms in MATIN
-      INTEGER(LONG), INTENT(OUT)      :: NTERM_OUT           ! Number of nonzero terms in output matrix, MATOUT
-      INTEGER(LONG)                   :: I,K                 ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: NTERM_OUT           ! Number of nonzero terms in output matrix, MATOUT
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices or counters
 
 
 
@@ -415,7 +420,7 @@
 
 ! Determines the number of zero diagonal terms in an input matrix that is stored in compressed row storage format (CRS format)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -428,14 +433,15 @@
       CHARACTER( 1*BYTE)              :: FND_DIAG_TERM='x'  ! If 'Y' we found a diag term in a row of matrix NAME
 
       INTEGER(LONG), INTENT(IN)       :: NROWS_A            ! Number of rows in input matrix A
-      INTEGER(LONG), INTENT(IN)       :: NTERM_A            ! Number of nonzero terms in input matrix A
-      INTEGER(LONG), INTENT(IN)       :: I_A(NROWS_A+1)     ! Array of row no's for terms in input matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_A            ! Number of nonzero terms in input matrix A
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_A(NROWS_A+1)     ! Array of row no's for terms in input matrix A
       INTEGER(LONG), INTENT(IN)       :: J_A(NTERM_A)       ! Array of col no's for terms in input matrix A
-      INTEGER(LONG)                   :: A_NTERM_ROW_I      ! Number of terms in row I of matrix A
-      INTEGER(LONG)                   :: A_ROW_BEG          ! Index into array I_A where a row of matrix A begins
-      INTEGER(LONG)                   :: A_ROW_END          ! Index into array I_A where a row of matrix A ends
+      INTEGER(SPARSE_INDEX)           :: A_NTERM_ROW_I      ! Number of terms in row I of matrix A
+      INTEGER(SPARSE_INDEX)           :: A_ROW_BEG          ! Index into array I_A where a row of matrix A begins
+      INTEGER(SPARSE_INDEX)           :: A_ROW_END          ! Index into array I_A where a row of matrix A ends
       INTEGER(LONG), INTENT(OUT)      :: NUM_A_DIAG_ZEROS   ! Number of zero diagonal terms in input matrix A
-      INTEGER(LONG)                   :: I,K                ! DO loop indices
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices
       INTEGER(LONG)                   :: ZERO_DIAGS(NROWS_A)! Row numbers where there are zero diag terms
 
 

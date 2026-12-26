@@ -16,7 +16,7 @@ static int starts_with(const char *s, const char *pre) {
 }
 
 ldlt_status ldlt_read_mm_symmetric(const char *path, int32_t *n_out,
-                                   int32_t **Ap_out, int32_t **Ai_out, double **Ax_out)
+                                   ldlt_offset **Ap_out, int32_t **Ai_out, double **Ax_out)
 {
     FILE *f = fopen(path, "r");
     if (!f) return LDLT_ERR_INPUT;
@@ -51,7 +51,7 @@ ldlt_status ldlt_read_mm_symmetric(const char *path, int32_t *n_out,
     int32_t *order = (int32_t*)ldlt_alloc_array(cap, sizeof(int32_t));
     int32_t *order2 = (int32_t*)ldlt_alloc_array(cap, sizeof(int32_t));
     int32_t *count = (int32_t*)ldlt_calloc_array((size_t)N + 2, sizeof(int32_t));
-    int32_t *Ap = (int32_t*)ldlt_calloc_array((size_t)N + 1, sizeof(int32_t));
+    ldlt_offset *Ap = ldlt_calloc_array((size_t)N + 1, sizeof(*Ap));
     int32_t *Ai = NULL;
     double *Ax = NULL;
     ldlt_status st = LDLT_ERR_NOMEM;

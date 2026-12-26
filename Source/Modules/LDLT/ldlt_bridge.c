@@ -45,8 +45,9 @@ extern int openblas_get_num_procs(void);
 typedef struct
 {
     ldlt_symbolic *symbolic;
-    int32_t n, nnz;
-    int32_t *ap, *ai;
+    int32_t n;
+    ldlt_offset nnz, *ap;
+    int32_t *ai;
     int refs;
 } mys_analysis;
 
@@ -87,19 +88,24 @@ void mys_ldlt_free(void **handle)
     }
 }
 
-static int validate_matrix(int32_t n, int32_t nnz, const int32_t *ap,
+static int validate_matrix(int32_t n, ldlt_offset nnz, const ldlt_offset *ap,
                            const int32_t *ai, const double *ax)
 {
-    if (n < 1 || nnz < 1 || nnz == INT32_MAX || !ap || !ai || !ax)
+    if (n < 1 || nnz < 1 || nnz == LDLT_OFFSET_MAX || !ap || !ai || !ax ||
+        (uint64_t)nnz > SIZE_MAX / sizeof(*ax) ||
+        (uint64_t)n + 1 > SIZE_MAX / sizeof(*ap))
         return MYS_LDLT_INPUT;
     if (ap[0] != 1 || ap[n] != nnz + 1)
         return MYS_LDLT_INPUT;
     for (int32_t i = 0; i < n; ++i)
     {
-        if (ap[i] < 1 || ap[i] > ap[i + 1] || ap[i + 1] > nnz + 1)
+        if (ap[i] > ap[i + 1] || ap[i + 1] > nnz + 1 || ap[i + 1] - ap[i] > n)
             return MYS_LDLT_INPUT;
+    }
+    for (int32_t i = 0; i < n; ++i)
+    {
         int32_t last = 0;
-        for (int32_t k = ap[i] - 1; k < ap[i + 1] - 1; ++k)
+        for (ldlt_offset k = ap[i] - 1; k < ap[i + 1] - 1; ++k)
         {
             if (ai[k] <= last || ai[k] > n)
                 return MYS_LDLT_INPUT;
@@ -111,10 +117,10 @@ static int validate_matrix(int32_t n, int32_t nnz, const int32_t *ap,
     return MYS_LDLT_OK;
 }
 
-static int symmetric_pattern(int32_t n, const int32_t *ap, const int32_t *ai,
+static int symmetric_pattern(int32_t n, const ldlt_offset *ap, const int32_t *ai,
                              const double *ax)
 {
-    int32_t *next = malloc((size_t)n * sizeof(*next));
+    ldlt_offset *next = malloc((size_t)n * sizeof(*next));
     if (!next)
         return MYS_LDLT_NOMEM;
     for (int32_t i = 0; i < n; ++i)
@@ -122,9 +128,10 @@ static int symmetric_pattern(int32_t n, const int32_t *ap, const int32_t *ai,
     int status = MYS_LDLT_OK;
     for (int32_t i = 0; i < n && status == MYS_LDLT_OK; ++i)
     {
-        for (int32_t k = ap[i] - 1; k < ap[i + 1] - 1; ++k)
+        for (ldlt_offset k = ap[i] - 1; k < ap[i + 1] - 1; ++k)
         {
-            int32_t j = ai[k] - 1, q = next[j];
+            int32_t j = ai[k] - 1;
+            ldlt_offset q = next[j];
             if (q >= ap[j + 1] - 1 || ai[q] != i + 1)
             {
                 status = MYS_LDLT_UNSYMMETRIC;
@@ -144,7 +151,7 @@ static int symmetric_pattern(int32_t n, const int32_t *ap, const int32_t *ai,
 }
 
 #if LDLT_HAVE_METIS
-static int group_order(int32_t n, const int32_t *ap, const int32_t *ai,
+static int group_order(int32_t n, const ldlt_offset *ap, const int32_t *ai,
                        const int32_t *map, int32_t **out)
 {
     int32_t ng = 0;
@@ -160,18 +167,13 @@ static int group_order(int32_t n, const int32_t *ap, const int32_t *ai,
     int32_t *members = malloc((size_t)n * sizeof(*members));
     size_t *next = malloc((size_t)ng * sizeof(*next));
     int32_t *mark = malloc((size_t)ng * sizeof(*mark));
-    size_t cap = (size_t)ap[n] + 1;
-    idx_t *eu = malloc(cap * sizeof(*eu)), *ev = malloc(cap * sizeof(*ev));
-    size_t *degree = calloc((size_t)ng + 1, sizeof(*degree));
-    size_t *pos = malloc(((size_t)ng + 1) * sizeof(*pos));
     idx_t *xadj = malloc(((size_t)ng + 1) * sizeof(*xadj));
     idx_t *perm = malloc((size_t)ng * sizeof(*perm));
     idx_t *iperm = malloc((size_t)ng * sizeof(*iperm));
     idx_t *adj = NULL;
     int32_t *p = NULL;
     int status = MYS_LDLT_NOMEM;
-    if (!weight || !start || !members || !next || !mark || !eu || !ev ||
-        !degree || !pos || !xadj || !perm || !iperm)
+    if (!weight || !start || !members || !next || !mark || !xadj || !perm || !iperm)
         goto done;
 
     for (int32_t j = 0; j < n; ++j)
@@ -188,66 +190,77 @@ static int group_order(int32_t n, const int32_t *ap, const int32_t *ai,
         }
         start[g + 1] += start[g];
         next[g] = start[g];
-        mark[g] = -1;
     }
     for (int32_t j = 0; j < n; ++j)
         members[next[map[j]]++] = j;
-    size_t ne = 0;
+    /* Count unique neighbors directly from the validated symmetric CRS. */
     for (int32_t g = 0; g < ng; ++g)
+        mark[g] = -1;
+    idx_t w = 0;
+    for (int32_t g = 0; g < ng; ++g)
+    {
+        xadj[g] = w;
         for (size_t m = start[g]; m < start[g + 1]; ++m)
         {
             int32_t j = members[m];
-            for (int32_t k = ap[j]; k < ap[j + 1]; ++k)
+            for (ldlt_offset k = ap[j] - 1; k < ap[j + 1] - 1; ++k)
             {
-                int32_t h = map[ai[k]];
-                if (h != g && mark[h] != g)
+                int32_t h = map[ai[k] - 1];
+                if (h == g || mark[h] == g)
+                    continue;
+                mark[h] = g;
+                if (w == IDX_MAX)
                 {
-                    mark[h] = g;
-                    eu[ne] = g;
-                    ev[ne++] = h;
+                    status = MYS_LDLT_ORDERING;
+                    goto done;
                 }
+                ++w;
             }
         }
-    if (ne > (size_t)IDX_MAX / 2)
-    {
-        status = MYS_LDLT_ORDERING;
-        goto done;
     }
-    adj = malloc((2 * ne + 1) * sizeof(*adj));
+    xadj[ng] = w;
+    if ((uint64_t)w > SIZE_MAX / sizeof(*adj))
+        goto done;
+    adj = malloc((size_t)(w > 0 ? w : 1) * sizeof(*adj));
     if (!adj)
         goto done;
-    for (size_t e = 0; e < ne; ++e)
-    {
-        ++degree[eu[e] + 1];
-        ++degree[ev[e] + 1];
-    }
+
+    /* Insert both directions in upper-triangle encounter order so METIS sees
+       the same neighbor order as before, without a duplicate edge list. */
     for (int32_t g = 0; g < ng; ++g)
-        degree[g + 1] += degree[g];
-    memcpy(pos, degree, ((size_t)ng + 1) * sizeof(*pos));
-    for (size_t e = 0; e < ne; ++e)
     {
-        adj[pos[eu[e]]++] = ev[e];
-        adj[pos[ev[e]]++] = eu[e];
-    }
-    for (int32_t g = 0; g < ng; ++g)
         mark[g] = -1;
-    size_t w = 0;
+        next[g] = (size_t)xadj[g];
+    }
     for (int32_t g = 0; g < ng; ++g)
     {
-        xadj[g] = (idx_t)w;
-        for (size_t e = degree[g]; e < degree[g + 1]; ++e)
+        for (size_t e = (size_t)xadj[g]; e < next[g]; ++e)
+            mark[adj[e]] = g;
+        for (size_t m = start[g]; m < start[g + 1]; ++m)
         {
-            idx_t h = adj[e];
-            if (mark[h] != g)
+            int32_t j = members[m];
+            for (ldlt_offset k = ap[j] - 1; k < ap[j + 1] - 1; ++k)
             {
+                int32_t i = ai[k] - 1;
+                if (i < j)
+                    continue;
+                int32_t h = map[i];
+                if (h == g || mark[h] == g)
+                    continue;
                 mark[h] = g;
-                adj[w++] = h;
+                adj[next[g]++] = h;
+                adj[next[h]++] = g;
             }
         }
     }
-    xadj[ng] = (idx_t)w;
+    free(next);
+    next = NULL;
+    free(mark);
+    mark = NULL;
     idx_t nv = ng;
-    if (METIS_NodeND(&nv, xadj, adj, weight, NULL, perm, iperm) != METIS_OK)
+    if (ng == 1)
+        perm[0] = 0;
+    else if (METIS_NodeND(&nv, xadj, adj, weight, NULL, perm, iperm) != METIS_OK)
     {
         status = MYS_LDLT_ORDERING;
         goto done;
@@ -267,10 +280,6 @@ done:
     free(members);
     free(next);
     free(mark);
-    free(eu);
-    free(ev);
-    free(degree);
-    free(pos);
     free(xadj);
     free(perm);
     free(iperm);
@@ -279,13 +288,13 @@ done:
 }
 #endif
 
-static double entry(int32_t row, int32_t col, const int32_t *ap,
+static double entry(int32_t row, int32_t col, const ldlt_offset *ap,
                     const int32_t *ai, const double *ax)
 {
-    int32_t lo = ap[row] - 1, hi = ap[row + 1] - 1;
+    ldlt_offset lo = ap[row] - 1, hi = ap[row + 1] - 1;
     while (lo < hi)
     {
-        int32_t mid = lo + (hi - lo) / 2;
+        ldlt_offset mid = lo + (hi - lo) / 2;
         if (ai[mid] < col + 1)
             lo = mid + 1;
         else
@@ -294,7 +303,7 @@ static double entry(int32_t row, int32_t col, const int32_t *ap,
     return lo < ap[row + 1] - 1 && ai[lo] == col + 1 ? ax[lo] : 0.0;
 }
 
-static int check_pivots(mys_factor *f, const int32_t *ap, const int32_t *ai,
+static int check_pivots(mys_factor *f, const ldlt_offset *ap, const int32_t *ai,
                         const double *ax, double maxratio, mys_ldlt_info *out)
 {
     ldlt_factor_info info;
@@ -377,7 +386,7 @@ static int check_pivots(mys_factor *f, const int32_t *ap, const int32_t *ai,
     return MYS_LDLT_OK;
 }
 
-int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai,
+int mys_ldlt_factor(int32_t n, ldlt_offset nnz, const ldlt_offset *ap, const int32_t *ai,
                     const double *ax, int32_t nmap, const int32_t *map,
                     int32_t nthreads, double maxratio, void **handle, mys_ldlt_info *info)
 {
@@ -395,28 +404,25 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
     if (status != MYS_LDLT_OK)
         return status;
 
-    int32_t nl = 0;
+    ldlt_offset nl = 0;
     for (int32_t j = 0; j < n; ++j)
-        for (int32_t k = ap[j] - 1; k < ap[j + 1] - 1; ++k)
+        for (ldlt_offset k = ap[j] - 1; k < ap[j + 1] - 1; ++k)
             if (ai[k] >= j + 1)
                 ++nl;
-    int32_t *lp = malloc(((size_t)n + 1) * sizeof(*lp));
+    ldlt_offset *lp = malloc(((size_t)n + 1) * sizeof(*lp));
     int32_t *li = malloc((size_t)nl * sizeof(*li)), *perm = NULL;
-    double *lx = malloc((size_t)nl * sizeof(*lx));
+    double *lx = NULL;
     mys_factor *f = calloc(1, sizeof(*f));
     status = MYS_LDLT_NOMEM;
-    if (!lp || !li || !lx || !f)
+    if (!lp || !li || !f)
         goto fail;
     nl = 0;
     for (int32_t j = 0; j < n; ++j)
     {
         lp[j] = nl;
-        for (int32_t k = ap[j] - 1; k < ap[j + 1] - 1; ++k)
+        for (ldlt_offset k = ap[j] - 1; k < ap[j + 1] - 1; ++k)
             if (ai[k] >= j + 1)
-            {
-                li[nl] = ai[k] - 1;
-                lx[nl++] = ax[k];
-            }
+                li[nl++] = ai[k] - 1;
     }
     lp[n] = nl;
     ldlt_options options;
@@ -441,6 +447,8 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
         f->analysis = cache;
         ++cache->refs;
         info->reused = 1;
+        free(lp); lp = NULL;
+        free(li); li = NULL;
     }
     else
     {
@@ -453,7 +461,7 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
 #if LDLT_HAVE_METIS
         if (nmap == n)
         {
-            status = group_order(n, lp, li, map, &perm);
+            status = group_order(n, ap, ai, map, &perm);
             if (status != MYS_LDLT_OK)
                 goto fail;
             options.ordering = LDLT_ORDER_USER;
@@ -462,6 +470,7 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
         }
 #endif
         ldlt_status st = ldlt_analyze(n, lp, li, &options, &f->analysis->symbolic);
+        free(perm); perm = NULL;
         info->library_status = st;
         if (st != LDLT_OK)
         {
@@ -477,6 +486,19 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
         ++cache->refs;
     }
     options.user_perm = NULL;
+    lx = malloc((size_t)nl * sizeof(*lx));
+    if (!lx)
+    {
+        status = MYS_LDLT_NOMEM;
+        goto fail;
+    }
+    ldlt_offset p = 0;
+    for (int32_t j = 0; j < n; ++j)
+    {
+        ldlt_offset first = ap[j + 1] - 1 - (f->analysis->ap[j + 1] - f->analysis->ap[j]);
+        for (ldlt_offset k = first; k < ap[j + 1] - 1; ++k)
+            lx[p++] = ax[k];
+    }
     ldlt_status st = ldlt_factorize(f->analysis->symbolic, f->analysis->ap,
                                     f->analysis->ai, lx, &options, &f->numeric);
     info->library_status = st;
@@ -489,10 +511,7 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
     if (status != MYS_LDLT_OK)
         goto fail;
     *handle = f;
-    free(lp);
-    free(li);
     free(lx);
-    free(perm);
     return MYS_LDLT_OK;
 fail:
     if (f)
@@ -508,7 +527,7 @@ fail:
     return status;
 }
 
-static int residual(int32_t n, const int32_t *ap, const int32_t *ai, const double *ax,
+static int residual(int32_t n, const ldlt_offset *ap, const int32_t *ai, const double *ax,
                     const double *b, const double *x, double *r, double *backward_error)
 {
     long double rn = 0, an = 0, xn = 0, bn = 0, componentwise = 0;
@@ -522,7 +541,7 @@ static int residual(int32_t n, const int32_t *ap, const int32_t *ai, const doubl
     for (int32_t i = 0; i < n; ++i)
     {
         long double sum = 0, rownorm = 0, denom = fabsl(b[i]);
-        for (int32_t k = ap[i] - 1; k < ap[i + 1] - 1; ++k)
+        for (ldlt_offset k = ap[i] - 1; k < ap[i + 1] - 1; ++k)
         {
             long double term = (long double)ax[k] * x[ai[k] - 1];
             sum += term;
@@ -544,14 +563,16 @@ static int residual(int32_t n, const int32_t *ap, const int32_t *ai, const doubl
     return normwise <= 1e-10L && componentwise <= 1e-8L ? MYS_LDLT_OK : MYS_LDLT_RESIDUAL;
 }
 
-int mys_ldlt_solve(void *handle, const int32_t *ap, const int32_t *ai,
+int mys_ldlt_solve(void *handle, const ldlt_offset *ap, const int32_t *ai,
                    const double *ax, double *b, double *backward_error)
 {
-    if (!handle || !ap || !ai || !ax || !b || !backward_error)
+    if (!backward_error)
+        return MYS_LDLT_INPUT;
+    *backward_error = INFINITY;
+    if (!handle || !ap || !ai || !ax || !b)
         return MYS_LDLT_INPUT;
     mys_factor *f = handle;
     int32_t n = f->analysis->n;
-    *backward_error = INFINITY;
     for (int32_t i = 0; i < n; ++i)
         if (!isfinite(b[i]))
             return MYS_LDLT_NUMERIC;
@@ -589,7 +610,7 @@ done:
 
 #else
 
-int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai,
+int mys_ldlt_factor(int32_t n, ldlt_offset nnz, const ldlt_offset *ap, const int32_t *ai,
                     const double *ax, int32_t nmap, const int32_t *map,
                     int32_t nthreads, double maxratio, void **handle, mys_ldlt_info *info)
 {
@@ -607,7 +628,7 @@ int mys_ldlt_factor(int32_t n, int32_t nnz, const int32_t *ap, const int32_t *ai
     return MYS_LDLT_UNAVAILABLE;
 }
 
-int mys_ldlt_solve(void *handle, const int32_t *ap, const int32_t *ai,
+int mys_ldlt_solve(void *handle, const ldlt_offset *ap, const int32_t *ai,
                    const double *ax, double *b, double *backward_error)
 {
     (void)handle;

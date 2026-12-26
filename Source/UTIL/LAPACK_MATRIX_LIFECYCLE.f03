@@ -199,7 +199,7 @@
             FATAL_ERR = FATAL_ERR + 1
             JERR = JERR + 1
          ELSE
-            MB_ALLOCATED = REAL(LONG*NROWS)/ONEPP6
+            MB_ALLOCATED = REAL(LONG,DOUBLE)*REAL(NROWS,DOUBLE)/ONEPP6
             ALLOCATE (IWORK(NROWS),STAT=IERR)
             IF (IERR == 0) THEN
                DO I=1,NROWS
@@ -221,7 +221,7 @@
             FATAL_ERR = FATAL_ERR + 1
             JERR = JERR + 1
          ELSE
-            MB_ALLOCATED = REAL(BYTE*NROWS)/ONEPP6
+            MB_ALLOCATED = REAL(BYTE,DOUBLE)*REAL(NROWS,DOUBLE)/ONEPP6
             ALLOCATE (SELECT(NROWS),STAT=IERR)
             IF (IERR == 0) THEN
                DO I=1,NROWS

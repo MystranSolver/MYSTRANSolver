@@ -47,7 +47,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFL, NDOFR,                                                    &
                                          NTERM_DLR, NTERM_PHIZL, NTERM_PHIZL1, NTERM_PHIZL2 , NTERM_MLL, NTERM_MLR, NTERM_MRL,     &
@@ -80,10 +80,11 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'CALC_PHIZL'
 
       INTEGER(LONG)                   :: AROW_MAX_TERMS    ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J               ! DO loop indices
-      INTEGER(LONG)                   :: NTERM_CRS1        ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2        ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3        ! Number of terms in matrix CRS3
+      INTEGER(LONG)                   :: J
+      INTEGER(SPARSE_INDEX)           :: I  ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2        ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3        ! Number of terms in matrix CRS3
 
 
       REAL(DOUBLE)                    :: DUM1(NDOFL,NVEC)  ! Intermediate matrix
@@ -250,22 +251,22 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  FILE_NAM_MAXLEN, WRT_ERR, ERR, F06, SCR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, KLL_SDIA, NDOFR, NDOFL, NTERM_DLR,              &
-                                         NTERM_PHIZL1, NTERM_KLL, NTERM_KLLs
+                                         NTERM_PHIZL1, NTERM_KLLs
       USE TIMDAT, ONLY                :  HOUR, MINUTE, SEC, SFRAC, TSEC
       USE PARAMS, ONLY                :  EPSIL, SOLLIB, SPARSE_FLAVOR, SPARSTOR
       USE CONSTANTS_1, ONLY           :  ZERO, ONE
       USE SCRATCH_MATRICES, ONLY      :  I_CRS3, J_CRS3, CRS3
       USE SPARSE_MATRICES, ONLY       :  I2_PHIZL1, I_PHIZL1, J_PHIZL1, PHIZL1, I2_PHIZL1t, I_PHIZL1t, J_PHIZL1t, PHIZL1t,         &
-                                         I_KLL, I2_KLL, J_KLL, KLL, I_KLLs, I2_KLLs, J_KLLs, KLLs
+                                         I_KLLs, I2_KLLs, J_KLLs, KLLs
 
       USE FILE_LIFECYCLE, ONLY   :  OPNERR, OUTA_HERE
       USE FILE_LIFECYCLE, ONLY        :  FILE_CLOSE
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_COL
       USE LAPACK_ADAPTERS, ONLY       :  FBS_LAPACK
-      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE_FACTORED
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE MATRIX_FILE_IO, ONLY        :  READ_MATRIX_2
@@ -288,7 +289,7 @@
       CHARACTER(  1*BYTE)             :: OPND              ! Input to subr READ_MATRIX_i. 'Y'/'N' whether to open  a file or not
       CHARACTER(FILE_NAM_MAXLEN*BYTE) :: SCRFIL            ! File name
 
-      INTEGER(LONG), INTENT(IN)       :: NTERM_CRS3        ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_CRS3        ! Number of terms in matrix CRS3
       INTEGER(LONG)                   :: DEB_PRT(2)        ! Debug numbers to say whether to write ABAND and/or its decomp to output
 !                                                            file in called subr SYM_MAT_DECOMP_LAPACK (ABAND = band form of KOO)
 
@@ -365,7 +366,7 @@
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                   INFO = 0
-                  CALL FBS_SPARSE ( SUBR_NAME, 'KLL', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, J, INOUT_COL, INFO )
+                  CALL FBS_SPARSE_FACTORED ( SUBR_NAME, NDOFL, INOUT_COL, INFO )
                ELSE
 
                   FATAL_ERR = FATAL_ERR + 1
@@ -467,7 +468,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFA, NDOFR, NVEC
       USE TIMDAT, ONLY                :  TSEC
@@ -481,9 +482,9 @@
 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_A_LR(NDOFA)! Partitioning vector (N set into F and S sets)
       INTEGER(LONG)                   :: I,J                 ! DO loop indices or counters
-      INTEGER(LONG)                   :: KTERM_IRR           ! Count of number terms in arrays J_IRR and A
-      INTEGER(LONG)                   :: KTERM_DLR           ! Count of number terms in arrays J_DLR and B
-      INTEGER(LONG)                   :: KTERM_PHIXA         ! Count of number terms in arrays J_C and C
+      INTEGER(SPARSE_INDEX)           :: KTERM_IRR           ! Count of number terms in arrays J_IRR and A
+      INTEGER(SPARSE_INDEX)           :: KTERM_DLR           ! Count of number terms in arrays J_DLR and B
+      INTEGER(SPARSE_INDEX)           :: KTERM_PHIXA         ! Count of number terms in arrays J_C and C
 !xx   INTEGER(LONG)                   :: NTERM_PHIXA         ! Number of nonzero terms in output matrix C
       INTEGER(LONG)                   :: NUM_IN_ROW_OF_IRR   ! Num terms in a row of IRR matrix
       INTEGER(LONG)                   :: NUM_IN_ROW_OF_DLR   ! Num terms in a row of DLR matrix
@@ -510,7 +511,7 @@
          I_PHIXA(I+1) = I_PHIXA(I)
          IF      (PART_VEC_A_LR(I) == 2) THEN              ! Get a row of matrix IRR and put it into PHIXA
             ROW_NUM_IRR         = ROW_NUM_IRR + 1
-            NUM_IN_ROW_OF_IRR   = I_IRR(ROW_NUM_IRR+1) - I_IRR(ROW_NUM_IRR)
+            NUM_IN_ROW_OF_IRR   = INT(I_IRR(ROW_NUM_IRR+1) - I_IRR(ROW_NUM_IRR),LONG)
 !xx         NUM_IN_ROW_OF_PHIXA = NUM_IN_ROW_OF_IRR
             DO J=1,NUM_IN_ROW_OF_IRR
                KTERM_IRR            = KTERM_IRR + 1
@@ -523,7 +524,7 @@
          ELSE IF (PART_VEC_A_LR(I) == 1) THEN              ! Get a row of matrix DLR and EIGEN_VEC and put it into PHIXA
             ROW_NUM_DLR             = ROW_NUM_DLR + 1
             ROW_NUM_EV              = ROW_NUM_EV  + 1
-            NUM_IN_ROW_OF_DLR       = I_DLR(ROW_NUM_DLR+1) - I_DLR(ROW_NUM_DLR)
+            NUM_IN_ROW_OF_DLR       = INT(I_DLR(ROW_NUM_DLR+1) - I_DLR(ROW_NUM_DLR),LONG)
 !xx         NUM_IN_ROW_OF_PHIXA     = NUM_IN_ROW_OF_DLR
             DO J=1,NUM_IN_ROW_OF_DLR
                KTERM_DLR            = KTERM_DLR + 1

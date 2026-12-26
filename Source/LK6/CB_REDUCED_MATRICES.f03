@@ -43,7 +43,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, KRRcb_SDIA,                                     &
                                          NDOFL, NDOFR, NTERM_DLR, NTERM_KRL, NTERM_KRR, NTERM_KRRcb, NTERM_KRRcbs
@@ -76,11 +76,11 @@
       INTEGER(LONG)                   :: AROW_MAX_TERMS    ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
       INTEGER(LONG)                   :: DEB_PRT(2)        ! Debug numbers to say whether to write ABAND and/or its decomp to output
 !                                                            file in called subr SYM_MAT_DECOMP_LAPACK
-      INTEGER(LONG)                   :: I,J               ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: INFO        = -1  ! Input value for subr SYM_MAT_DECOMP_LAPACK (don't quit on sing KRRCB)
 
-      INTEGER(LONG)                   :: NTERM_CRS1        ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS3        ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3        ! Number of terms in matrix CRS3
 
 
       REAL(DOUBLE)                    :: EQUIL_SCALE_FACS(NDOFR)
@@ -227,7 +227,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFL, NDOFR, NTERM_DLR, NTERM_MLL, NTERM_MRL, NTERM_MRR,        &
                                          NTERM_MRRcb, NTERM_MRRcbn
@@ -246,7 +246,7 @@
 
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, SPARSE_CRS_SPARSE_CCS, SPARSE_CRS_TO_FULL
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, NONSYM_NTERM, SPARSE_CRS_SPARSE_CCS, SPARSE_CRS_TO_FULL
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATADD_SSS, MATADD_SSS_NTERM, MATMULT_SSS, MATMULT_SSS_NTERM, MATTRNSP_SS
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_CRS_TERM_COUNT, SPARSE_MAT_DIAG_ZEROS
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
@@ -262,11 +262,11 @@
 !                                                              'N' for nonsymmetric storage)
 
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
-      INTEGER(LONG)                   :: NTERM_CCS1          ! Number of terms in matrix CCS1
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3          ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1          ! Number of terms in matrix CCS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3          ! Number of terms in matrix CRS3
       INTEGER(LONG)                   :: NUM_MRRcb_DIAG_0    ! Number of zero diagonal terms in MRRcb
 
 
@@ -494,7 +494,7 @@
       IF      (SPARSTOR == 'SYM   ') THEN                  ! Convert MRRcb (stored symmetric) to MRRcbn (stored nonsymmetric)
 
          CALL SPARSE_MAT_DIAG_ZEROS ( 'MRRcb', NDOFR, NTERM_MRRcb, I_MRRcb, J_MRRcb, NUM_MRRcb_DIAG_0 )
-         NTERM_MRRcbn = 2*NTERM_MRRcb  - (NDOFR - NUM_MRRcb_DIAG_0)
+         NTERM_MRRcbn = NONSYM_NTERM ( 'MRRcbn', NDOFR, NTERM_MRRcb, NUM_MRRcb_DIAG_0 )
 
       ELSE IF (SPARSTOR == 'NONSYM') THEN
 
@@ -531,7 +531,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR,                                                                  &
                                          NDOFL, NDOFR, NTERM_DLR, NTERM_MLL, NTERM_MLLn, NTERM_MPF0, NTERM_MRL, NTERM_MRN,         &
@@ -551,7 +551,7 @@
 
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_MAT_DIAG_ZEROS
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, SPARSE_CRS_SPARSE_CCS
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM, SPARSE_CRS_SPARSE_CCS
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATADD_SSS, MATADD_SSS_NTERM, MATMULT_SSS, MATMULT_SSS_NTERM
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
@@ -563,10 +563,10 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'CALC_MRN  '
 
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3          ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3          ! Number of terms in matrix CRS3
 
 
 
@@ -582,7 +582,7 @@
          IF      (SPARSTOR == 'SYM   ') THEN               ! I-a: Convert MLL to nonsym MLLn, if required. Need for MATMULT_SSS
 
             CALL SPARSE_MAT_DIAG_ZEROS ( 'MLL', NDOFL, NTERM_MLL, I_MLL, J_MLL, NUM_MLL_DIAG_ZEROS )
-            NTERM_MLLn = 2*NTERM_MLL - (NDOFL - NUM_MLL_DIAG_ZEROS)
+            NTERM_MLLn = NONSYM_NTERM ( 'MLLn', NDOFL, NTERM_MLL, NUM_MLL_DIAG_ZEROS )
 
             CALL ALLOCATE_SPARSE_MAT ( 'MLLn', NDOFL, NTERM_MLLn, SUBR_NAME )
 
@@ -754,7 +754,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, NDOFR, NTERM_KRRcb, NTERM_KXX  , NVEC
       USE TIMDAT, ONLY                :  TSEC
@@ -769,7 +769,7 @@
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'MERGE_KXX  '
 
-      INTEGER(LONG)                   :: I,J               ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: K                 ! Counter
 
 
@@ -825,7 +825,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFR, NVEC, NTERM_MRRcb, NTERM_MRRcbn, NTERM_MRN, NTERM_MXX,    &
                                          NTERM_MXXn
@@ -837,7 +837,7 @@
                                          I_MXX  , J_MXX  , MXX  , I_MXXn  , J_MXXn  , MXXn
 
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, CRS_SYM_TO_CRS_NONSYM
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
       USE MATRIX_MERGING, ONLY        :  MERGE_MAT_COLS_SSS, MERGE_MAT_ROWS_SSS
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATTRNSP_SS
@@ -848,20 +848,20 @@
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'MERGE_MXX  '
 
-      INTEGER(LONG)                   :: I,J                ! DO loop indices
-      INTEGER(LONG)                   :: I_GEN_MASS2(NVEC+1)!
-      INTEGER(LONG)                   :: I_MNR(NVEC+1)      !
-      INTEGER(LONG)                   :: I_MXXa(NDOFR+1)    ! Upper NDOFR rows of MXX
-      INTEGER(LONG)                   :: I_MXXb(NVEC+1)     ! Lower NVEC  rows of MXX
+      INTEGER(SPARSE_INDEX)           :: I,J                ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I_GEN_MASS2(NVEC+1)!
+      INTEGER(SPARSE_INDEX)           :: I_MNR(NVEC+1)      !
+      INTEGER(SPARSE_INDEX)           :: I_MXXa(NDOFR+1)    ! Upper NDOFR rows of MXX
+      INTEGER(SPARSE_INDEX)           :: I_MXXb(NVEC+1)     ! Lower NVEC  rows of MXX
       INTEGER(LONG)                   :: J_GEN_MASS2(NVEC)  !
       INTEGER(LONG)                   :: J_MNR(NTERM_MRN)   !
       INTEGER(LONG)                   :: J_MXXa(NTERM_MRRcbn+NTERM_MRN)
       INTEGER(LONG)                   :: J_MXXb(NTERM_MRN+NVEC)
 !xx   INTEGER(LONG)                   :: K1,K2              ! Counters
       INTEGER(LONG)                   :: MXXn_MERGE_VEC(NDOFR+NVEC)
-      INTEGER(LONG)                   :: NTERM_MNR          !
-      INTEGER(LONG)                   :: NTERM_MXXa         !
-      INTEGER(LONG)                   :: NTERM_MXXb         !
+      INTEGER(SPARSE_INDEX)           :: NTERM_MNR          !
+      INTEGER(SPARSE_INDEX)           :: NTERM_MXXa         !
+      INTEGER(SPARSE_INDEX)           :: NTERM_MXXb         !
 !xx   INTEGER(LONG)                   :: NUM_MNR_IN_ROW_I   ! Number of terms in row i of MNR
 
 
@@ -923,7 +923,7 @@
 
       DO I=1,NVEC
          I_GEN_MASS2(I) = I
-         J_GEN_MASS2(I) = I
+         J_GEN_MASS2(I) = INT(I,LONG)
            GEN_MASS2(I) = GEN_MASS(I)
       ENDDO
       I_GEN_MASS2(NVEC+1) = NVEC+1
@@ -951,7 +951,7 @@
 !xx    ENDDO
 
       CALL MERGE_MAT_COLS_SSS ( 'MNR'     , NTERM_MNR, I_MNR      , J_MNR      , MNR      , 'N', NDOFR,                           &
-                                'GEN_MASS', NVEC     , I_GEN_MASS2, J_GEN_MASS2, GEN_MASS2, 'N', NVEC,                            &
+                                'GEN_MASS', INT(NVEC,SPARSE_INDEX), I_GEN_MASS2, J_GEN_MASS2, GEN_MASS2, 'N', NVEC,                            &
                                 'MXXb'               , I_MXXb     , J_MXXb     , MXXb     , 'N' )
 
 ! Merge MXXa rows with rows of MXXb into MXXn

@@ -17,6 +17,11 @@ at the top-level directory.
  */
 
 #include "slu_mt_ddefs.h"
+#include <limits.h>
+#include <stdint.h>
+#ifdef HAVE_METIS
+#include "metis.h"
+#endif
 
 /* colamd related */
 #include "colamd.h"
@@ -41,7 +46,10 @@ void get_colamd(
   /*    if ( !(knobs = (double *) SUPERLU_MALLOC(COLAMD_KNOBS * sizeof(double))) )
   SUPERLU_ABORT("Malloc fails for knobs");*/
 
-  Alen = COLAMD_recommended(nnz, m, n);
+  size_t recommended = COLAMD_recommended(nnz, m, n);
+  if (!recommended || recommended > Int_MAX || recommended > PTRDIFF_MAX / sizeof(int_t))
+    SUPERLU_ABORT("COLAMD workspace size is out of range");
+  Alen = (int_t)recommended;
   COLAMD_set_defaults(knobs);
 
   if (!(A = (int_t *)SUPERLU_MALLOC(Alen * sizeof(int_t))))
@@ -75,24 +83,15 @@ void get_metis(
 )
 {
 #ifdef HAVE_METIS
-/*#define METISOPTIONS 8*/
-#define METISOPTIONS 40
-  int_t metis_options[METISOPTIONS];
-  int_t i, nm;
-  int_t *perm, *iperm;
+  int_t i;
+  idx_t nm = n;
+  idx_t *perm, *iperm;
 
-  extern int_t METIS_NodeND(int_t *, int_t *, int_t *, int_t *, int_t *,
-                            int_t *, int_t *);
-
-  metis_options[0] = 0; /* Use Defaults for now */
-
-  if (!(perm = (int_t *)SUPERLU_MALLOC(2 * n * sizeof(int_t))))
+  if (!(perm = SUPERLU_MALLOC(2 * (size_t)n * sizeof(idx_t))))
     SUPERLU_ABORT("SUPERLU_MALLOC fails for perm.");
   iperm = perm + n;
-  nm = n;
-
-  /* Call metis */
-  METIS_NodeND(&nm, b_colptr, b_rowind, NULL, NULL, perm, iperm);
+  if (METIS_NodeND(&nm, b_colptr, b_rowind, NULL, NULL, perm, iperm) != METIS_OK)
+    SUPERLU_ABORT("METIS_NodeND failed");
 
   /* Copy the permutation vector into SuperLU data structure. */
   for (i = 0; i < n; ++i)
@@ -203,6 +202,8 @@ void getata(
         trow = t_rowind[ti];
         if (marker[trow] != j)
         {
+          if (num_nz == Int_MAX)
+            SUPERLU_ABORT("A'*A graph exceeds the SuperLU_MT index range");
           marker[trow] = j;
           num_nz++;
         }
@@ -216,9 +217,13 @@ void getata(
     SUPERLU_ABORT("SUPERLU_MALLOC fails for ata_colptr[]");
   if (*atanz)
   {
+    if ((uint64_t)*atanz > PTRDIFF_MAX / sizeof(int_t))
+      SUPERLU_ABORT("A'*A graph is too large to allocate");
     if (!(*ata_rowind = (int_t *)SUPERLU_MALLOC(*atanz * sizeof(int_t))))
       SUPERLU_ABORT("SUPERLU_MALLOC fails for ata_rowind[]");
   }
+  else
+    *ata_rowind = NULL;
   b_colptr = *ata_colptr; /* aliasing */
   b_rowind = *ata_rowind;
 

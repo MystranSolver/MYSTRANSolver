@@ -40,7 +40,8 @@
 
 ! Solves for eigenvalues and eigenvectors when the Lanczos method is requested (on Bulk Data EIGRL entry)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
+      USE DEFAULT_INT_LIMITS, ONLY    :  ARPACK_WORKD_LEN, ARPACK_WORKL_LEN
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, KMSM_SDIA, LINKNO, NDOFL, NTERM_KLL, NTERM_KLLD, NTERM_KMSM,     &
                                          NTERM_KMSMn, NTERM_KMSMs, NTERM_MLL, NTERM_ULL, NUM_EIGENS, NUM_KLLD_DIAG_ZEROS,          &
@@ -68,12 +69,12 @@
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATADD_SSS, MATADD_SSS_NTERM
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE LAPACK_ADAPTERS, ONLY       :  BANDGEN_LAPACK_DGB, BANDGEN_LAPACK_DPB, BANDSIZ
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, REQUIRE_DEFAULT_INT_SIZE
       USE LAPACK_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_LAPACK_MAT, DEALLOCATE_LAPACK_MAT
       USE MATRIX_TEXT_OUTPUT, ONLY    :  WRITE_MATRIX_BY_ROWS
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_MAT_DIAG_ZEROS
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM
       USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS
       USE EIGEN_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_EIGEN1_MAT
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_GRID_AND_COMP, LINK_MESSAGE
@@ -105,7 +106,8 @@
 
       INTEGER(LONG)                   :: COMPV             ! Component number (1-6) of a grid DOF
       INTEGER(LONG)                   :: GRIDV             ! Grid number
-      INTEGER(LONG)                   :: I,J               ! DO loop index.
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop index.
       INTEGER(LONG)                   :: INFO_ARPACK = 0   ! Error msg number from ARPACK routine to do eigenvalue/vec calc
       INTEGER(LONG)                   :: INFO_LAPACK = 0   ! Error msg number from ARPACK routine to do eigenvalue/vec calc
       INTEGER(LONG)                   :: IPARAM(11)        ! Integer array input to subr DSBAND (in module ARPACK_LANCZOS_1)
@@ -170,17 +172,17 @@
 ! Calc KMSM = KLL - EIG_SIGMA*MLL (or + EIG_SIGMA*KLLD for BUCKLING) where EIG_SIGMA = shift freq
 
       IF (SOL_NAME(1:8) == 'BUCKLING') THEN
-         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL' , NTERM_KLL , I_KLL , J_KLL , SYM_KLL ,  'eig_sigma*KLLD',                           &
+         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, 'eig_sigma*KLLD', &
                                                 NTERM_KLLD, I_KLLD, J_KLLD, SYM_KLLD, 'KMSM', NTERM_KMSM )
          CALL ALLOCATE_SPARSE_MAT ( 'KMSM', NDOFL, NTERM_KMSM, SUBR_NAME )
-         CALL MATADD_SSS       ( NDOFL, 'KLL' , NTERM_KLL , I_KLL , J_KLL , KLL , ONE, 'eig_sigma*KLLD',                           &
-                                                NTERM_KLLD, I_KLLD, J_KLLD, KLLD, EIG_SIGMA,                                       &
+         CALL MATADD_SSS       ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, 'eig_sigma*KLLD', &
+                                                NTERM_KLLD, I_KLLD, J_KLLD, KLLD, EIG_SIGMA, &
                                         'KMSM', NTERM_KMSM, I_KMSM, J_KMSM, KMSM )
       ELSE
-         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL',  NTERM_KLL , I_KLL , J_KLL , SYM_KLL ,  '-eig_sigma*MLL',                           &
+         CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, '-eig_sigma*MLL', &
                                                 NTERM_MLL , I_MLL , J_MLL , SYM_MLL , 'KMSM', NTERM_KMSM )
          CALL ALLOCATE_SPARSE_MAT ( 'KMSM', NDOFL, NTERM_KMSM, SUBR_NAME )
-         CALL MATADD_SSS       ( NDOFL, 'KLL' , NTERM_KLL , I_KLL , J_KLL , KLL , ONE, '-eig_sigma*MLL',                           &
+         CALL MATADD_SSS       ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, '-eig_sigma*MLL', &
                                                 NTERM_MLL , I_MLL , J_MLL , MLL, -EIG_SIGMA,                                       &
                                         'KMSM', NTERM_KMSM, I_KMSM, J_KMSM, KMSM )
       ENDIF
@@ -263,7 +265,7 @@
       IF      (SPARSTOR == 'SYM   ') THEN
 
          CALL SPARSE_MAT_DIAG_ZEROS ( 'KMSM', NDOFL, NTERM_KMSM, I_KMSM, J_KMSM, NUM_KMSM_DIAG_0 )
-         NTERM_KMSMn = 2*NTERM_KMSM  - (NDOFL - NUM_KMSM_DIAG_0)
+         NTERM_KMSMn = NONSYM_NTERM ( 'KMSMn', NDOFL, NTERM_KMSM, NUM_KMSM_DIAG_0 )
          CALL LINK_MESSAGE('ALLOCATE SPARSE KMSMn ARRAYS')
          CALL ALLOCATE_SPARSE_MAT ( 'KMSMn', NDOFL, NTERM_KMSMn, SUBR_NAME )
 
@@ -394,6 +396,9 @@
       END IF
 
 
+      ! ARPACK addresses WORKD and WORKL with default INTEGERs
+      CALL REQUIRE_DEFAULT_INT_SIZE ( 'ARPACK WORKD', ARPACK_WORKD_LEN(NDOFL), 'ARPACK' )
+      CALL REQUIRE_DEFAULT_INT_SIZE ( 'ARPACK WORKL', ARPACK_WORKL_LEN(NCV), 'ARPACK' )
       LWORKL = NCV*(NCV + 8)                               ! Size of WORKL workspace used by ARPACK
 
       KL = KMSM_SDIA
@@ -608,10 +613,12 @@
 
 ! Add KLL minus SIGMA*MLL used in Lanczos
 
-      CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL,  I_KLL,  J_KLL, SYM_KLL, '-SIGMA*MLL', NTERM_MLL, I_MLL, J_MLL, SYM_MLL,&
+      CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, &
+                              '-SIGMA*MLL', NTERM_MLL, I_MLL, J_MLL, SYM_MLL, &
                                     'KMSM', NTERM_KMSM )
       CALL ALLOCATE_SPARSE_MAT ( 'KMSM', NDOFL, NTERM_KMSM, SUBR_NAME )
-      CALL MATADD_SSS      ( NDOFL, 'KLL',  NTERM_KLL,  I_KLL,  J_KLL,  KLL,  ONE, '-SIGMA*MLL', NTERM_MLL, I_MLL, J_MLL, MLL, &
+      CALL MATADD_SSS      ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, &
+                              '-SIGMA*MLL', NTERM_MLL, I_MLL, J_MLL, MLL, &
                             -SIGMA, 'KMSM', NTERM_KMSM, I_KMSM, J_KMSM, KMSM )
 
 ! Det bandwidth of KMSM so BANDGEN can put it in LAPACK band form. KMSM_SDIA is the number of super-diags in the band form of KMSM
@@ -701,7 +708,8 @@
 !
 ! NOTE: This routine only supports normal modes (not BUCKLING or GEN CB MODEL)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
+      USE DEFAULT_INT_LIMITS, ONLY    :  ARPACK_WORKD_LEN, ARPACK_WORKL_LEN
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, KMSM_SDIA, LINKNO, NDOFL, NTERM_KLL, NTERM_KMSM,                 &
                                          NTERM_KMSMn, NTERM_MLL, NUM_EIGENS, NUM_MLL_DIAG_ZEROS, NVEC, SOL_NAME, WARN_ERR
@@ -721,14 +729,14 @@
       USE ARPACK_LANCZOS_EIG
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, REQUIRE_DEFAULT_INT_SIZE
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATADD_SSS, MATADD_SSS_NTERM
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE LAPACK_ADAPTERS, ONLY       :  BANDGEN_LAPACK_DGB, BANDGEN_LAPACK_DPB, BANDSIZ
       USE LAPACK_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_LAPACK_MAT, DEALLOCATE_LAPACK_MAT
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_MAT_DIAG_ZEROS
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM
       USE EIGEN_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_EIGEN1_MAT, DEALLOCATE_EIGEN1_MAT
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  GET_GRID_AND_COMP, LINK_MESSAGE
       USE DSBAND_PREFAC_MOD, ONLY :  DSBAND_PREFAC
@@ -751,7 +759,8 @@
 
       INTEGER(LONG)                   :: COMPV             ! Component number (1-6) of a grid DOF
       INTEGER(LONG)                   :: GRIDV             ! Grid number
-      INTEGER(LONG)                   :: I, J, K           ! Loop indices
+      INTEGER(LONG)                   :: I,K
+      INTEGER(SPARSE_INDEX)           :: J  ! Loop indices
       INTEGER(LONG)                   :: INFO_ARPACK = 0   ! Error from ARPACK
       INTEGER(LONG)                   :: INFO_LAPACK = 0   ! Error from LAPACK
       INTEGER(LONG)                   :: IPARAM(11)        ! ARPACK parameters
@@ -877,10 +886,10 @@
 
       CALL LINK_MESSAGE('BUILD SHIFTED MATRIX [KLL - sigma*MLL]')
 
-      CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, '-sigma*MLL',                                        &
+      CALL MATADD_SSS_NTERM ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, SYM_KLL, '-sigma*MLL', &
                                             NTERM_MLL, I_MLL, J_MLL, SYM_MLL, 'KMSM', NTERM_KMSM )
       CALL ALLOCATE_SPARSE_MAT ( 'KMSM', NDOFL, NTERM_KMSM, SUBR_NAME )
-      CALL MATADD_SSS ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, '-sigma*MLL',                                             &
+      CALL MATADD_SSS ( NDOFL, 'KLL', NTERM_KLL, I_KLL, J_KLL, KLL, ONE, '-sigma*MLL', &
                                       NTERM_MLL, I_MLL, J_MLL, MLL, -SIGMA,                                                        &
                                'KMSM', NTERM_KMSM, I_KMSM, J_KMSM, KMSM )
 
@@ -909,7 +918,7 @@
 ! Build KMSMn (nonsymmetric form) - needed for matrix-vector products in DSBAND
       IF (SPARSTOR == 'SYM   ') THEN
          CALL SPARSE_MAT_DIAG_ZEROS ( 'KMSM', NDOFL, NTERM_KMSM, I_KMSM, J_KMSM, NUM_KMSM_DIAG_0 )
-         NTERM_KMSMn = 2*NTERM_KMSM - (NDOFL - NUM_KMSM_DIAG_0)
+         NTERM_KMSMn = NONSYM_NTERM ( 'KMSMn', NDOFL, NTERM_KMSM, NUM_KMSM_DIAG_0 )
          CALL ALLOCATE_SPARSE_MAT ( 'KMSMn', NDOFL, NTERM_KMSMn, SUBR_NAME )
          CALL CRS_SYM_TO_CRS_NONSYM ( 'KMSM', NDOFL, NTERM_KMSM, I_KMSM, J_KMSM, KMSM, 'KMSMn', NTERM_KMSMn,                       &
                                        I_KMSMn, J_KMSMn, KMSMn, 'Y' )
@@ -1054,6 +1063,9 @@
          ! Calculate NCV and workspace size
          !NCV = MIN(EIG_NCVFACL * NEV, NDOFL)
          !IF (NCV < NEV + 2) NCV = MIN(NEV + 2, NDOFL)
+         ! ARPACK addresses WORKD and WORKL with default INTEGERs
+         CALL REQUIRE_DEFAULT_INT_SIZE ( 'ARPACK WORKD', ARPACK_WORKD_LEN(NDOFL), 'ARPACK' )
+         CALL REQUIRE_DEFAULT_INT_SIZE ( 'ARPACK WORKL', ARPACK_WORKL_LEN(NCV), 'ARPACK' )
          LWORKL = NCV * (NCV + 8)
 
          KL = KMSM_SDIA

@@ -2,6 +2,7 @@
    Copyright (c) 2026 Bob. See LICENSE for the full text. */
 
 #include "internal.h"
+#include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
 
@@ -61,7 +62,7 @@ static double metis_memory_factor(void) {
     return v;
 }
 
-static int metis_memory_preflight(int32_t n, int32_t graph_nnz) {
+static int metis_memory_preflight(int32_t n, idx_t graph_nnz) {
     uint64_t avail = ldlt_available_memory_bytes();
     double factor = metis_memory_factor();
     if (avail == 0 || factor <= 0.0)
@@ -77,37 +78,38 @@ static int metis_memory_preflight(int32_t n, int32_t graph_nnz) {
 
     fprintf(stderr,
             "ldlt: warning: METIS ordering memory guard: estimated %.2Lf GB exceeds "
-            "available %.2f GB (n=%d, graph_nnz=%d, factor=%.1f) -- "
+            "available %.2f GB (n=%d, graph_nnz=%" PRId64 ", factor=%.1f) -- "
             "performance may suffer due to swapping. "
             "Set LDLT_METIS_MEMORY_FACTOR=0 to disable this guard.\n",
             need / 1073741824.0L,
             (double)avail / 1073741824.0,
-            (int)n, (int)graph_nnz, factor);
+            (int)n, (int64_t)graph_nnz, factor);
     return 1;
 }
 #endif
 
-static ldlt_status order_amd(int32_t n, const int32_t *Ap, const int32_t *Ai, int32_t *perm) {
+static ldlt_status order_amd(int32_t n, const ldlt_offset *Ap, const int32_t *Ai, int32_t *perm) {
 #if LDLT_HAVE_AMD
     /* AMD takes the full pattern with sorted columns. Walking the lower triangle by column
        appends earlier columns first and then this column's own rows, so they stay sorted. */
+    if (Ap[n] > INT32_MAX) return LDLT_ERR_UNSUPPORTED;
     int32_t *Fp = (int32_t*)ldlt_calloc_array((size_t)n+1, sizeof(int32_t));
     if (!Fp) return LDLT_ERR_NOMEM;
     int64_t total = 0;
     for (int32_t j = 0; j < n; ++j)
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t i = Ai[p];
             Fp[j+1]++; total++;
             if (i != j) { Fp[i+1]++; total++; }
         }
-    if (total > INT32_MAX) { free(Fp); return LDLT_ERR_NOMEM; }
+    if (total > INT32_MAX) { free(Fp); return LDLT_ERR_UNSUPPORTED; }
     for (int32_t i = 0; i < n; ++i) Fp[i+1] += Fp[i];
     int32_t *Fi = (int32_t*)ldlt_alloc_array((size_t)Fp[n], sizeof(int32_t));
     int32_t *cur = (int32_t*)ldlt_alloc_array((size_t)n, sizeof(int32_t));
     if (!Fi || !cur) { free(Fp); free(Fi); free(cur); return LDLT_ERR_NOMEM; }
     if (n > 0) memcpy(cur, Fp, (size_t)n * sizeof(int32_t));
     for (int32_t j = 0; j < n; ++j)
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t i = Ai[p];
             Fi[cur[j]++] = i;
             if (i != j) Fi[cur[i]++] = j;
@@ -123,61 +125,53 @@ static ldlt_status order_amd(int32_t n, const int32_t *Ap, const int32_t *Ai, in
 #endif
 }
 
-static ldlt_status order_metis(int32_t n, const int32_t *Ap, const int32_t *Ai, int32_t *perm) {
+static ldlt_status order_metis(int32_t n, const ldlt_offset *Ap, const int32_t *Ai, int32_t *perm) {
 #if LDLT_HAVE_METIS
     /* expand to full pattern (no diagonal) */
-    int32_t *Fp = (int32_t*)calloc((size_t)n+1, sizeof(int32_t));
-    if (!Fp) return LDLT_ERR_NOMEM;
+    idx_t *xadj = ldlt_calloc_array((size_t)n + 1, sizeof(*xadj));
+    if (!xadj) return LDLT_ERR_NOMEM;
     for (int32_t j = 0; j < n; ++j)
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t i = Ai[p];
             if (i == j) continue;
-            if (Fp[j+1] == INT32_MAX || Fp[i+1] == INT32_MAX) {
-                free(Fp);
-                return LDLT_ERR_NOMEM;
-            }
-            Fp[j+1]++; Fp[i+1]++;
+            xadj[j+1]++; xadj[i+1]++;
         }
-    int64_t prefix = 0;
     for (int32_t i = 0; i < n; ++i) {
-        prefix += Fp[i+1];
-        if (prefix > INT32_MAX) {
-            free(Fp);
-            return LDLT_ERR_NOMEM;
+        if (xadj[i+1] > IDX_MAX - xadj[i]) {
+            free(xadj);
+            return LDLT_ERR_UNSUPPORTED;
         }
-        Fp[i+1] = (int32_t)prefix;
+        xadj[i+1] += xadj[i];
     }
-    metis_memory_preflight(n, Fp[n]);
+    metis_memory_preflight(n, xadj[n]);
 
-    int32_t *Fi = (int32_t*)malloc((size_t)(Fp[n] > 0 ? Fp[n] : 1) * sizeof(int32_t));
-    int32_t *cur = (int32_t*)malloc((size_t)(n > 0 ? n : 1) * sizeof(int32_t));
-    if (!Fi || !cur) {
-        free(Fp);
-        free(Fi);
+    if ((uint64_t)xadj[n] > SIZE_MAX / sizeof(idx_t)) {
+        free(xadj);
+        return LDLT_ERR_NOMEM;
+    }
+    idx_t *adjncy = ldlt_alloc_array((size_t)xadj[n], sizeof(*adjncy));
+    idx_t *cur = ldlt_alloc_array((size_t)n, sizeof(*cur));
+    if (!adjncy || !cur) {
+        free(xadj);
+        free(adjncy);
         free(cur);
         return LDLT_ERR_NOMEM;
     }
-    memcpy(cur, Fp, (size_t)n * sizeof(int32_t));
+    memcpy(cur, xadj, (size_t)n * sizeof(*cur));
     for (int32_t j = 0; j < n; ++j)
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t i = Ai[p];
             if (i == j) continue;
-            Fi[cur[j]++] = i; Fi[cur[i]++] = j;
+            adjncy[cur[j]++] = i; adjncy[cur[i]++] = j;
         }
     free(cur);
     idx_t opts[METIS_NOPTIONS]; METIS_SetDefaultOptions(opts);
-    idx_t *iperm = (idx_t*)malloc((size_t)(n > 0 ? n : 1) * sizeof(idx_t));
-    idx_t *p     = (idx_t*)malloc((size_t)(n > 0 ? n : 1) * sizeof(idx_t));
-    /* METIS may be built with 64-bit indices. */
-    idx_t *xadj = (idx_t*)malloc(((size_t)n + 1) * sizeof(idx_t));
-    idx_t *adjncy = (idx_t*)malloc((size_t)(Fp[n] > 0 ? Fp[n] : 1) * sizeof(idx_t));
-    if (!iperm || !p || !xadj || !adjncy) {
-        free(p); free(iperm); free(xadj); free(adjncy); free(Fp); free(Fi);
+    idx_t *iperm = ldlt_alloc_array((size_t)n, sizeof(*iperm));
+    idx_t *p = ldlt_alloc_array((size_t)n, sizeof(*p));
+    if (!iperm || !p) {
+        free(p); free(iperm); free(xadj); free(adjncy);
         return LDLT_ERR_NOMEM;
     }
-    for (int32_t i = 0; i <= n; ++i) xadj[i] = Fp[i];
-    for (int32_t i = 0; i < Fp[n]; ++i) adjncy[i] = Fi[i];
-    free(Fi); Fi = NULL;
     idx_t nn = n;
     int rc;
 #if LDLT_METIS_SIGNAL_TRAP
@@ -197,7 +191,7 @@ static ldlt_status order_metis(int32_t n, const int32_t *Ap, const int32_t *Ai, 
     rc = METIS_NodeND(&nn, xadj, adjncy, NULL, opts, p, iperm);
 #endif
     if (rc == METIS_OK) for (int32_t i = 0; i < n; ++i) perm[i] = (int32_t)p[i];
-    free(p); free(iperm); free(xadj); free(adjncy); free(Fp);
+    free(p); free(iperm); free(xadj); free(adjncy);
     if (rc == METIS_OK) return LDLT_OK;
     return rc == METIS_ERROR_MEMORY ? LDLT_ERR_NOMEM : LDLT_ERR_INPUT;
 #else
@@ -208,7 +202,7 @@ static ldlt_status order_metis(int32_t n, const int32_t *Ap, const int32_t *Ai, 
 
 /* A requested ordering that is not compiled in or fails is an error rather than a silent
    switch to no ordering at all, whose fill can be orders of magnitude worse. */
-ldlt_status ldlt_compute_ordering(int32_t n, const int32_t *Ap, const int32_t *Ai,
+ldlt_status ldlt_compute_ordering(int32_t n, const ldlt_offset *Ap, const int32_t *Ai,
                                   const ldlt_options *opt, int32_t *perm,
                                   ldlt_ordering *used) {
     ldlt_ordering which = opt->ordering;

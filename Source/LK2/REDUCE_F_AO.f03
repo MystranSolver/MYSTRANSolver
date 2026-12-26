@@ -26,6 +26,7 @@
 
    MODULE REDUCTION_F_TO_A
 
+
    USE RUN_TIMING, ONLY : START_OPERATION_TIMING, END_OPERATION_TIMING, TIMING_REDUCTION
 
    IMPLICIT NONE
@@ -40,7 +41,7 @@
 
 ! Call routines to reduce stiffness, mass, loads from F-set to A, O-sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE CONSTANTS_1, ONLY           :  ZERO
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO, KOO_SDIA, NDOFF, NDOFG, NDOFA, NDOFO, NSUB, SOL_NAME,    &
@@ -375,8 +376,8 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
             CALL OURTIM
             MODNAM = 'EQUILIBRIUM CHECK ON KAA                '
             WRITE(SC1,2092) MODNAM,HOUR,MINUTE,SEC,SFRAC
-            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(4),'A ', SYM_KAA, NDOFA, NTERM_KAA, I_KAA, J_KAA, KAA, KAA_DIAG, KAA_MAX_DIAG, &
-                                       RBGLOBAL_ASET)
+            CALL STIFF_MAT_EQUIL_CHK ( EQCHK_OUTPUT(4),'A ', SYM_KAA, NDOFA, NTERM_KAA, I_KAA, &
+                                       J_KAA, KAA, KAA_DIAG, KAA_MAX_DIAG, RBGLOBAL_ASET )
          ENDIF
 !xx      CALL DEALLOCATE_RBGLOBAL ( 'A ' )
          CALL DEALLOCATE_RBGLOBAL ( 'F ' )
@@ -469,7 +470,8 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! Write matrix diagonal and stats, if requested.
 ! NOTE: call this subr even if PRTSTIFFD(4) = 0 since we need KAA_DIAG, KAA_MAX_DIAG for the equilibrium check
 
-         CALL GET_MATRIX_DIAG_STATS ( 'KAAD', 'A ', NDOFA, NTERM_KAAD, I_KAAD, J_KAAD, KAAD, PRTSTIFD(4), KAAD_DIAG, KAAD_MAX_DIAG )
+         CALL GET_MATRIX_DIAG_STATS ( 'KAAD', 'A ', NDOFA, NTERM_KAAD, I_KAAD, J_KAAD, KAAD, &
+                                           PRTSTIFD(4), KAAD_DIAG, KAAD_MAX_DIAG )
 
       ENDIF
 
@@ -492,7 +494,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
 ! Call routines to reduce the KFFD differential stiffness matrix from the F-set to the A, O-sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L2E, L2ESTAT, LINK2E, L2E_MSG, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, NDOFF, NDOFA, NDOFO, NTERM_KFFD, NTERM_KAAD,    &
                                          NTERM_KAOD, NTERM_KOOD, NTERM_KOODs, NTERM_GOA
@@ -512,7 +514,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, SPARSE_CRS_SPARSE_CCS
       USE SPARSE_MATRIX_ALGEBRA, ONLY :  MATADD_SSS, MATADD_SSS_NTERM, MATMULT_SSS, MATMULT_SSS_NTERM
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_CRS_TERM_COUNT
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
 
       IMPLICIT NONE
@@ -525,12 +527,12 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_F_AO(NDOFF)! Partitioning vector (F set into A and O sets)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
 
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
       INTEGER(LONG)                   :: KAAD_ROW_MAX_TERMS  ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KAOD_ROW_MAX_TERMS  ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KOOD_ROW_MAX_TERMS  ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
 
@@ -544,13 +546,14 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF (NDOFA > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD,      PART_VEC_F_AO, PART_VEC_F_AO,  &
+         CALL PARTITION_SS_NTERM ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, PART_VEC_F_AO, PART_VEC_F_AO, &
                                     NUM1, NUM1, KAAD_ROW_MAX_TERMS, 'KAAD', NTERM_KAAD, SYM_KAAD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KAAD', NDOFA, NTERM_KAAD, SUBR_NAME )
 
          IF (NTERM_KAAD > 0) THEN
-            CALL PARTITION_SS ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD, PART_VEC_F_AO, PART_VEC_F_AO,    &
+            CALL PARTITION_SS ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD, &
+                                     PART_VEC_F_AO, PART_VEC_F_AO, &
                                  NUM1, NUM1, KAAD_ROW_MAX_TERMS, 'KAAD', NTERM_KAAD, NDOFA, SYM_KAAD, I_KAAD, J_KAAD, KAAD )
          ENDIF
 
@@ -560,13 +563,15 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF ((NDOFA > 0) .AND. (NDOFO > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD,      PART_VEC_F_AO, PART_VEC_F_AO,  &
+         CALL PARTITION_SS_NTERM ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, &
+                                              PART_VEC_F_AO, PART_VEC_F_AO, &
                                     NUM1, NUM2, KAOD_ROW_MAX_TERMS, 'KAOD', NTERM_KAOD, SYM_KAOD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KAOD', NDOFA, NTERM_KAOD, SUBR_NAME )
 
          IF (NTERM_KAOD > 0) THEN
-            CALL PARTITION_SS ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD, PART_VEC_F_AO, PART_VEC_F_AO,    &
+            CALL PARTITION_SS ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD, &
+                                            PART_VEC_F_AO, PART_VEC_F_AO, &
                                  NUM1, NUM2, KAOD_ROW_MAX_TERMS, 'KAOD', NTERM_KAOD, NDOFA, SYM_KAOD, I_KAOD, J_KAOD, KAOD )
          ENDIF
 
@@ -576,13 +581,15 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF (NDOFO > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD,      PART_VEC_F_AO, PART_VEC_F_AO,  &
+         CALL PARTITION_SS_NTERM ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, &
+                                              PART_VEC_F_AO, PART_VEC_F_AO, &
                                     NUM2, NUM2, KOOD_ROW_MAX_TERMS, 'KOOD', NTERM_KOOD, SYM_KOOD )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KOOD', NDOFO, NTERM_KOOD, SUBR_NAME )
 
          IF (NTERM_KOOD > 0) THEN
-            CALL PARTITION_SS ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD, PART_VEC_F_AO, PART_VEC_F_AO,    &
+            CALL PARTITION_SS ( 'KFFD', NTERM_KFFD, NDOFF, NDOFF, SYM_KFFD, I_KFFD, J_KFFD, KFFD, &
+                                            PART_VEC_F_AO, PART_VEC_F_AO, &
                                  NUM2, NUM2, KOOD_ROW_MAX_TERMS, 'KOOD', NTERM_KOOD, NDOFO, SYM_KOOD, I_KOOD, J_KOOD, KOOD )
          ENDIF
 
@@ -651,10 +658,12 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS1' )             ! Deallocate CRS1
                                                            ! Sparse add to get CRS1 = KAAD-bar + CRS2
-            CALL MATADD_SSS_NTERM ( NDOFA, 'KAAD-bar', NTERM_KAAD, I_KAAD , J_KAAD , SYM_KAAD , 'KOOD*GOA', NTERM_CRS2,            &
+            CALL MATADD_SSS_NTERM ( NDOFA, 'KAAD-bar', NTERM_KAAD, I_KAAD, J_KAAD, SYM_KAAD, &
+                                    'KOOD*GOA', NTERM_CRS2, &
                                                                  I_CRS2, J_CRS2, SYM_CRS2, 'CRS1', NTERM_CRS1 )
             CALL ALLOCATE_SCR_CRS_MAT ( 'CRS1', NDOFA, NTERM_CRS1, SUBR_NAME )
-            CALL MATADD_SSS (NDOFA, 'KAAD-bar' , NTERM_KAAD , I_KAAD , J_KAAD , KAAD , ONE, 'KOOD*GOA', NTERM_CRS2,                &
+            CALL MATADD_SSS (NDOFA, 'KAAD-bar', NTERM_KAAD, I_KAAD, J_KAAD, KAAD, ONE, &
+                             'KOOD*GOA', NTERM_CRS2, &
                              I_CRS2, J_CRS2, CRS2, ONE, 'CRS1', NTERM_CRS1, I_CRS1, J_CRS1, CRS1 )
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS2' )             ! Deallocate CRS2
@@ -665,12 +674,12 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KAAD', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KAAD' )
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KAAD', CR13
-            CALL ALLOCATE_SPARSE_MAT ( 'KAAD', NDOFA, NTERM_KAAD, SUBR_NAME )
+            CALL ALLOCATE_SPARSE_MAT ( 'KAAD', NDOFA, NTERM_CRS1, SUBR_NAME )
                                                            ! Set KAAD = CRS1
             DO I=1,NDOFA+1
                I_KAAD(I) = I_CRS1(I)
             ENDDO
-            DO J=1,NTERM_KAAD
+            DO J=1,NTERM_CRS1
                J_KAAD(J) = J_CRS1(J)
                  KAAD(J) =   CRS1(J)
             ENDDO
@@ -706,7 +715,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! is complete and the remaining full matrix code has not been maintained since around 2005. In addition, new capability added to
 ! MYSTRAN since that approx time does not have full matrix code.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L2E, LINK2E, L2E_MSG, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, KOO_SDIA, NDOFF, NDOFA, NDOFO, NTERM_KFF,       &
                                          NTERM_KAA, NTERM_KAO, NTERM_KOO, NTERM_GOA
@@ -724,7 +733,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE LAPACK_ADAPTERS, ONLY       :  SYM_MAT_DECOMP_LAPACK
       USE SPARSE_SOLVER_ADAPTERS, ONLY      :  SYM_MAT_DECOMP_SPARSE
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE MATRIX_FILE_IO, ONLY        :  WRITE_MATRIX_1
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
       USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, SPARSE_CRS_SPARSE_CCS, SPARSE_CRS_TO_FULL
@@ -752,14 +761,14 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       INTEGER(LONG)                   :: DEB_PRT(2)          ! Debug numbers to say whether to write ABAND and/or its decomp
 !                                                              in called subr SYM_MAT_DECOMP_LAPACK
 
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
       INTEGER(LONG)                   :: INFO        = 0     ! Input value for subr SYM_MAT_DECOMP_LAPACK (quit on sing KRRCB)
       INTEGER(LONG), PARAMETER        :: ITRNSPB     = 0     ! Transpose indicator for matrix multiply routine
       INTEGER(LONG)                   :: KAA_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KAO_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: KOO_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
 
@@ -787,13 +796,13 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF (NDOFA > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF,      PART_VEC_F_AO, PART_VEC_F_AO,       &
+         CALL PARTITION_SS_NTERM ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, PART_VEC_F_AO, PART_VEC_F_AO, &
                                     NUM1, NUM1, KAA_ROW_MAX_TERMS, 'KAA', NTERM_KAA, SYM_KAA )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KAA', NDOFA, NTERM_KAA, SUBR_NAME )
 
          IF (NTERM_KAA > 0) THEN
-            CALL PARTITION_SS ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF, PART_VEC_F_AO, PART_VEC_F_AO,          &
+            CALL PARTITION_SS ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF, PART_VEC_F_AO, PART_VEC_F_AO, &
                                  NUM1, NUM1, KAA_ROW_MAX_TERMS, 'KAA', NTERM_KAA, NDOFA, SYM_KAA, I_KAA, J_KAA, KAA )
          ENDIF
 
@@ -803,13 +812,15 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF ((NDOFA > 0) .AND. (NDOFO > 0)) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF,      PART_VEC_F_AO, PART_VEC_F_AO,       &
+         CALL PARTITION_SS_NTERM ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, &
+                                              PART_VEC_F_AO, PART_VEC_F_AO, &
                                     NUM1, NUM2, KAO_ROW_MAX_TERMS, 'KAO', NTERM_KAO, SYM_KAO )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KAO', NDOFA, NTERM_KAO, SUBR_NAME )
 
          IF (NTERM_KAO > 0) THEN
-            CALL PARTITION_SS ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF, PART_VEC_F_AO, PART_VEC_F_AO,          &
+            CALL PARTITION_SS ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF, &
+                                            PART_VEC_F_AO, PART_VEC_F_AO, &
                                  NUM1, NUM2, KAO_ROW_MAX_TERMS, 'KAO', NTERM_KAO, NDOFA, SYM_KAO, I_KAO, J_KAO, KAO )
          ENDIF
 
@@ -819,13 +830,15 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       IF (NDOFO > 0) THEN
 
-         CALL PARTITION_SS_NTERM ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF,      PART_VEC_F_AO, PART_VEC_F_AO,       &
+         CALL PARTITION_SS_NTERM ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, &
+                                              PART_VEC_F_AO, PART_VEC_F_AO, &
                                     NUM2, NUM2, KOO_ROW_MAX_TERMS, 'KOO', NTERM_KOO, SYM_KOO )
 
          CALL ALLOCATE_SPARSE_MAT ( 'KOO', NDOFO, NTERM_KOO, SUBR_NAME )
 
          IF (NTERM_KOO > 0) THEN
-            CALL PARTITION_SS ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF, PART_VEC_F_AO, PART_VEC_F_AO,          &
+            CALL PARTITION_SS ( 'KFF', NTERM_KFF, NDOFF, NDOFF, SYM_KFF, I_KFF, J_KFF, KFF, &
+                                            PART_VEC_F_AO, PART_VEC_F_AO, &
                                  NUM2, NUM2, KOO_ROW_MAX_TERMS, 'KOO', NTERM_KOO, NDOFO, SYM_KOO, I_KOO, J_KOO, KOO )
          ENDIF
 
@@ -952,10 +965,11 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS1' )             ! Deallocate CRS1
                                                            ! Sparse add to get CRS1 = KAA-bar + CRS2
-            CALL MATADD_SSS_NTERM ( NDOFA, 'KAA-bar', NTERM_KAA, I_KAA , J_KAA , SYM_KAA , 'KOO*GOA', NTERM_CRS2,                  &
+            CALL MATADD_SSS_NTERM ( NDOFA, 'KAA-bar', NTERM_KAA, I_KAA, J_KAA, SYM_KAA, 'KOO*GOA', NTERM_CRS2, &
                                                                  I_CRS2, J_CRS2, SYM_CRS2, 'CRS1', NTERM_CRS1 )
             CALL ALLOCATE_SCR_CRS_MAT ( 'CRS1', NDOFA, NTERM_CRS1, SUBR_NAME )
-            CALL MATADD_SSS (NDOFA, 'KAA-bar' , NTERM_KAA , I_KAA , J_KAA , KAA , ONE, 'KOO*GOA', NTERM_CRS2, I_CRS2, J_CRS2, CRS2,&
+            CALL MATADD_SSS (NDOFA, 'KAA-bar', NTERM_KAA, I_KAA, J_KAA, KAA, ONE, &
+                             'KOO*GOA', NTERM_CRS2, I_CRS2, J_CRS2, CRS2, &
                             ONE, 'CRS1', NTERM_CRS1, I_CRS1, J_CRS1, CRS1 )
 
             CALL DEALLOCATE_SCR_MAT ( 'CRS2' )             ! Deallocate CRS2
@@ -966,12 +980,12 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
             WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KAA', CR13
             CALL DEALLOCATE_SPARSE_MAT ( 'KAA' )
             WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KAA', CR13
-            CALL ALLOCATE_SPARSE_MAT ( 'KAA', NDOFA, NTERM_KAA, SUBR_NAME )
+            CALL ALLOCATE_SPARSE_MAT ( 'KAA', NDOFA, NTERM_CRS1, SUBR_NAME )
                                                            ! Set KAA = CRS1
             DO I=1,NDOFA+1
                I_KAA(I) = I_CRS1(I)
             ENDDO
-            DO J=1,NTERM_KAA
+            DO J=1,NTERM_CRS1
                J_KAA(J) = J_CRS1(J)
                  KAA(J) =   CRS1(J)
             ENDDO
@@ -1016,14 +1030,15 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
          ENDIF
 
-         CALL CNT_NONZ_IN_FULL_MAT ( 'KAA_FULL  ', KAA_FULL, NDOFA, NDOFA, SYM_KAA, NTERM_KAA, SMALL )
+         CALL CNT_NONZ_IN_FULL_MAT ( 'KAA_FULL  ', KAA_FULL, NDOFA, NDOFA, SYM_KAA, NTERM_CRS1, SMALL )
+         NTERM_KAA = NTERM_CRS1
 
          WRITE(SC1, * ) '    Reallocate KAA'
    !xx   WRITE(SC1, * )                                    ! Advance 1 line for screen messages
          WRITE(SC1,12345,ADVANCE='NO') '       Deallocate KAA', CR13
          CALL DEALLOCATE_SPARSE_MAT ( 'KAA' )
          WRITE(SC1,12345,ADVANCE='NO') '       Allocate   KAA', CR13
-         CALL ALLOCATE_SPARSE_MAT ( 'KAA', NDOFA, NTERM_KAA, SUBR_NAME )
+         CALL ALLOCATE_SPARSE_MAT ( 'KAA', NDOFA, NTERM_CRS1, SUBR_NAME )
 
          IF (NTERM_KAA > 0) THEN                           ! Create new sparse arrays from KAA_FULL
 !xx         CALL FULL_TO_SPARSE_CRS ( 'KAA_FULL  ', NDOFA, NDOFA, KAA_FULL, NTERM_KAA, SYM_KAA, I_KAA, J_KAA, KAA )
@@ -1070,7 +1085,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! is complete and the remaining full matrix code has not been maintained since around 2005. In addition, new capability added to
 ! MYSTRAN since that approx time does not have full matrix code.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFF, NDOFA, NDOFO, NTERM_MFF, NTERM_MAA, NTERM_MAO, NTERM_MOO, &
                                          NTERM_GOA
@@ -1089,7 +1104,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CCS_MAT, ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
       USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_NONSYM_TO_CRS_SYM, SPARSE_CRS_SPARSE_CCS, SPARSE_CRS_TO_FULL
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_CRS_TERM_COUNT
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE SPARSE_MATRIX_DEALLOCATION, ONLY:  DEALLOCATE_SPARSE_MAT
       USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT, DEALLOCATE_FULL_MAT
       USE FULL_MATRIX_ALGEBRA, ONLY   :  MATADD_FFF, MATMULT_FFF, MATMULT_FFF_T
@@ -1106,16 +1121,16 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_F_AO(NDOFF)! Partitioning vector (F set into A and O sets)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
 !                                                              the ones on and above the diagonal (controlled by param SPARSTOR)
       INTEGER(LONG)                   :: ITRNSPB             ! Transpose indicator for matrix multiply routine
       INTEGER(LONG)                   :: MAA_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: MAO_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
       INTEGER(LONG)                   :: MOO_ROW_MAX_TERMS   ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
-      INTEGER(LONG)                   :: NTERM_CCS1          ! Number of terms in matrix CCS1
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
-      INTEGER(LONG)                   :: NTERM_CRS3          ! Number of terms in matrix CRS3
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1          ! Number of terms in matrix CCS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS3          ! Number of terms in matrix CRS3
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
 
@@ -1503,7 +1518,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! is complete and the remaining full matrix code has not been maintained since around 2005. In addition, new capability added to
 ! MYSTRAN since that approx time does not have full matrix code.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, KOO_SDIA, NDOFF, NDOFA, NDOFO, NSUB, NTERM_GOA, NTERM_PF,        &
                                          NTERM_PA, NTERM_PO
@@ -1524,7 +1539,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       USE FULL_MATRIX_LIFECYCLE, ONLY :  ALLOCATE_FULL_MAT, DEALLOCATE_FULL_MAT
       USE FULL_MATRIX_ALGEBRA, ONLY   :  MATADD_FFF, MATMULT_FFF_T
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  CNT_NONZ_IN_FULL_MAT
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
 
       IMPLICIT NONE
 
@@ -1534,10 +1549,10 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_F_AO(NDOFF)! Partitioning vector (F set into A and O sets)
       INTEGER(LONG), INTENT(IN)       :: PART_VEC_SUB(NSUB)  ! Partitioning vector (1's for all subcases)
       INTEGER(LONG)                   :: AROW_MAX_TERMS      ! Output from MATMULT_SFS_NTERM and input to MATMULT_SFS
-      INTEGER(LONG)                   :: I,J                 ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,J                 ! DO loop indices
       INTEGER(LONG), PARAMETER        :: ITRNSPB     = 0     ! Transpose indicator for matrix multiply routine
-      INTEGER(LONG)                   :: NTERM_CRS1          ! Number of terms in matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2          ! Number of terms in matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1          ! Number of terms in matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2          ! Number of terms in matrix CRS2
       INTEGER(LONG), PARAMETER        :: NUM1        = 1     ! Used in subr's that partition matrices
       INTEGER(LONG), PARAMETER        :: NUM2        = 2     ! Used in subr's that partition matrices
       INTEGER(LONG)                   :: PA_ROW_MAX_TERMS    ! Output from subr PARTITION_SIZE (max terms in any row of matrix)
@@ -1745,7 +1760,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! Solves the sustem of equations: KOO*GOA = -KAO' for matrix GOA which is used in the reduction of the F set stiffness, mass and
 ! load matrices from the F-set to the A, O_sets
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  FILE_NAM_MAXLEN, ERR, F06, SCR, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, KOO_SDIA, NDOFA, NDOFO, NTERM_GOA, NTERM_KOO,   &
                                          NTERM_KAO
@@ -1782,7 +1797,8 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       CHARACTER(  1*BYTE)             :: OPND              ! Input to subr READ_MATRIX_i. 'Y'/'N' whether to open  a file or not
       CHARACTER(FILE_NAM_MAXLEN*BYTE) :: SCRFIL            ! File name
 
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
+      INTEGER(LONG)                   :: I,J
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices or counters
       INTEGER(LONG)                   :: INFO              ! Info on success of factorization or solve
       INTEGER(LONG)                   :: IOCHK             ! IOSTAT error number when opening a file
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
@@ -1978,7 +1994,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
 ! Solves KOO*UO0 = PO for matrix UO0
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L2F, LINK2F, L2F_MSG, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, KOO_SDIA, NDOFO, NSUB, NTERM_KOO, NTERM_PO
       USE TIMDAT, ONLY                :  TSEC
@@ -1990,7 +2006,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 ! Interface module not needed for subr DPBTRS. This is "CONTAIN'ed" in module LAPACK_LIN_EQN_DPB, which is "USE'd" above
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE FILE_LIFECYCLE, ONLY        :  FILE_CLOSE, FILE_OPEN
       USE COL_VEC_LIFECYCLE, ONLY     :  ALLOCATE_COL_VEC, DEALLOCATE_COL_VEC
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_COL
@@ -2145,7 +2161,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
 ! Allocate some arrays for use in LINK
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE CONSTANTS_1, ONLY           :  ZERO, ONEPP6
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NTERM_GOA, TOT_MB_MEM_ALLOC
@@ -2153,7 +2169,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
       USE SPARSE_MATRICES, ONLY       :  I2_GOA
 
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  ALLOCATED_MEMORY
 
       IMPLICIT NONE
@@ -2162,10 +2178,10 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       CHARACTER(LEN=*), INTENT(IN)    :: CALLING_SUBR      ! Array name of the matrix to be allocated in sparse format
       CHARACTER(24*BYTE)              :: NAME              ! Array name (used for output error message)
 
-      INTEGER(LONG)                   :: I                 ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: I                 ! DO loop index
       INTEGER(LONG)                   :: IERR              ! STAT from DEALLOCATE
       INTEGER(LONG)                   :: JERR              ! Local error indicator
-      INTEGER(LONG)                   :: NROWS             ! Number of rows in array
+      INTEGER(SPARSE_INDEX)           :: NROWS             ! Number of rows in array
       INTEGER(LONG), PARAMETER        :: NCOLS     = 1     ! Number of cols in array
 
 
@@ -2243,7 +2259,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
 
 ! Deallocate some arrays used in LINK2
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, TOT_MB_MEM_ALLOC
       USE TIMDAT, ONLY                :  TSEC
@@ -2251,7 +2267,7 @@ FreeS:      IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                  
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
       USE SPARSE_MATRICES, ONLY       :  I2_GOA
 
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY        :  OUTA_HERE
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  ALLOCATED_MEMORY
 
       IMPLICIT NONE

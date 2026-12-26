@@ -36,6 +36,11 @@
       INTEGER, PARAMETER              :: SHORT    =  2
       INTEGER, PARAMETER              :: LONG     =  4
       INTEGER, PARAMETER              :: DBL_LONG =  8
+#ifdef MYSTRAN_ILP64
+      INTEGER, PARAMETER              :: SPARSE_INDEX = DBL_LONG
+#else
+      INTEGER, PARAMETER              :: SPARSE_INDEX = LONG
+#endif
       INTEGER, PARAMETER              :: SINGLE   =  4
       INTEGER, PARAMETER              :: DOUBLE   =  8
       INTEGER, PARAMETER              :: QUAD     = 16

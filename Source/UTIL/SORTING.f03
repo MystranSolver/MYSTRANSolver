@@ -30,6 +30,13 @@
 
    PRIVATE
 
+   INTERFACE SORT_INT2_REAL1
+      MODULE PROCEDURE SORT_INT2_REAL1_SPARSE
+#ifdef MYSTRAN_ILP64
+      MODULE PROCEDURE SORT_INT2_REAL1_LONG
+#endif
+   END INTERFACE
+
    PUBLIC :: SORT_INT1, SORT_INT1_REAL1, SORT_INT1_REAL3, SORT_INT2, SORT_INT2_REAL1, SORT_INT3_CHAR2, SORT_REAL1_INT1, SORT_GRID_RGRID, SORT_TDOF, CALC_VEC_SORT_ORDER
 
    CONTAINS
@@ -555,12 +562,12 @@ chk_sort:DO I=1,NSIZE-1
       END SUBROUTINE SORT_INT2
 
 
-      SUBROUTINE SORT_INT2_REAL1 ( CALLING_SUBR, MESSAG, NSIZE, IARRAY1, IARRAY2, RARRAY )
+      SUBROUTINE SORT_INT2_REAL1_SPARSE ( CALLING_SUBR, MESSAG, NSIZE, IARRAY1, IARRAY2, RARRAY )
 
 ! Performs shell sort on integer array IARRAY1 to put it into numerically increasing order and sorts integer array IARRAY2 and real
 ! array RARRAY along with IARRAY1. All arrays are of size NSIZE
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE PARAMS, ONLY                :  SORT_MAX
@@ -575,16 +582,17 @@ chk_sort:DO I=1,NSIZE-1
       CHARACTER(LEN=*), INTENT(IN)    :: MESSAG            ! Message to be written out if this subr fails to sort
       CHARACTER( 3*BYTE)              :: SORTED            ! = 'YES' if array is sorted
 
-      INTEGER(LONG), INTENT(IN)       :: NSIZE             ! No. rows in arrays IARRAY, RARRAY
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NSIZE             ! No. rows in arrays IARRAY, RARRAY
       INTEGER(LONG), INTENT(INOUT)    :: IARRAY1(NSIZE)    ! Array of integer values
       INTEGER(LONG), INTENT(INOUT)    :: IARRAY2(NSIZE)    ! Array of integer values
-      INTEGER(LONG)                   :: I,K,M             ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: I,M               ! DO loop indices
+      INTEGER(LONG)                   :: K                 ! Shell sort gap exponent
       INTEGER(LONG)                   :: IDUM1,IDUM2       ! Dummy values in IARRAY used when switching IARRAY rows during sort.
       INTEGER(LONG)                   :: IFLIP             ! Indicates whether two values have been switched in sort order.
       INTEGER(LONG)                   :: JCT               ! Shell sort parameter returned from subroutine SORTLEN.
-      INTEGER(LONG)                   :: MAXM              ! NSIZE - SORTPK
-      INTEGER(LONG)                   :: N                 ! An array index
-      INTEGER(LONG)                   :: SORTPK            ! Intermediate variable used in setting a DO loop range.
+      INTEGER(SPARSE_INDEX)           :: MAXM              ! NSIZE - SORTPK
+      INTEGER(SPARSE_INDEX)           :: N                 ! An array index
+      INTEGER(SPARSE_INDEX)           :: SORTPK            ! Intermediate variable used in setting a DO loop range.
       INTEGER(LONG)                   :: SORT_NUM          ! How many times the sort has to be performed in order for the data
 
 
@@ -598,12 +606,12 @@ chk_sort:DO I=1,NSIZE-1
 
       SORT_NUM = 1
 
-      CALL SORTLEN ( NSIZE, JCT )
+      CALL SORTLEN ( INT(MIN(NSIZE,INT(HUGE(0_LONG),SPARSE_INDEX)),LONG), JCT )
 
 outer:DO                                                      ! Run sort until array is sorted or SORT_MAX is exceeded
 
          DO K = JCT,1,-1                                      ! Do the sort
-            SORTPK = 2**K - 1
+            SORTPK = 2_SPARSE_INDEX**K - 1
             MAXM  = NSIZE - SORTPK
             IFLIP = 0
             DO
@@ -666,7 +674,22 @@ chk_sort:DO I=1,NSIZE-1
 
 ! **********************************************************************************************************************************
 
-      END SUBROUTINE SORT_INT2_REAL1
+      END SUBROUTINE SORT_INT2_REAL1_SPARSE
+
+#ifdef MYSTRAN_ILP64
+      SUBROUTINE SORT_INT2_REAL1_LONG ( CALLING_SUBR, MESSAG, NSIZE, IARRAY1, IARRAY2, RARRAY )
+
+      USE PENTIUM_II_KIND, ONLY       :  LONG, DOUBLE, SPARSE_INDEX
+
+      CHARACTER(LEN=*), INTENT(IN)    :: CALLING_SUBR, MESSAG
+      INTEGER(LONG), INTENT(IN)       :: NSIZE
+      INTEGER(LONG), INTENT(INOUT)    :: IARRAY1(NSIZE), IARRAY2(NSIZE)
+      REAL(DOUBLE),  INTENT(INOUT)    :: RARRAY(NSIZE)
+
+      CALL SORT_INT2_REAL1_SPARSE ( CALLING_SUBR, MESSAG, INT(NSIZE,SPARSE_INDEX), IARRAY1, IARRAY2, RARRAY )
+
+      END SUBROUTINE SORT_INT2_REAL1_LONG
+#endif
 
 
       SUBROUTINE SORT_INT3 ( CALLING_SUBR, MESSAG, NSIZE, IARRAY1, IARRAY2, IARRAY3 )

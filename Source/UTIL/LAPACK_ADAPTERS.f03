@@ -40,7 +40,7 @@
 ! subr BANDSIZ). The terms from MATIN (all terms, not just the upper triangle) are stored in rows KD+1 through 3KD+1. The first KD
 ! rows of MATOUT are not used in storing MATIN terms (they must be needed in the ARPACK algorithm for other purposes?)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -60,16 +60,18 @@
       INTEGER(LONG)                   :: ROW_NO,COL_NO        ! Row and col no's of terms in banded matrix MATOUT
 
       INTEGER(LONG), INTENT(IN)       :: N                    ! Number of cols (or rows) of symmetric matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERM_MATIN          ! No. of terms in sparse matrix
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(N+1)         ! Array of row no's for terms in matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_MATIN          ! No. of terms in sparse matrix
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(N+1)         ! Array of row no's for terms in matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERM_MATIN) ! Array of col no's for terms in matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: KD                   ! Number of sub (or super) diagonals in matrix MATIN.
                                                               ! The total band width of MATIN is 2*KD + 1. However, the upper
                                                               ! or lower triangle can be stored in an array of size KD+1 x N
-      INTEGER(LONG)                   :: I,J                  ! DO loop indices
-      INTEGER(LONG)                   :: K                    ! Counter
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop indices
+      INTEGER(LONG)                   :: JCOL                 ! Column loop index
+      INTEGER(SPARSE_INDEX)           :: K                    ! Counter
       INTEGER(LONG)                   :: MATOUT_DIAG_ROW_NUM  ! Number of the row, in mATOUT, where the diagonal of MATIN goes
-      INTEGER(LONG)                   :: NUM_TERMS_ROW_I      ! Number of terms in MATIN matrix in row I
+      INTEGER(SPARSE_INDEX)           :: NUM_TERMS_ROW_I      ! Number of terms in MATIN matrix in row I
 
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERM_MATIN)   ! Array of terms in sparse matrix MATIN
@@ -118,9 +120,9 @@
          MATOUT_DIAG_ROW_NUM = 2*KD + 1
          DO I=1,KD
             CALL COUNTER_INIT("       Band matrix row", N-I)
-            DO J=1,N-I
-               MATOUT(MATOUT_DIAG_ROW_NUM+I,J) = MATOUT(MATOUT_DIAG_ROW_NUM-I,J+I)
-               CALL COUNTER_PROGRESS(J)
+            DO JCOL=1,N-I
+               MATOUT(MATOUT_DIAG_ROW_NUM+I,JCOL) = MATOUT(MATOUT_DIAG_ROW_NUM-I,JCOL+I)
+               CALL COUNTER_PROGRESS(JCOL)
             ENDDO
          ENDDO
          WRITE(SC1,*) CR13
@@ -150,7 +152,7 @@
 ! Puts sparse matrix MATIN into LAPACK DPB banded form in matrix MATOUT. MATIN is symmetric and has KD super diagonals
 ! (determined in subr BANDSIZ) and can be stored (upper triangle) in array MATOUT with KD+1 rows and N cols
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1, WRT_ERR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -170,15 +172,16 @@
       INTEGER(LONG)                   :: ROW_NO,COL_NO        ! Row and col no's of terms in banded matrix MATOUT
 
       INTEGER(LONG), INTENT(IN)       :: N                    ! Number of cols (or rows) of symmetric matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERM_MATIN          ! No. of terms in sparse matrix
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(N+1)         ! Array of row no's for terms in matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_MATIN          ! No. of terms in sparse matrix
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(N+1)         ! Array of row no's for terms in matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERM_MATIN) ! Array of col no's for terms in matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: KD                   ! Number of sub (or super) diagonals in matrix MATIN.
                                                               ! The total band width of MATIN is 2*KD + 1. However, the upper
                                                               ! or lower triangle can be stored in an array of size KD+1 x N
-      INTEGER(LONG)                   :: I,J                  ! DO loop indices
-      INTEGER(LONG)                   :: K                    ! Counter
-      INTEGER(LONG)                   :: NUM_TERMS_ROW_I      ! Number of terms in MATIN matrix in row I
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop indices
+      INTEGER(SPARSE_INDEX)           :: K                    ! Counter
+      INTEGER(SPARSE_INDEX)           :: NUM_TERMS_ROW_I      ! Number of terms in MATIN matrix in row I
 
 
       REAL(DOUBLE) , INTENT(IN)       :: MATIN(NTERM_MATIN)   ! Array of terms in sparse matrix MATIN
@@ -249,7 +252,7 @@
 ! Determines the band size of a matrix so that it can be put into the banded form required by the
 ! LAPACK routines that will be used to decompose it.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -261,16 +264,17 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'BANDSIZ'
 
       INTEGER(LONG), INTENT(IN)       :: N                    ! Col or row size of matrix MATIN (no. of A-set DOF's)
-      INTEGER(LONG), INTENT(IN)       :: NTERM_MATIN          ! No. of terms in sparse matrix
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(N+1)         ! Array of row no's for terms in matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_MATIN          ! No. of terms in sparse matrix
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(N+1)         ! Array of row no's for terms in matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERM_MATIN) ! Array of col no's for terms in matrix MATIN
       INTEGER(LONG), INTENT(OUT)      :: KD                   ! Number of sub (or super) diagonals in matrix MATIN.
                                                               ! The total band width of MATIN is 2*KD + 1. However, the upper
                                                               ! or lower triangle can be stored in an array of size KD+1 x N
-      INTEGER(LONG)                   :: I,J                  ! DO loop index
-      INTEGER(LONG)                   :: K                    ! Counter
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop index
+      INTEGER(SPARSE_INDEX)           :: K                    ! Counter
       INTEGER(LONG)                   :: KD_TEMP              ! Temporary value of in calculation of KD
-      INTEGER(LONG)                   :: NUM_TERMS_ROW_I      ! Number of terms in MATIN matrix in row I
+      INTEGER(SPARSE_INDEX)           :: NUM_TERMS_ROW_I      ! Number of terms in MATIN matrix in row I
 
 
 
@@ -324,7 +328,7 @@
 !     The reult is returned in INOUT_COL
 ! (3) Scales the solution vector if requested
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, LINKNO
       USE TIMDAT, ONLY                :  HOUR, MINUTE, SEC, SFRAC, STIME, TSEC
@@ -416,7 +420,7 @@
 ! converted, in this subr, to band matrix ABAND (stored in module LAPACK_DPB_MATRICES) needed for the LAPACK routines that do the
 ! actual work
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DBL_LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, LINKNO
       USE TIMDAT, ONLY                :  TSEC
@@ -427,7 +431,7 @@
 
       USE LAPACK_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_LAPACK_MAT, DEALLOCATE_LAPACK_MAT
       USE MATRIX_TEXT_OUTPUT, ONLY    :  WRITE_MATRIX_BY_ROWS
-      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
+      USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE, REQUIRE_DEFAULT_INT_SIZE
       USE DIAGNOSTICS_MEMORY_REPORTING, ONLY:  BAILOUT_CHECK, COND_NUM, GET_GRID_AND_COMP, LINK_MESSAGE
 
       IMPLICIT NONE
@@ -454,8 +458,8 @@
 
       INTEGER(LONG), INTENT(IN)       :: DEB_PRT(2)        ! Debug numbers to say whether to write ABAND and/or its decomp to file
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzeros in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Indicators of number of nonzero terms in rows of matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of nonzeros in sparse matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Indicators of number of nonzero terms in rows of matrix MATIN
       INTEGER(LONG), INTENT(IN)       :: J_MATIN(NTERMS)   ! Col numberts of nonzero terms in matrix MATIN
 
       INTEGER(LONG), INTENT(INOUT)    :: INFO              ! Output from LAPACK routine to do factorization of ABAND
@@ -515,6 +519,8 @@
 
       CALL LINK_MESSAGE('CALC BANDWIDTH OF MATRIX ' // MATIN_NAME(1:))
       CALL BANDSIZ ( NROWS, NTERMS, I_MATIN, J_MATIN, MATIN_SDIA )
+! LAPACK providers may form band-storage offsets with default INTEGERs.
+      CALL REQUIRE_DEFAULT_INT_SIZE ( 'ABAND for '//MATIN_NAME, (INT(MATIN_SDIA,DBL_LONG)+1)*NROWS, 'LAPACK band factorization' )
       MB_TO_ALLOCATE = (REAL(DOUBLE))*(REAL(MATIN_SDIA+1))*(REAL(NROWS))/ONEPP6
       WRITE(SC1,3094) MATIN_NAME, MATIN_SDIA+1, MB_TO_ALLOCATE
       WRITE(ERR,3002) MATIN_NAME, MATIN_SDIA+1

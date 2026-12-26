@@ -41,7 +41,7 @@
 ! T1, T2, T3, R1, R2, R3. In order for the check to make any sense, KIN must be not have any rigid body modes restrained (as for
 ! example would be the case if it were grounded - e.g. a cantilevered beam has rigid body modes restrained)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, SPARSE_INDEX, DOUBLE
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, SC1
 
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, NSPOINT, WARN_ERR
@@ -54,7 +54,7 @@
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
 
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE SPARSE_FULL_MULTIPLICATION, ONLY:  MATMULT_SFF
+      USE SPARSE_FULL_MULTIPLICATION, ONLY:  MATMULT_SFF, MATMULT_SFF_DIRECT
       USE LAPACK_ADAPTERS, ONLY       :  BANDGEN_LAPACK_DPB, BANDSIZ
       USE LAPACK_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_LAPACK_MAT, DEALLOCATE_LAPACK_MAT
       USE MATRIX_TEXT_OUTPUT, ONLY    :  WRITE_MATRIX_BY_ROWS
@@ -73,8 +73,8 @@
       CHARACTER(LEN=LEN(EQCHK_NORM))  :: NORM                ! Character name for output purposes
 
       INTEGER(LONG), INTENT(IN)       :: NROWS               ! Number of rows in KIN
-      INTEGER(LONG), INTENT(IN)       :: NTERM_KIN           ! Number of nonzero terms in KIN
-      INTEGER(LONG), INTENT(IN)       :: I_KIN(NROWS+1)      ! Row start indices for KIN
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM_KIN        ! Number of nonzero terms in KIN
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_KIN(NROWS+1)   ! Row start indices for KIN
       INTEGER(LONG), INTENT(IN)       :: J_KIN(NTERM_KIN)    ! Col numbers of terms in KIN
       INTEGER(LONG), INTENT(IN)       :: OUTPUT              ! =1, output PRB, =2 output RB_STRN_ENRGY, =3 output both
       INTEGER(LONG)                   :: I,J                 ! DO loop indices
@@ -169,9 +169,13 @@
 
       IF (OUTPUT > 0) THEN
 
-         IF (DEBUG(21) == 0) THEN                          ! Use MATMULT_SFF to mult KIN*RBMAT
-            CALL MATMULT_SFF ( MAT_NAME, NROWS, NROWS, NTERM_KIN, SYM_KIN, I_KIN, J_KIN, KIN, 'RBMAT', NROWS, 6, RBMAT, 'Y', 'PRB',&
-                               ONE, PRB )
+         IF (DEBUG(21) == 0) THEN
+            IF (DEBUG(82) == 1) THEN
+               CALL MATMULT_SFF ( MAT_NAME, NROWS, NROWS, NTERM_KIN, SYM_KIN, I_KIN, J_KIN, KIN, &
+                                  'RBMAT', NROWS, 6, RBMAT, 'Y', 'PRB', ONE, PRB )
+            ELSE
+               CALL MATMULT_SFF_DIRECT ( NROWS, NTERM_KIN, SYM_KIN, I_KIN, J_KIN, KIN, NROWS, 6, RBMAT, ONE, PRB )
+            ENDIF
 
          ELSE                                              ! Use DSBMV to mult KIN*RBMAT
 

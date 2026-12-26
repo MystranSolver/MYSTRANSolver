@@ -8,34 +8,34 @@
    non-NULL, map[p] is where entry p of A lands in B, so a later factorization can place
    the values without redoing any of this. */
 ldlt_status ldlt_permute_lower_pattern(int32_t n,
-    const int32_t *Ap, const int32_t *Ai, const int32_t *iperm,
-    int32_t **Bp_out, int32_t **Bi_out, int32_t **map_out)
+    const ldlt_offset *Ap, const int32_t *Ai, const int32_t *iperm,
+    ldlt_offset **Bp_out, int32_t **Bi_out, ldlt_offset **map_out)
 {
-    int32_t nnz = Ap[n];
-    int32_t *Bp = (int32_t*)ldlt_calloc_array((size_t)n + 1, sizeof(int32_t));
+    ldlt_offset nnz = Ap[n];
+    ldlt_offset *Bp = ldlt_calloc_array((size_t)n + 1, sizeof(*Bp));
     int32_t *Bi = (int32_t*)ldlt_alloc_array((size_t)nnz, sizeof(int32_t));
-    int32_t *cur = (int32_t*)ldlt_alloc_array((size_t)n, sizeof(int32_t));
-    int32_t *map = map_out ? (int32_t*)ldlt_alloc_array((size_t)nnz, sizeof(int32_t)) : NULL;
+    ldlt_offset *cur = ldlt_alloc_array((size_t)n, sizeof(*cur));
+    ldlt_offset *map = map_out ? ldlt_alloc_array((size_t)nnz, sizeof(*map)) : NULL;
     if (!Bp || !Bi || !cur || (map_out && !map)) {
         free(Bp); free(Bi); free(cur); free(map);
         return LDLT_ERR_NOMEM;
     }
     for (int32_t j = 0; j < n; ++j) {
         int32_t nj = iperm[j];
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t ni = iperm[Ai[p]];
             Bp[(ni < nj ? ni : nj) + 1]++;
         }
     }
     for (int32_t i = 0; i < n; ++i) Bp[i+1] += Bp[i];
-    if (n > 0) memcpy(cur, Bp, (size_t)n * sizeof(int32_t));
+    if (n > 0) memcpy(cur, Bp, (size_t)n * sizeof(*cur));
     for (int32_t j = 0; j < n; ++j) {
         int32_t nj = iperm[j];
-        for (int32_t p = Ap[j]; p < Ap[j+1]; ++p) {
+        for (ldlt_offset p = Ap[j]; p < Ap[j+1]; ++p) {
             int32_t ni = iperm[Ai[p]];
             int32_t col = ni < nj ? ni : nj;
             int32_t row = ni < nj ? nj : ni;
-            int32_t q = cur[col]++;
+            ldlt_offset q = cur[col]++;
             Bi[q] = row;
             if (map) map[p] = q;
         }

@@ -26,15 +26,34 @@
 
    MODULE DOF_ARRAY_INDEXING
 
+   USE PENTIUM_II_KIND, ONLY : SPARSE_INDEX
+
    IMPLICIT NONE
 
    PRIVATE
+
+! Under ILP64, callers report both sparse (64-bit) term counts and ordinary 32-bit sizes.
+   INTERFACE ARRAY_SIZE_ERROR_1
+      MODULE PROCEDURE ARRAY_SIZE_ERROR_1_SPARSE
+#ifdef MYSTRAN_ILP64
+      MODULE PROCEDURE ARRAY_SIZE_ERROR_1_LONG
+#endif
+   END INTERFACE
 
    PUBLIC :: ARRAY_SIZE_ERROR_1, CALC_TDOF_ROW_START, GET_ARRAY_ROW_NUM, GET_GRID_NUM_COMPS, GET_I_MAT_FROM_I2_MAT, GET_UG_123_IN_GRD_ORD
 
    CONTAINS
 
-      SUBROUTINE ARRAY_SIZE_ERROR_1 ( INP_SUBR_NAME, NTERM_VAL, MATIN_NAME )
+#ifdef MYSTRAN_ILP64
+      SUBROUTINE ARRAY_SIZE_ERROR_1_LONG ( INP_SUBR_NAME, NTERM_VAL, MATIN_NAME )
+      USE PENTIUM_II_KIND, ONLY : LONG
+      CHARACTER(LEN=*), INTENT(IN) :: INP_SUBR_NAME, MATIN_NAME
+      INTEGER(LONG), INTENT(IN)    :: NTERM_VAL
+      CALL ARRAY_SIZE_ERROR_1_SPARSE ( INP_SUBR_NAME, INT(NTERM_VAL,SPARSE_INDEX), MATIN_NAME )
+      END SUBROUTINE ARRAY_SIZE_ERROR_1_LONG
+#endif
+
+      SUBROUTINE ARRAY_SIZE_ERROR_1_SPARSE ( INP_SUBR_NAME, NTERM_VAL, MATIN_NAME )
 
 ! Print error and quit when a subr tries to exceed allocated number of terms when storing/retrieving terms in an array
 
@@ -51,7 +70,7 @@
       CHARACTER(LEN=*), INTENT(IN)    :: INP_SUBR_NAME     ! Subroutine in which the error was detected
       CHARACTER(LEN=*), INTENT(IN)    :: MATIN_NAME        ! Name of matrix (for output message purposes)
 
-      INTEGER(LONG), INTENT(IN)       :: NTERM_VAL         ! Size of the array that was exceeded
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERM_VAL         ! Size of the array that was exceeded
 
 
 
@@ -73,7 +92,7 @@
 
 ! **********************************************************************************************************************************
 
-      END SUBROUTINE ARRAY_SIZE_ERROR_1
+      END SUBROUTINE ARRAY_SIZE_ERROR_1_SPARSE
 
 
       SUBROUTINE CALC_TDOF_ROW_START ( PRTDEB )
@@ -281,11 +300,12 @@
       CHARACTER(LEN=*), INTENT(IN)    :: MAT_NAME          ! Matrix name
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in MAT
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of matrix terms that should be in MAT
-      INTEGER(LONG), INTENT(IN)       :: I_MAT(NROWS+1)    ! Row indicators for terms in matrix MAT
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of matrix terms that should be in MAT
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MAT(NROWS+1)    ! Row indicators for terms in matrix MAT
       INTEGER(LONG), INTENT(OUT)      :: I2_MAT(NTERMS)    ! Row numbers for terms in matrix MAT
-      INTEGER(LONG)                   :: I,J,K             ! DO loop indices or counters
-      INTEGER(LONG)                   :: NUM_IN_ROW_I      ! Number of nonzero terms in row I
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J,K  ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: NUM_IN_ROW_I      ! Number of nonzero terms in row I
 
 
 
@@ -293,9 +313,7 @@
 ! **********************************************************************************************************************************
 ! Initialize
 
-      DO I=1,NTERMS
-         I2_MAT(I) = 0
-      ENDDO
+      I2_MAT(1:NTERMS) = 0
 
 ! Get I2_MAT
 
@@ -341,13 +359,14 @@
       CHARACTER(LEN=*), INTENT(IN)    :: MAT_NAME          ! Matrix name
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in MAT
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of matrix terms that should be in MAT
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of matrix terms that should be in MAT
       INTEGER(LONG), INTENT(IN)       :: I2_MAT(NTERMS)    ! Row numbers for terms in matrix MAT
-      INTEGER(LONG), INTENT(OUT)      :: I_MAT(NROWS+1)    ! Row numbers for terms in matrix MAT
-      INTEGER(LONG)                   :: I,K               ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: I_MAT(NROWS+1)    ! Row numbers for terms in matrix MAT
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: K  ! DO loop indices or counters
       INTEGER(LONG)                   :: IROW              ! Integer row value read from FILNAM
       INTEGER(LONG)                   :: IROW_OLD          ! Previous value of IROW
-      INTEGER(LONG)                   :: KTERM             ! Count of number of nonzero terms read from FILNAM
+      INTEGER(SPARSE_INDEX)           :: KTERM             ! Count of number of nonzero terms read from FILNAM
       INTEGER(LONG)                   :: MAT_ERR    = 0    ! Error count
 
 

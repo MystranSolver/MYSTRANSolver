@@ -26,9 +26,10 @@
 
       MODULE SuperLU_STUF
 
-         USE PENTIUM_II_KIND, ONLY    : LONG, DBL_LONG
+         USE PENTIUM_II_KIND, ONLY    : LONG
+         USE ISO_C_BINDING, ONLY      : C_PTR, C_NULL_PTR
 
          INTEGER(LONG)                :: SLU_INFO
-         INTEGER(DBL_LONG)            :: SLU_FACTORS = 0
+         TYPE(C_PTR)                  :: SLU_FACTORS = C_NULL_PTR
 
       END MODULE SuperLU_STUF

@@ -39,7 +39,7 @@
 ! Convert full array SYS_LOAD of all loads for all subcases to sparse array PG and write data to file LINK1E. The data that is
 ! written (for nonzero loads) is: G-set DOF number, internal subcase number, non-zero load value
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, L1E, L1E_MSG, L1ESTAT, LINK1E, SC1, WRT_ERR
       USE SCONTR, ONLY                :  FATAL_ERR, NDOFG, NSUB, NTERM_PG, BLNK_SUB_NAM, SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
@@ -51,7 +51,7 @@
       USE FILE_LIFECYCLE, ONLY        :  FILE_CLOSE, FILE_OPEN
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
-      USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS
+      USE MATRIX_FILE_IO, ONLY        :  WRITE_SPARSE_CRS, WRITE_MATRIX_COUNT
       USE PROGRESS_COUNTERS, ONLY     :  COUNTER_INIT, COUNTER_PROGRESS
 
       IMPLICIT NONE
@@ -60,7 +60,7 @@
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'SPARSE_PG'
 
       INTEGER(LONG)                   :: I,J               ! DO loop indices
-      INTEGER(LONG)                   :: KTERM_PG          ! Count of the number of terms written to file L1E for PG loads
+      INTEGER(SPARSE_INDEX)           :: KTERM_PG          ! Count of the number of terms written to file L1E for PG loads
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
 
 
@@ -113,7 +113,7 @@
 
 ! Write the systems loads matrix to L1E in sparse form
 
-      WRITE(L1E) NTERM_PG
+      CALL WRITE_MATRIX_COUNT ( L1E, NTERM_PG )
       KTERM_PG = 0
       WRITE(SC1, * )
       CALL COUNTER_INIT('      Write L1E G-set DOF', NDOFG)
@@ -181,7 +181,7 @@
 ! Reads RMG constraint terms from file LINK1J. Zero terms are stripped and rows are sorted in numerical order. The final sparse RMG
 ! constraint matrix is written to file LINK1J in format: i, j, RMG(i,j)
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, L1J, LINK1J, L1J_MSG
       USE SCONTR, ONLY                :  NDOFM, NTERM_RMG, BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -194,12 +194,13 @@
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
       USE DOF_ARRAY_INDEXING, ONLY    :  ARRAY_SIZE_ERROR_1
       USE SORTING, ONLY               :  SORT_INT2_REAL1
+      USE MATRIX_FILE_IO, ONLY        :  WRITE_MATRIX_COUNT
 
       IMPLICIT NONE
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'SPARSE_RMG'
 
-      INTEGER(LONG)                   :: I,K               ! DO loop indices or counters
+      INTEGER(SPARSE_INDEX)           :: I,K               ! DO loop indices or counters
 
       INTEGER(LONG)                   :: I2_RMG(NTERM_RMG) ! Row numbers of all terms in matrix RMG. Coming into this subr there is
 !                                                            a conservative est of NTERM_RMG. The actual value will be determined
@@ -209,8 +210,8 @@
       INTEGER(LONG)                   :: IRMG              ! Row number for RMG
       INTEGER(LONG)                   :: IRMG_OLD          ! Row number for RMG
       INTEGER(LONG)                   :: JRMG              ! Col number for RMG
-      INTEGER(LONG)                   :: KTERM_RMG         ! Count of number of terms in RMG
-      INTEGER(LONG)                   :: NTERM_ROW_I       ! Number of nonzero terms in row I of RMG
+      INTEGER(SPARSE_INDEX)           :: KTERM_RMG         ! Count of number of terms in RMG
+      INTEGER(SPARSE_INDEX)           :: NTERM_ROW_I       ! Number of nonzero terms in row I of RMG
       INTEGER(LONG)                   :: OUNT(2)           ! File units to write messages to. Input to subr UNFORMATTED_OPEN
       INTEGER(LONG)                   :: REC_NO            ! Record number when reading a file
 
@@ -304,7 +305,7 @@ read_l1j:DO                                                ! Now calc sparse arr
 ! Rewrite RMG matrix in the format i, j, RMG(i,j) to L1J
 
          CALL FILE_OPEN ( L1J, LINK1J, OUNT, 'REPLACE', L1J_MSG, 'WRITE_STIME', 'UNFORMATTED', 'WRITE', 'REWIND', 'Y', 'N' )
-         WRITE(L1J) NTERM_RMG
+         CALL WRITE_MATRIX_COUNT ( L1J, NTERM_RMG )
          DO I=1,NTERM_RMG
             WRITE(L1J) I2_RMG(I),J_RMG(I),RMG(I)
          ENDDO

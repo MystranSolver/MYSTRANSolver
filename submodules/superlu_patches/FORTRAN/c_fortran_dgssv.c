@@ -9,11 +9,19 @@
  */
 
 #include "slu_ddefs.h"
+#include <limits.h>
+#include <stdint.h>
 
-#define HANDLE_SIZE 8
-
-/* kind of integer to hold a pointer.  Use 64-bit. */
-typedef long long int fptr;
+#ifdef MYSTRAN_ILP64
+typedef int64_t mys_sparse_index;
+_Static_assert(sizeof(int_t) == sizeof(int64_t), "SuperLU requires 64-bit sparse indices");
+#ifdef HAVE_METIS
+#include "metis.h"
+_Static_assert(sizeof(idx_t) == sizeof(int_t), "METIS and SuperLU index widths must match");
+#endif
+#else
+typedef int mys_sparse_index;
+#endif
 
 typedef struct {
   SuperMatrix *L;
@@ -31,16 +39,15 @@ typedef struct {
  *      = 2, performs triangular solve
  *      = 3, free all the storage in the end
  *
- * f_factors (input/output) fptr*
+ * f_factors (input/output) void**
  *      If iopt == 1, it is an output and contains the pointer pointing to
  *                    the structure of the factored matrices.
  *      Otherwise, it it an input.
  */
-void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
-                      int_t *rowind, int_t *colptr, double *b, int *ldb,
-                      fptr *f_factors, /* a handle containing the address
-                                          pointing to the factored matrices */
-                      int_t *info) {
+void mys_superlu_dgssv(const int *iopt, const int *n, const mys_sparse_index *nnz,
+                      const int *nrhs, double *values, const int *rowind,
+                      const mys_sparse_index *colptr, double *b, const int *ldb,
+                      void **f_factors, int *info) {
   SuperMatrix A, AC, B;
   SuperMatrix *L, *U;
   int *perm_r; /* row permutations from partial pivoting */
@@ -48,7 +55,8 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
   int *etree;  /* column elimination tree */
   SCformat *Lstore;
   NCformat *Ustore;
-  int i, panel_size, permc_spec, relax;
+  int panel_size, permc_spec, relax;
+  int_t i, factor_info;
   trans_t trans;
   mem_usage_t mem_usage;
   superlu_options_t options;
@@ -62,6 +70,14 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
 
   if (*iopt == 1) { /* LU decomposition */
 
+    if (*n < 0 || *n == INT_MAX || *nnz < 0 ||
+        colptr[0] != 1 || colptr[*n] < 1 || colptr[*n] - 1 != *nnz) {
+      fprintf(stderr, "Invalid SuperLU sparse dimensions: n=%d, nnz=%lld\n",
+              *n, (long long)*nnz);
+      *info = -1;
+      return;
+    }
+
     /* Set the default input options. */
     set_default_options(&options);
 
@@ -71,12 +87,12 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
     /* Adjust to 0-based indexing */
     if (!(rowind0 = intMalloc(*nnz)))
       ABORT("Malloc fails for rowind0[].");
-    if (!(colptr0 = intMalloc(*n + 1)))
+    if (!(colptr0 = intMalloc((int_t)*n + 1)))
       ABORT("Malloc fails for colptr0[].");
     for (i = 0; i < *nnz; ++i)
-      rowind0[i] = rowind[i] - 1;
+      rowind0[i] = (int_t)rowind[i] - 1;
     for (i = 0; i <= *n; ++i)
-      colptr0[i] = colptr[i] - 1;
+      colptr0[i] = (int_t)colptr[i] - 1;
 
     dCreate_CompCol_Matrix(&A, *n, *n, *nnz, values, rowind0, colptr0, SLU_NC,
                            SLU_D, SLU_GE);
@@ -113,7 +129,14 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
     relax = sp_ienv(2);
 
     dgstrf(&options, &AC, relax, panel_size, etree, NULL, 0, perm_c, perm_r, L,
-           U, &Glu, &stat, info);
+           U, &Glu, &stat, &factor_info);
+    if (factor_info > INT_MAX || factor_info < INT_MIN) {
+      fprintf(stderr, "SuperLU factorization status out of range: %lld\n",
+              (long long)factor_info);
+      *info = -1;
+    } else {
+      *info = (int)factor_info;
+    }
 
     if (*info == 0) {
       Lstore = (SCformat *)L->Store;
@@ -127,7 +150,7 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
              mem_usage.total_needed / 1e6);
     } else {
       printf("dgstrf() error returns INFO= %lld\n", (long long)*info);
-      if (*info <= *n) { /* factorization completes */
+      if (*info > 0 && *info <= *n) { /* factorization completes */
         dQuerySpace(L, U, &mem_usage);
         printf("L\\U MB %.3f\ttotal MB needed %.3f\n", mem_usage.for_lu / 1e6,
                mem_usage.total_needed / 1e6);
@@ -140,7 +163,7 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
     LUfactors->U = U;
     LUfactors->perm_c = perm_c;
     LUfactors->perm_r = perm_r;
-    *f_factors = (fptr)LUfactors;
+    *f_factors = LUfactors;
 
     /* Free un-wanted storage */
     SUPERLU_FREE(etree);
@@ -152,6 +175,12 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
 
   } else if (*iopt == 2) { /* Triangular solve */
     int iinfo;
+
+    if (!*f_factors) {
+      fprintf(stderr, "SuperLU triangular solve requires existing factors\n");
+      *info = -1;
+      return;
+    }
 
     /* Initialize the statistics variables. */
     StatInit(&stat);
@@ -182,6 +211,8 @@ void c_fortran_dgssv_(int *iopt, int *n, int_t *nnz, int *nrhs, double *values,
     SUPERLU_FREE(LUfactors->L);
     SUPERLU_FREE(LUfactors->U);
     SUPERLU_FREE(LUfactors);
+    *f_factors = NULL;
+    *info = 0;
   } else {
     fprintf(stderr, "Invalid iopt=%d passed to c_fortran_dgssv()\n", *iopt);
     exit(-1);

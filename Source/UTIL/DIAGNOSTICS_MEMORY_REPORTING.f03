@@ -35,6 +35,7 @@
 
    PUBLIC :: ALLOCATED_MEMORY, AUTOSPC_SUMMARY_MSGS, BAILOUT_CHECK, CHK_ARRAY_ALLOC_STAT, CHK_OGEL_ZEROS, CNT_NONZ_IN_FULL_MAT, COND_NUM, DATA_SET_NAME_ERROR, DATA_SET_SIZE_ERROR, GET_GRID_AND_COMP, GET_MACHINE_PARAMS, GET_MATRIX_DIAG_STATS, GET_OU4_MAT_STATS, LINK_MESSAGE, LINK_MESSAGE_I, WRITE_ALLOC_MEM_TABLE
 
+
    CONTAINS
 
       SUBROUTINE ALLOCATED_MEMORY ( ARRAY_NAME, MB_ALLOCATED, WHAT, WRITE_TABLE, CURRENT_MB_ALLOCATED, CALLING_SUBR )
@@ -49,7 +50,7 @@
 ! (2) When this subr is called following a DEALLOCATE statement in some subr, the INTENT(IN) arg MB_ALLOCATED is expected to be
 !     ZERO (that is, the DEALLOCATE statement is expected to deallocate all memory allocated to the array
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, TOT_MB_MEM_ALLOC
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -166,7 +167,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
 ! Write summary of AUTOSPC action at several times in an execution
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, F06
       USE PARAMS, ONLY                :  AUTOSPC_RAT
 
@@ -224,7 +225,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 ! Returns TRUE if it's either non-positive definite or nearly singular.
 ! Writes messages to F06 and ERR.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06, SC1
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, LINKNO
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -248,8 +249,8 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       CHARACTER( 1*BYTE)              :: NONPOS_DEF        ! Indicates matrix was nonpositive definite
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: NTERMS            ! Number of nonzeros in sparse matrix MATIN
-      INTEGER(LONG), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Indicators of number of nonzero terms in rows of matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: NTERMS            ! Number of nonzeros in sparse matrix MATIN
+      INTEGER(SPARSE_INDEX), INTENT(IN)       :: I_MATIN(NROWS+1)  ! Indicators of number of nonzero terms in rows of matrix MATIN
       INTEGER(LONG)                   :: COMPV             ! Component number (1-6) of a grid DOF
       INTEGER(LONG)                   :: GRIDV             ! Grid number
       INTEGER(LONG)                   :: I                 ! DO loop index
@@ -1027,7 +1028,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
 ! If a value in OGEL is -0.0, change it to +0.0
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE PENTIUM_II_KIND, ONLY       :  LONG, SPARSE_INDEX
       USE SCONTR, ONLY                :  MOGEL
       USE CONSTANTS_1, ONLY           :  ZERO
       USE LINK9_STUFF, ONLY           :  OGEL
@@ -1059,7 +1060,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 !  If SYM = 'N' then all  terms in MATIN are used in the count
 !  If SYM = 'Y' then only terms in MATIN upper triangle are used in the count
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE TIMDAT, ONLY                :  TSEC
@@ -1075,7 +1076,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
       INTEGER(LONG), INTENT(IN)       :: NCOLS             ! Number of cols in the matrix
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in the matrix
-      INTEGER(LONG), INTENT(OUT)      :: NTERM_NONZERO     ! Number of nonzero (or significant) values in the matrix
+      INTEGER(SPARSE_INDEX), INTENT(OUT)      :: NTERM_NONZERO     ! Number of nonzero (or significant) values in the matrix
       INTEGER(LONG)                   :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: JSTART            ! A computed DO loop index
 
@@ -1146,7 +1147,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 ! Calculatess the reciprocal of the LAPACK cond number, RCOND, of a square matrix stored in LAPACK band form.
 ! Uses the triangular factor of the matrix, which is called MATIN_FAC.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR
       USE CONSTANTS_1, ONLY           :  ZERO
@@ -1223,7 +1224,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 ! Writes message indicating that the name of a data set about to be read from an unformatted file is not what was expected
 ! and then aborts
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE PENTIUM_II_KIND, ONLY       :  LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  FATAL_ERR
 
@@ -1271,7 +1272,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 ! Writes message indicating that a dimension of a data set about to be read from an unformatted file is not what was expected
 ! and then aborts
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE PENTIUM_II_KIND, ONLY       :  LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06, LINK1A
       USE SCONTR, ONLY                :  FATAL_ERR
 
@@ -1313,7 +1314,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
 ! Gets the grid and displ component (1-6) numbers for a DOF listed in array TDOFI.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG
       USE TIMDAT, ONLY                :  TSEC
@@ -1366,7 +1367,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
 ! Use LAPACK function DLAMCH to get machine parameters for the users' computer
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
@@ -1455,14 +1456,27 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       END SUBROUTINE GET_MACHINE_PARAMS
 
 
-      SUBROUTINE GET_MATRIX_DIAG_STATS ( MAT_NAME, INPUT_SET, NROWS, NTERM, I_KIN, J_KIN, KIN, WRITE_WHAT, KIN_DIAG,               &
-                                         MAX_OA_DIAG_TERM )
+      SUBROUTINE GET_MATRIX_DIAG_STATS ( MAT_NAME, INPUT_SET, NROWS, NTERM, I_KIN, J_KIN, KIN, WRITE_WHAT, KIN_DIAG, &
+                                              MAX_OA_DIAG_TERM )
+      USE PENTIUM_II_KIND, ONLY: LONG, DOUBLE, SPARSE_INDEX
+      CHARACTER(*), INTENT(IN) :: MAT_NAME, INPUT_SET
+      INTEGER(LONG), INTENT(IN) :: NROWS, WRITE_WHAT
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM, I_KIN(NROWS+1)
+      INTEGER(LONG), INTENT(IN) :: J_KIN(NTERM)
+      REAL(DOUBLE), INTENT(IN) :: KIN(NTERM)
+      REAL(DOUBLE), INTENT(OUT) :: KIN_DIAG(NROWS), MAX_OA_DIAG_TERM
+
+      CALL MATRIX_DIAG_STATS ( MAT_NAME, INPUT_SET, NROWS, NTERM, J_KIN, KIN, WRITE_WHAT, KIN_DIAG, MAX_OA_DIAG_TERM, I_KIN )
+      END SUBROUTINE GET_MATRIX_DIAG_STATS
+
+      SUBROUTINE MATRIX_DIAG_STATS ( MAT_NAME, INPUT_SET, NROWS, NTERM, J_KIN, KIN, WRITE_WHAT, KIN_DIAG, MAX_OA_DIAG_TERM, &
+                                    I_KIN )
 
 ! (1) Gets the diagonal terms from an input stiffness matrix that is in sparse compressed row storage format
 ! (2) Returns the diagonal in a column matrix
 ! (3) If requested, prints the diagonal with summary on stats: max, mins, etc
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFG, NGRID
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE TIMDAT, ONLY                :  TSEC
@@ -1479,8 +1493,8 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
       CHARACTER(LEN=*), INTENT(IN )   :: MAT_NAME          ! Name of the input matrix
 
       INTEGER(LONG), INTENT(IN)       :: NROWS             ! Number of rows in the input matrix
-      INTEGER(LONG), INTENT(IN)       :: NTERM             ! Number of nonzero terms in the input matrix
-      INTEGER(LONG), INTENT(IN)       :: I_KIN(NROWS+1)    ! Indices that are used to determine where in KIN the next column begins
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: NTERM
+      INTEGER(SPARSE_INDEX), INTENT(IN) :: I_KIN(NROWS+1)
       INTEGER(LONG), INTENT(IN)       :: J_KIN(NTERM)      ! Col numbers of terms in KIN
       INTEGER(LONG), INTENT(IN)       :: WRITE_WHAT        ! 1 write diagonal, 2 write summary stats, 3 write both
       INTEGER(LONG)                   :: AGRID             ! Actual grid number
@@ -1492,14 +1506,14 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 !                                                              for rotation    DOF stats: COMPS_TO_CHECK(I) = 0,0,0,1,1,1
 
       INTEGER(LONG)                   :: INPUT_SET_COL     ! Col no. in array TDOF where the  INPUT_SET is (from subr TDOF_COL_NUM)
-      INTEGER(LONG)                   :: I,J,L             ! DO loop indices
+      INTEGER(LONG)                   :: I,L               ! DO loop indices
       INTEGER(LONG)                   :: K                 ! Index
       INTEGER(LONG)                   :: KIN_ROW_MAX       ! Row/Col in KIN where max diagonal term occurs
       INTEGER(LONG)                   :: KIN_ROW_OA_MAX    ! Row/Col in KIN where max OA diagonal term occurs
       INTEGER(LONG)                   :: KIN_ROW_MIN       ! Row/Col in KIN where min diagonal term occurs
       INTEGER(LONG)                   :: KIN_ROW_MINP      ! Row/Col in KIN where min diagonal term > 0 occurs
       INTEGER(LONG)                   :: NUM_DOF(3)        ! Number of rows in this matrix (overall, translation and rotation)
-      INTEGER(LONG)                   :: NUM_IN_ROW        ! Number of terms in a row of KIN
+      INTEGER(SPARSE_INDEX)           :: FIRST, LAST, TERM
       INTEGER(LONG)                   :: NUM_NEG_DIAG_TERMS! Number of negative terms on the diagonal
       INTEGER(LONG)                   :: NUM_NULL_ROWS     ! Number of null rows
       INTEGER(LONG)                   :: NUM_SMALL_TERMS   ! Number of zero terms on the diagonal
@@ -1540,19 +1554,12 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
 ! Get diagonal terms
 
-      K = 0
       DO I=1,NROWS
-         NUM_IN_ROW = I_KIN(I+1) - I_KIN(I)
-         IF (I_KIN(I) == I_KIN(I+1)) THEN
-            KIN_DIAG(I) = ZERO
-         ELSE
-            DO J=1,NUM_IN_ROW
-               K = K + 1
-               IF (J_KIN(K) == I) THEN
-                  KIN_DIAG(I) = KIN(K)
-               ENDIF
-            ENDDO
-         ENDIF
+         FIRST = ROW_OFFSET(I)
+         LAST = ROW_OFFSET(I+1) - 1
+         DO TERM=FIRST,LAST
+            IF (J_KIN(TERM) == I) KIN_DIAG(I) = KIN(TERM)
+         ENDDO
       ENDDO
 
 ! Determine max OA positive diagonal term
@@ -1701,7 +1708,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
                IF(TDOFI(I,INPUT_SET_COL) /= 0) THEN
                   K = K + 1
                   IF(COMPS_TO_CHECK(TDOFI(I,2)) > 0) THEN
-                     IF (I_KIN(K) == I_KIN(K+1)) THEN
+                     IF (ROW_OFFSET(K) == ROW_OFFSET(K+1)) THEN
                         KIN_DIAG(K) = ZERO
                         NUM_NULL_ROWS = NUM_NULL_ROWS + 1
                      ENDIF
@@ -1848,14 +1855,22 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
 ! **********************************************************************************************************************************
 
-      END SUBROUTINE GET_MATRIX_DIAG_STATS
+      CONTAINS
+
+      FUNCTION ROW_OFFSET ( ROW ) RESULT(OFFSET)
+      INTEGER(LONG), INTENT(IN) :: ROW
+      INTEGER(SPARSE_INDEX) :: OFFSET
+      OFFSET = I_KIN(ROW)
+      END FUNCTION ROW_OFFSET
+
+      END SUBROUTINE MATRIX_DIAG_STATS
 
 
       SUBROUTINE GET_OU4_MAT_STATS ( MAT, NROWS, NCOLS, FORM, SYM )
 
 ! Gets the number of rows and columns and the SYM definition for a specific OUTPUT4 matrix given the matrix name.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFA, NDOFG, NDOFL, NDOFR, NUM_CB_DOFS, NSUB, NVEC
       USE IOUNT1, ONLY                :  ERR, F06
       USE MODEL_STUF, ONLY            :  MCG
@@ -1974,7 +1989,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 
       SUBROUTINE LINK_MESSAGE_I(MODNAM, I)
 
-      USE PENTIUM_II_KIND, ONLY       :  LONG
+      USE PENTIUM_II_KIND, ONLY       :  LONG, SPARSE_INDEX
       USE IOUNT1, ONLY                :  SC1
       USE SCONTR, ONLY                :  LINKNO
       USE TIMDAT, ONLY                :  HOUR, MINUTE, SEC, SFRAC
@@ -2006,7 +2021,7 @@ j_do:    DO J=1,LEN(ARRAY_NAME)
 ! Writes memory allocation table based on user supplied Bulk Data DEBUG entry (see module DEBUG_PARAMS). The memory allocation table
 ! is written to the F06 file and shows the amount of memory allocated to all arrays that are currently allocated.
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE IOUNT1, ONLY                :  WRT_ERR, F06
       USE CONSTANTS_1, ONLY           :  ZERO

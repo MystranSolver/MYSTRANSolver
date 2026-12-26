@@ -43,7 +43,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFR, NTERM_KRRcb, NTERM_KRRcbn, NTERM_MRRcbn, NTERM_MRN  ,     &
                                          NTERM_IF_LTM  , NVEC
@@ -61,7 +61,7 @@
 
       USE SPARSE_CRS_ACCESS, ONLY     :  SPARSE_MAT_DIAG_ZEROS
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
-      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM
+      USE SPARSE_FORMAT_CONVERSION, ONLY:  CRS_SYM_TO_CRS_NONSYM, NONSYM_NTERM
       USE FILE_LIFECYCLE, ONLY   :  OUTA_HERE
       USE SCRATCH_MATRIX_LIFECYCLE, ONLY:  ALLOCATE_SCR_CRS_MAT, DEALLOCATE_SCR_MAT
       USE MATRIX_MERGING, ONLY        :  MERGE_MAT_COLS_SSS
@@ -72,9 +72,10 @@
 
       CHARACTER(LEN=LEN(BLNK_SUB_NAM)):: SUBR_NAME = 'INTERFACE_FORCE_LTM'
 
-      INTEGER(LONG)                   :: I,J               ! DO loop indices
+      INTEGER(LONG)                   :: I
+      INTEGER(SPARSE_INDEX)           :: J  ! DO loop indices
       INTEGER(LONG)                   :: NCOL_CRS1         ! Number of cols in scratch matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS1        ! Number of nonzero terms in scratch matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        ! Number of nonzero terms in scratch matrix CRS1
       INTEGER(LONG)                   :: NUM_KRRcb_DIAG_0  ! Number of zeros on the diagonal of matrix KRRcb
 
 
@@ -87,7 +88,7 @@
       IF      (SPARSTOR == 'SYM   ') THEN                  ! Convert KRRcb (stored symmetric) to KRRcbn (stored nonsymmetric)
 
          CALL SPARSE_MAT_DIAG_ZEROS ( 'KRRcb', NDOFR, NTERM_KRRcb, I_KRRcb, J_KRRcb, NUM_KRRcb_DIAG_0 )
-         NTERM_KRRcbn = 2*NTERM_KRRcb  - (NDOFR - NUM_KRRcb_DIAG_0)
+         NTERM_KRRcbn = NONSYM_NTERM ( 'KRRcbn', NDOFR, NTERM_KRRcb, NUM_KRRcb_DIAG_0 )
          CALL ALLOCATE_SPARSE_MAT ( 'KRRcbn', NDOFR, NTERM_KRRcbn, SUBR_NAME )
          CALL CRS_SYM_TO_CRS_NONSYM ( 'KRRcb' , NDOFR, NTERM_KRRcb , I_KRRcb , J_KRRcb , KRRcb,                                    &
                                       'KRRcbn',        NTERM_KRRcbn, I_KRRcbn, J_KRRcbn, KRRcbn, 'Y' )
@@ -164,7 +165,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFR, NTERM_MRRcbn, NTERM_MRN, NTERM_CG_LTM, NUM_CB_DOFS
       USE TIMDAT, ONLY                :  TSEC
@@ -197,9 +198,9 @@
       INTEGER(LONG)                   :: AROW_MAX_TERMS    ! Max number of terms in any row of matrix A sent to subr MATMULT_SSS
       INTEGER(LONG)                   :: I,J               ! DO loop indices
       INTEGER(LONG)                   :: INFO              ! Info designator from subrs DPOTRF and DPOTRI when INVERT_FF_MAT called
-      INTEGER(LONG)                   :: NTERM_CCS1        ! Number of nonzero terms in scratch matrix CCS1
-      INTEGER(LONG)                   :: NTERM_CRS1        ! Number of nonzero terms in scratch matrix CRS1
-      INTEGER(LONG)                   :: NTERM_CRS2        ! Number of nonzero terms in scratch matrix CRS2
+      INTEGER(SPARSE_INDEX)           :: NTERM_CCS1        ! Number of nonzero terms in scratch matrix CCS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS1        ! Number of nonzero terms in scratch matrix CRS1
+      INTEGER(SPARSE_INDEX)           :: NTERM_CRS2        ! Number of nonzero terms in scratch matrix CRS2
 
 
       REAL(DOUBLE)                    :: DUM1(NDOFR,6)     ! MRRcbn*TR6_CG
@@ -371,7 +372,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FATAL_ERR, NDOFR, NTERM_CG_LTM, NTERM_IF_LTM, NTERM_LTM, NUM_CB_DOFS
       USE TIMDAT, ONLY                :  TSEC
@@ -423,7 +424,7 @@
 ! For a description of Craig-Bamptom analyses, see Appendix D to the MYSTRAN User's Referance Manual
 
 
-      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
+      USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE, SPARSE_INDEX
       USE IOUNT1, ONLY                :  FILE_NAM_MAXLEN, WRT_ERR, ERR, F06, SCR
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, FACTORED_MATRIX, FATAL_ERR, KLL_SDIA, NDOFR, NDOFL, NTERM_DLR, NTERM_KLL,   &
                                          NTERM_KRL
@@ -436,7 +437,7 @@
 
       USE LAPACK_ADAPTERS, ONLY       :  FBS_LAPACK, SYM_MAT_DECOMP_LAPACK
       USE FILE_LIFECYCLE, ONLY   :  OPNERR, OUTA_HERE
-      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE, SYM_MAT_DECOMP_SPARSE
+      USE SPARSE_SOLVER_ADAPTERS, ONLY      :  FBS_SPARSE_FACTORED, SYM_MAT_DECOMP_SPARSE
       USE FILE_LIFECYCLE, ONLY        :  FILE_CLOSE
       USE SPARSE_CRS_ACCESS, ONLY     :  GET_SPARSE_CRS_ROW
       USE SPARSE_MATRIX_ALLOCATION, ONLY:  ALLOCATE_SPARSE_MAT
@@ -494,7 +495,8 @@
 
          INFO  = 0
          EQUED = 'N'
-         CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KLL', 'L ', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, 'Y', 'N', 'N', 'N', DEB_PRT, &
+         CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KLL', 'L ', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, &
+                                      'Y', 'N', 'N', 'N', DEB_PRT, &
                                       EQUED, KLL_SDIA, K_INORM, RCOND, EQUIL_SCALE_FACS, INFO )
          IF (EQUED == 'Y') THEN                         ! If EQUED == 'Y' then error. We don't want KLL equilibrated
             WRITE(ERR,6001) SUBR_NAME, EQUED
@@ -583,7 +585,7 @@
                IF (SPARSE_FLAVOR(1:7) == 'SUPERLU') THEN
 
                   INFO = 0
-                  CALL FBS_SPARSE ( SUBR_NAME, 'KLL', NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, J, INOUT_COL, INFO )
+                  CALL FBS_SPARSE_FACTORED ( SUBR_NAME, NDOFL, INOUT_COL, INFO )
 
                ELSE
 
