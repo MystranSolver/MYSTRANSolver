@@ -197,6 +197,8 @@ sol_do:  DO
 
 Factr:IF (SOLLIB == 'BANDED  ') THEN                       ! Use LAPACK
 
+         CALL LINK_MESSAGE('MATRIX SOLVE: FACTOR KLL WITH LAPACK (BLAS THREAD TARGET = 1)')
+         FLUSH(SC1)
          INFO = 0
          CALL SYM_MAT_DECOMP_LAPACK ( SUBR_NAME, 'KLL', L_SET, NDOFL, NTERM_KLL, I_KLL, J_KLL, KLL, 'Y', KLLRAT, 'Y', RCONDK,      &
                                       DEB_PRT, EQUED, KLL_SDIA, K_INORM, RCOND, EQUIL_SCALE_FACS, INFO )
@@ -424,7 +426,7 @@ FreeS:IF (SOLLIB == 'SPARSE' .OR. SOLLIB == 'LDLT') THEN                       !
 
   152 FORMAT(/,' >> LINK',I3,' BEGIN')
 
-  153 FORMAT(  ' >> LINK',I3,' END')
+  153 FORMAT(  ' >> LINK',I3,' END      ')
 
   933 FORMAT(' *ERROR   933: PROGRAMMING ERROR IN SUBROUTINE ',A                                                                   &
                     ,/,14X,' CRS_CCS  MUST BE EITHER "CRS" OR "CCS" BUT VALUE IS ',A)

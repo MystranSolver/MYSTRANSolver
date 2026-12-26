@@ -845,7 +845,7 @@ j_do: DO J = 1,NUM_SOLNS
 
   152 FORMAT(/,' >> LINK',I3,' BEGIN')
 
-  153 FORMAT(  ' >> LINK',I3,' END')
+  153 FORMAT(  ' >> LINK',I3,' END           ')
 
  5001 FORMAT(' *ERROR  5001: INVALID SOLUTION NAME: SOL = ',A)
 
