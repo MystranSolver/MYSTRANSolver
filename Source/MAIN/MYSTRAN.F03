@@ -548,7 +548,7 @@ iters:      DO
 
   111 FORMAT(/' Initialization file ',A,' does not exist. internal defaults will be used',/)
 
-  117 FORMAT(1X,A,' Version',5(1X,A))
+  117 FORMAT(1X,A,' Version',5(1X,A),/,1X,70('='))
 
   150 FORMAT(/,' >> MYSTRAN BEGIN  : ',I2,'/',I2,'/',I4,' at ',I2,':',I2,':',I2,'.',I3,'. The input file is:')
 
