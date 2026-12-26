@@ -257,22 +257,8 @@
 
       IF (.NOT. FINISHED) RETURN
       WIDTH = MAX(12, LEN_TRIM(TIMING_DURATION(ELAPSED)), LEN_TRIM(TIMING_DURATION(CPU_SECONDS)))
-      WRITE(UNIT,'(/,1X,A)') '>> RUN TIMING SUMMARY:'
-      IF (PARTIAL) WRITE(UNIT,'(1X,A)') 'PARTIAL RUN - unfinished work is marked [incomplete].'
-      WRITE(UNIT,'(1X,A,1X,A,1X,A8)') REPEAT(' ',LABEL_WIDTH), REPEAT(' ',WIDTH-7)//'Elapsed', '% run'
-      WRITE(UNIT,'(1X,A)') REPEAT('-',LABEL_WIDTH+WIDTH+10)
-      ACCOUNTED = 0.0_DOUBLE
-      CALL WRITE_PHASE(SHARED, 'Shared startup/input')
-      IF (ALLOCATED(PHASES)) THEN
-         DO I=1,SIZE(PHASES)
-            CALL WRITE_PHASE(PHASES(I), TRIM(PHASES(I)%NAME))
-         ENDDO
-      ENDIF
-      CALL WRITE_ROW('Other (non-LINK)', ELAPSED-ACCOUNTED, WALL_AVAILABLE, .TRUE.)
-      WRITE(UNIT,'(1X,A)') REPEAT('-',LABEL_WIDTH+WIDTH+10)
-      CALL WRITE_ROW('Total wall-clock time', ELAPSED, WALL_AVAILABLE, .TRUE.)
       WRITE(UNIT,'(/,1X,A,/)') '>> RESOURCE USAGE SUMMARY:'
-      CALL WRITE_ROW('Total CPU', CPU_SECONDS, CPU_AVAILABLE, .FALSE.)
+      CALL WRITE_ROW('Total CPU time (accounting for multithreading)', CPU_SECONDS, CPU_AVAILABLE, .FALSE.)
       IF (WALL_AVAILABLE .AND. CPU_AVAILABLE .AND. ELAPSED > 0.0_DOUBLE) THEN
          WRITE(MEMORY,'(F12.2)') CPU_SECONDS/ELAPSED
          LABEL = 'Average CPU concurrency'
@@ -292,9 +278,24 @@
       LABEL = 'Peak resident memory'
       WRITE(UNIT,'(1X,A,1X,A)') LABEL, &
          REPEAT(' ',MAX(0,WIDTH-LEN_TRIM(MEMORY)))//TRIM(MEMORY)
-      IF (.NOT. WALL_AVAILABLE) WRITE(UNIT,'(1X,A)') 'Elapsed timing unavailable: system clock query failed.'
       IF (.NOT. CPU_AVAILABLE) WRITE(UNIT,'(1X,A)') 'CPU timing unavailable: process CPU clock query failed.'
       IF (PEAK_BYTES < 0) WRITE(UNIT,'(1X,A)') 'Peak memory unavailable: unsupported platform or resource query failed.'
+
+      WRITE(UNIT,'(/,1X,A)') '>> RUN TIMING SUMMARY:'
+      IF (PARTIAL) WRITE(UNIT,'(1X,A)') 'PARTIAL RUN - unfinished work is marked [incomplete].'
+      WRITE(UNIT,'(1X,A,1X,A,1X,A8)') REPEAT(' ',LABEL_WIDTH), REPEAT(' ',WIDTH-7)//'Elapsed', '% run'
+      WRITE(UNIT,'(1X,A)') REPEAT('-',LABEL_WIDTH+WIDTH+10)
+      ACCOUNTED = 0.0_DOUBLE
+      CALL WRITE_PHASE(SHARED, 'Shared startup/input')
+      IF (ALLOCATED(PHASES)) THEN
+         DO I=1,SIZE(PHASES)
+            CALL WRITE_PHASE(PHASES(I), TRIM(PHASES(I)%NAME))
+         ENDDO
+      ENDIF
+      CALL WRITE_ROW('Other (non-LINK)', ELAPSED-ACCOUNTED, WALL_AVAILABLE, .TRUE.)
+      WRITE(UNIT,'(1X,A)') REPEAT('-',LABEL_WIDTH+WIDTH+10)
+      CALL WRITE_ROW('Total wall-clock time', ELAPSED, WALL_AVAILABLE, .TRUE.)
+      IF (.NOT. WALL_AVAILABLE) WRITE(UNIT,'(1X,A)') 'Elapsed timing unavailable: system clock query failed.'
       WRITE(UNIT,*)
 
       CONTAINS

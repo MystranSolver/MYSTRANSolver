@@ -1367,7 +1367,7 @@ j_do: DO JVEC=1,NUM_SOLNS
 
   152 FORMAT(/,' >> LINK',I3,' BEGIN')
 
-  153 FORMAT(  ' >> LINK',I3,' END')
+  153 FORMAT(  ' >> LINK',I3,' END       ')
 
  9000 FORMAT(I14)
 

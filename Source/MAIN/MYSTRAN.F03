@@ -71,7 +71,7 @@
 
       USE IOUNT1, ONLY                :  BUG, ERR, F06, IN0, IN1, L1A, NEU, SC1
 
-      USE IOUNT1, ONLY                :  F06FIL, IN0FIL, INFILE, NEUFIL
+      USE IOUNT1, ONLY                :  F06FIL, IN0FIL, INFILE, NEUFIL, OP2FIL
 
       USE IOUNT1, ONLY                :  IN0_MSG, IN1_MSG, L1A_MSG
 
@@ -142,6 +142,7 @@
       INTEGER(LONG)                   :: CLI_ERROR_CODE
       INTEGER(LONG)                   :: TIMING_STATUS
       CHARACTER(LEN=48)              :: TIMING_PHASE_NAME
+      LOGICAL                        :: OP2_OPEN
 
 ! **********************************************************************************************************************************
       CALL START_RUN_TIMING
@@ -502,16 +503,19 @@ iters:      DO
          CALL FILE_INQUIRE ( 'near end of MAIN' )
       ENDIF
 
+      INQUIRE ( FILE=OP2FIL, OPENED=OP2_OPEN )
       CALL CLOSE_OUTFILES ( BUGSTAT, ERRSTAT, OP2STAT )
 
 ! Close LIJ files
 
       CALL CLOSE_LIJFILES ( 'FILE_STAT' )
 
-! Write MYSTRAN END and output file name to screen
+! Write run timing, then the end-of-run messages to screen
 
+      CALL WRITE_RUN_TIMING ( SC1 )
       WRITE(SC1,151) MONTH,DAY,YEAR,HOUR,MINUTE,SEC,SFRAC
       CALL WRITE_FILNAM ( F06FIL, SC1, 4 )
+      IF (OP2_OPEN .AND. OP2STAT == 'KEEP') CALL WRITE_FILNAM ( OP2FIL, SC1, 4 )
 
       IF (WARN_ERR > 0) THEN
    !xx   WRITE(SC1, * )
@@ -523,7 +527,6 @@ iters:      DO
       ENDIF
 
       WRITE(SC1,155)
-      CALL WRITE_RUN_TIMING ( SC1 )
 
       STOP
 
@@ -549,7 +552,7 @@ iters:      DO
 
   150 FORMAT(/,' >> MYSTRAN BEGIN  : ',I2,'/',I2,'/',I4,' at ',I2,':',I2,':',I2,'.',I3,'. The input file is:')
 
-  151 FORMAT(/,' >> MYSTRAN END    : ',I2,'/',I2,'/',I4,' at ',I2,':',I2,':',I2,'.',I3,'. The output file is:')
+  151 FORMAT(/,' >> MYSTRAN END    : ',I2,'/',I2,'/',I4,' at ',I2,':',I2,':',I2,'.',I3,'. Output files:')
 
   152 FORMAT(/,' >> MYSTRAN END    : ',I2,'/',I2,'/',I4,' at ',I2,':',I2,':',I2,'.',I3)
 

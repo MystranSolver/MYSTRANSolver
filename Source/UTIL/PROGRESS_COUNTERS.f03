@@ -112,10 +112,10 @@ SUBROUTINE COUNTER_PROGRESS(NEW_VALUE_OR_NEGATIVE)
    IMPLICIT NONE
 
    INTEGER(LONG), INTENT(IN) :: NEW_VALUE_OR_NEGATIVE
-   INTEGER(LONG)             :: NEW_PERC, ETA, NEW_TIME, ELAPSED, &
-                                ETA_HOURS, ETA_MINS, ETA_SECS, &
-                                ELAPSED_HOURS, ELAPSED_MINS, ELAPSED_SECS, &
-                                NEW_VALUE
+   INTEGER(LONG)             :: NEW_PERC, NEW_TIME, ELAPSED, NEW_VALUE, &
+                                DURATION, HOURS, MINS, SECS, DURATION_START, SUFFIX_WIDTH
+   INTEGER(LONG), SAVE       :: PREVIOUS_SUFFIX_WIDTH = 0
+   CHARACTER(LEN=64)         :: SUFFIX
    REAL(DOUBLE)              :: SPEED
    LOGICAL                   :: FORCED_PRINT, PERC_CHANGED, TOO_MANY
 
@@ -156,52 +156,49 @@ SUBROUTINE COUNTER_PROGRESS(NEW_VALUE_OR_NEGATIVE)
    IF (FORCED_PRINT .OR. (PERC_CHANGED .AND. .NOT. TOO_MANY)) THEN
       COUNTER_LIMITER = COUNTER_LIMITER + 1
       COUNTER_UPDATED = NEW_TIME
-      ! Okay, percentage change. Let's do this.
-      ! First, print the basic string.
-      WRITE(SC1, 4000, ADVANCE="NO") CHAR(13)
-      !WRITE(SC1, 1000, ADVANCE="NO") COUNTER_PREFIX, NEW_VALUE, COUNTER_TOTAL, NEW_PERC
+      WRITE(SC1, '(A)', ADVANCE="NO") CHAR(13)
       WRITE(SC1, 1001, ADVANCE="NO") COUNTER_PREFIX
       WRITE(SC1, COUNTER_FMT, ADVANCE="NO") NEW_VALUE
       WRITE(SC1, 1002, ADVANCE="NO")
       WRITE(SC1, COUNTER_FMT, ADVANCE="NO") COUNTER_TOTAL
       WRITE(SC1, 1003, ADVANCE="NO") NEW_PERC
-      ! If the last amount wasn't zero, we can compute speed and ETA!
-      IF (NEW_VALUE /= ZERO) THEN
-         IF (NEW_VALUE < COUNTER_TOTAL) THEN
-            IF (ELAPSED /= 0) THEN
-               SPEED = NEW_VALUE / ELAPSED
-               ! Write the speed
-               WRITE(SC1, 2000, ADVANCE="NO") FLOOR(SPEED)
-               ! Compute ETA components
-               ETA = FLOOR((COUNTER_TOTAL - NEW_VALUE) / SPEED)
-               ETA_HOURS = ETA / 3600
-               ETA_MINS = MOD(ETA, 3600) / 60
-               ETA_SECS = MOD(MOD(ETA, 3600), 60)
-               IF (ETA_HOURS /= ZERO) THEN
-                  WRITE(SC1, 3000, ADVANCE="NO") ETA_HOURS, "h"
-               END IF
-               IF (ETA_MINS /= ZERO) THEN
-                  WRITE(SC1, 3000, ADVANCE="NO") ETA_MINS, "min"
-               END IF
-               WRITE(SC1, 3000, ADVANCE="NO") ETA_SECS, "s"
-            END IF
-         END IF
+
+      SUFFIX = ''
+      DURATION_START = 0
+      IF (NEW_VALUE >= COUNTER_TOTAL) THEN
+         WRITE(SUFFIX, 2500)
+         DURATION = ELAPSED
+         DURATION_START = LEN_TRIM(SUFFIX) + 1
+      ELSE IF (NEW_VALUE /= ZERO .AND. ELAPSED /= 0) THEN
+         SPEED = NEW_VALUE / ELAPSED
+         WRITE(SUFFIX, 2000) FLOOR(SPEED)
+         DURATION = FLOOR((COUNTER_TOTAL - NEW_VALUE) / SPEED)
+         DURATION_START = LEN_TRIM(SUFFIX) + 2
       END IF
 
+      IF (DURATION_START > 0) THEN
+         HOURS = DURATION / 3600
+         MINS = MOD(DURATION, 3600) / 60
+         SECS = MOD(DURATION, 60)
+         IF (HOURS /= ZERO) THEN
+            WRITE(SUFFIX(DURATION_START:), 3000) HOURS, "h"
+            DURATION_START = LEN_TRIM(SUFFIX) + 2
+         END IF
+         IF (MINS /= ZERO) THEN
+            WRITE(SUFFIX(DURATION_START:), 3000) MINS, "min"
+            DURATION_START = LEN_TRIM(SUFFIX) + 2
+         END IF
+         WRITE(SUFFIX(DURATION_START:), 3000) SECS, "s"
+      END IF
+
+      ! Only the suffix varies in width within a counter.
+      SUFFIX_WIDTH = LEN_TRIM(SUFFIX)
       IF (NEW_VALUE < COUNTER_TOTAL) THEN
-         WRITE(SC1, 4000, ADVANCE="NO") CHAR(13)
+         WRITE(SC1, '(2A)', ADVANCE="NO") SUFFIX(:MAX(SUFFIX_WIDTH, PREVIOUS_SUFFIX_WIDTH)), CHAR(13)
+         PREVIOUS_SUFFIX_WIDTH = SUFFIX_WIDTH
       ELSE
-         WRITE(SC1, 2500, ADVANCE="NO")
-         ELAPSED_HOURS = ELAPSED / 3600
-         ELAPSED_MINS = MOD(ELAPSED, 3600) / 60
-         ELAPSED_SECS = MOD(MOD(ELAPSED, 3600), 60)
-         IF (ELAPSED_HOURS /= ZERO) THEN
-            WRITE(SC1, 3000, ADVANCE="NO") ELAPSED_HOURS, "h"
-         END IF
-         IF (ELAPSED_MINS /= ZERO) THEN
-            WRITE(SC1, 3000, ADVANCE="NO") ELAPSED_MINS, "min"
-         END IF
-         WRITE(SC1, 3000) ELAPSED_SECS, "s               "
+         WRITE(SC1, '(A)') SUFFIX(:MAX(SUFFIX_WIDTH, PREVIOUS_SUFFIX_WIDTH))
+         PREVIOUS_SUFFIX_WIDTH = 0
          DEALLOCATE(COUNTER_PREFIX)
       END IF
 
@@ -210,14 +207,12 @@ SUBROUTINE COUNTER_PROGRESS(NEW_VALUE_OR_NEGATIVE)
       COUNTER_PERC = NEW_PERC
    END IF
 
-   !1000 FORMAT(A, " ", I8, " of ", I8, " (", I3, "%)")
    1001 FORMAT(A, " ")
    1002 FORMAT(" of ")
    1003 FORMAT(" (", I3, "%)")
    2000 FORMAT(" -- ~", I0, "/s, ETA = ")
    2500 FORMAT(" -- done in ~")
-   3000 FORMAT(I2, A, " ")
-   4000 FORMAT(A)
+   3000 FORMAT(I2, A)
 END SUBROUTINE COUNTER_PROGRESS
 
    END MODULE PROGRESS_COUNTERS
