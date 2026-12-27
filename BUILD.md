@@ -212,7 +212,7 @@ printed digit.
 ### Optional wide sparse indices (`MYSTRAN_ILP64`)
 
 By default, sparse matrices are limited to about 2.1 billion (2^31 - 1)
-stored terms. Very large models, typically several million elements, can
+stored terms. Very large models, typically severhal million elements, can
 exceed this during assembly, reduction or factorization. Configure with
 `-DMYSTRAN_ILP64=ON` to use 64-bit sparse term counts and offsets:
 
@@ -231,8 +231,7 @@ BLAS and LAPACK are unaffected: both builds use an ordinary
 Do not supply a 64-bit-integer (ILP64) BLAS, such as `libopenblas64` or
 MKL's `ilp64` interface.
 
-Results are the same as the default build. The sparse offset arrays and
-assembly linked lists use more memory. A few interfaces remain limited to
+Results are the same as the default build. A few interfaces remain limited to
 32-bit sizes: banded LAPACK, ARPACK eigenvalue workspaces, OUTPUT4 matrix
 dimensions, and the LDLT debugging MatrixMarket import. A model that
 exceeds any of these limits stops with a fatal error naming the limit,
