@@ -46,10 +46,9 @@
       USE SCONTR, ONLY                :  BLNK_SUB_NAM
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
-      USE MODEL_STUF, ONLY            :  BE1, BE2, BUSH_DXA, BUSH_DXB, BUSH_DY, BUSH_DZ, EPROP, KE, OFFDIS_GA_GB, SE1, SE2
+      USE MODEL_STUF, ONLY            :  BE1, BE2, EPROP, KE, OFFDIS_L, SE1, SE2
 
       USE DATE_TIME_UTILS, ONLY       :  OURTIM
-      USE FULL_MATRIX_ALGEBRA, ONLY   :  MATMULT_FFF
       USE RESULT_FORMATTING, ONLY     :  WRT_REAL_TO_CHAR_VAR
 
       IMPLICIT NONE
@@ -61,10 +60,10 @@
 
       INTEGER(LONG), INTENT(IN)       :: INT_ELEM_ID       ! Internal element ID
       INTEGER(LONG)                   :: I,J               ! DO loop indices
+      INTEGER(LONG)                   :: K                 ! Offset to the cols of one end of the element
 
-      REAL(DOUBLE)                    :: DUM0(6,12)        ! Intermediate matrix in a calc
-      REAL(DOUBLE)                    :: DUM1(6,12)        ! Intermediate matrix in a calc
-      REAL(DOUBLE)                    :: STIFF(12,12)      ! 12x12 partition from KE (complete stiff matrix for this elem)
+      REAL(DOUBLE)                    :: DUM0(6,12)        ! BUSH deformation from grid displacements, in local element coords
+      REAL(DOUBLE)                    :: SGN               ! -1 for end A, +1 for end B
       REAL(DOUBLE)                    :: STRE_RCV(2)       ! Two stress recovery values
       REAL(DOUBLE)                    :: STRN_RCV(2)       ! Two strain recovery values
 
@@ -73,10 +72,6 @@
 ! **********************************************************************************************************************************
 ! Initialize:
 
-      BUSH_DXA = OFFDIS_GA_GB(1,1)
-      BUSH_DY  = OFFDIS_GA_GB(1,2)
-      BUSH_DZ  = OFFDIS_GA_GB(1,3)
-      BUSH_DXB = OFFDIS_GA_GB(2,1)
 
 ! Calc stiffness matrix
 
@@ -117,15 +112,13 @@
 
       ENDIF
 
-! Calc stress and strain recovery matrices. The stress recovery coefficients on the Bulk Data entry are intended to be
-! multiplied times the element ENGINEERING (NOT NODE) forces to get stresses. In order to calc stresses in the MYSTRAN fasion
-! of multiplying SEi times displacements, the SEi matrices are generated with the aid of the matrix that converts element
-! nodal forces to element engineering forces. The DUM0 matrix (below), if all of the STRE_RCV numbers were 1.0 is that matrix
-! (see conversion code in subr OFP3_ELFE_1D. With the STRE_RCV values in DUM0, then DUM0 times KE would be the SE matrices
-! that convert displacements to stresses
+! Calc stress and strain recovery matrices. The PBUSH stress recovery coefficients multiply the element ENGINEERING forces and the
+! strain recovery coefficients multiply the deformation of the BUSH. Both are at the BUSH location, but SEi, BEi multiply the
+! displacements at the grids, so the offsets (d, from grid to BUSH, in local element coords) have to be in SEi, BEi. DUM0 gives the
+! BUSH deformation (6) from the grid displacements (12): end B minus end A, with translation = U + THETA x d at each end.
 
       IF (OPT(3) == 'Y') THEN
-                                                           ! Calc SEi stress recovery matrices
+
          STRE_RCV(1) = EPROP(19)                           ! --- Stress/strain recovery coefficients from PBUSH entry
          STRE_RCV(2) = EPROP(20)
          STRN_RCV(1) = EPROP(21)
@@ -134,57 +127,31 @@
          DO I=1,6
             DO J=1,12
                DUM0(I,J) = ZERO
-               DUM1(I,J) = ZERO
             ENDDO
          ENDDO
 
-         DUM0(1, 7) =  STRE_RCV(1)
-         DUM0(2, 8) =  STRE_RCV(1)
-         DUM0(3, 9) =  STRE_RCV(1)
+         DO I=1,2                                          ! I = 1 is end A (minus), I = 2 is end B (plus)
+            SGN = REAL(2*I - 3, DOUBLE)
+            K   = 6*(I-1)
+            DO J=1,6
+               DUM0(J,K+J) = SGN
+            ENDDO
+            DUM0(1,K+5) =  SGN*OFFDIS_L(I,3)
+            DUM0(1,K+6) = -SGN*OFFDIS_L(I,2)
+            DUM0(2,K+6) =  SGN*OFFDIS_L(I,1)
+            DUM0(2,K+4) = -SGN*OFFDIS_L(I,3)
+            DUM0(3,K+4) =  SGN*OFFDIS_L(I,2)
+            DUM0(3,K+5) = -SGN*OFFDIS_L(I,1)
+         ENDDO
 
-         DUM0(4,10) =  STRE_RCV(2)
-         DUM0(5,11) =  STRE_RCV(2)
-         DUM0(6,12) =  STRE_RCV(2)
-
-         DUM0(4, 8) =  STRE_RCV(2)*BUSH_DZ
-         DUM0(4, 9) = -STRE_RCV(2)*BUSH_DY
-         DUM0(5, 7) = -STRE_RCV(2)*BUSH_DZ
-         DUM0(5, 9) = -STRE_RCV(2)*BUSH_DXB
-         DUM0(6, 7) =  STRE_RCV(2)*BUSH_DY
-         DUM0(6, 8) =  STRE_RCV(2)*BUSH_DXB
-
-         DO I=1,12
+         DO I=1,3
             DO J=1,12
-               STIFF(I,J) = KE(I,J)
+               SE1(I,J,1) = STRE_RCV(1)*EPROP(I  )*DUM0(I  ,J)
+               SE2(I,J,1) = STRE_RCV(2)*EPROP(I+3)*DUM0(I+3,J)
+               BE1(I,J,1) = STRN_RCV(1)*DUM0(I  ,J)
+               BE2(I,J,1) = STRN_RCV(2)*DUM0(I+3,J)
             ENDDO
          ENDDO
-
-         CALL MATMULT_FFF ( DUM0, STIFF, 6, 12, 12, DUM1 ) ! --- Dummy 6x12 matrix that has the SEi matrix data
-
-         DO    I=1,3                                                                                                                                                                        !    ---    SEi
-            DO    J=1,12
-               SE1(I,J,1) = DUM1(I  ,J)
-               SE2(I,J,1) = DUM1(I+3,J)
-            ENDDO
-         ENDDO
-
-         BE1(1, 1,1) = -STRN_RCV(1)                        ! Calc BEi strain recovery matrices
-         BE1(1, 7,1) =  STRN_RCV(1)
-
-         BE1(2, 2,1) = -STRN_RCV(1)
-         BE1(2, 8,1) =  STRN_RCV(1)
-
-         BE1(3, 3,1) = -STRN_RCV(1)
-         BE1(3, 9,1) =  STRN_RCV(1)
-
-         BE2(1, 4,1) = -STRN_RCV(2)
-         BE2(1,10,1) =  STRN_RCV(2)
-
-         BE2(2, 5,1) = -STRN_RCV(2)
-         BE2(2,11,1) =  STRN_RCV(2)
-
-         BE2(3, 6,1) = -STRN_RCV(2)
-         BE2(3,12,1) =  STRN_RCV(2)
 
       ENDIF
 
