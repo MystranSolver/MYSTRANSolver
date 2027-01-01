@@ -786,8 +786,8 @@
       IF (OPT(3) == 'Y') THEN
                                                            ! Strain recovery matrix BE2
          C11 = ONE/(SIX*AREA)
-         C12 = ONE/(SIX*AREA)
-         C21 = ONE/(SIX*AREA)
+         C12 = ZERO
+         C21 = ZERO
          C22 = ONE/(SIX*AREA)
          C33 = ONE/(SIX*AREA)
 
