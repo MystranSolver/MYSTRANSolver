@@ -160,13 +160,10 @@
 !                                                              'SPLITD', use angle that splits the 2 diags to define the elem x axis
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      INTEGER(LONG)            :: IORQ1M         =     2     ! Integration order for membrane         strains for QUAD4,4K
+      INTEGER(LONG)            :: IORQ1M         =     2     ! Integration order for membrane         strains for QUAD4
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
-      INTEGER(LONG)            :: IORQ1S         =     1     ! Integration order for in-plane shear   strains for QUAD4,4K
-
-! ----------------------------------------------------------------------------------------------------------------------------------
-      INTEGER(LONG)            :: IORQ1B         =     2     ! Integration order for bending          strains for QUAD4K
+      INTEGER(LONG)            :: IORQ1S         =     1     ! Integration order for in-plane shear   strains for QUAD4
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
       INTEGER(LONG)            :: IORQ2B         =     2     ! Integration order for bending          strains for QUAD4

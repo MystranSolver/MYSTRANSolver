@@ -750,7 +750,7 @@
 
       IMPLICIT NONE
 
-      CHARACTER(LEN=5), INTENT(IN)    :: NAME              ! First 5 characters of the element type (QUAD4K is a QUAD4)
+      CHARACTER(LEN=5), INTENT(IN)    :: NAME              ! First 5 characters of the element type
       INTEGER(LONG), INTENT(IN)       :: NNODE             ! Number of grids
       INTEGER(LONG), INTENT(IN)       :: KEY1, KEY2, KEY3  ! Record keys
 

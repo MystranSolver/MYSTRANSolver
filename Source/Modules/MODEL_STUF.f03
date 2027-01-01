@@ -893,15 +893,13 @@
 !       11)  'PENTA15 ' for PENTA15 element
 !       12)  'PLOTEL  ' for PLOTEL  element
 !       13)  'QUAD4   ' for QUAD4   element
-!       14)  'QUAD4K  ' for QUAD4K  element
-!       15)  'ROD     ' for ROD     element
-!       16)  'SHEAR   ' for SHEAR   element
-!       17)  'TETRA4  ' for TETRA4  element
-!       18)  'TETRA10 ' for TETRA10 element
-!       19)  'TRIA3K  ' for TRIA3K  element
-!       20)  'TRIA3   ' for TRIA3   element
-!       21)  'USER1   ' for USER1   element
-!       22)  'USERIN  ' for USERIN  element
+!       14)  'ROD     ' for ROD     element
+!       15)  'SHEAR   ' for SHEAR   element
+!       16)  'TETRA4  ' for TETRA4  element
+!       17)  'TETRA10 ' for TETRA10 element
+!       18)  'TRIA3   ' for TRIA3   element
+!       19)  'USER1   ' for USER1   element
+!       20)  'USERIN  ' for USERIN  element
 
 !  EDAT is an array of elem connection data containing the following info for:
 
@@ -994,7 +992,7 @@
 
 !       12)   PLOTEL
 
-!    13-14)   QUAD4,K   10 words: (1st 6 read by call to subr ELEPO from subr BD_CQUAD, next 2 read by subr BD_CQUAD)
+!       13)   QUAD4     10 words: (1st 6 read by call to subr ELEPO from subr BD_CQUAD, next 2 read by subr BD_CQUAD)
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) Grid A
@@ -1012,30 +1010,30 @@
 !                                11) Plate thickness key (row number in real array PLATETHICK where thicknesses are stored if
 !                                    defined on the connection entry and not on the PSHELL entry
 
-!       15)   ROD        4 words: (all read by call to subr ELEPO from subr BD_ROD1)
+!       14)   ROD        4 words: (all read by call to subr ELEPO from subr BD_ROD1)
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) Grid A
 !                                 4) Grid B
 
-!       16)   SHEAR               1) Elem ID
+!       15)   SHEAR               1) Elem ID
 !                                 2) Prop ID
 !                                 3) Grid A
 !                                 4) Grid B
 !                                 5) Grid C
 !                                 6) Grid D
 
-!       17)   TETRA4     6 words: (read by 1 or more calls to subr ELEPO from subr BD_TETRA)
+!       16)   TETRA4     6 words: (read by 1 or more calls to subr ELEPO from subr BD_TETRA)
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) etc, Grids 1-4
 
-!       18)   TETRA10   12 words: (read by 1 or more calls to subr ELEPO from subr BD_TETRA)
+!       17)   TETRA10   12 words: (read by 1 or more calls to subr ELEPO from subr BD_TETRA)
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) etc, Grids 1-10
 
-!       19)   TRIA3,K    9 words: (1st 5 read by call to subr ELEPO from subr BD_CTRIA, next 2 read by subr BD_CTRIA)
+!       18)   TRIA3      9 words: (1st 5 read by call to subr ELEPO from subr BD_CTRIA, next 2 read by subr BD_CTRIA)
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) Grid A
@@ -1052,7 +1050,7 @@
 !                                10) Plate thickness key (row number in real array PLATETHICK where thicknesses are stored if
 !                                    defined on the connection entry and not on the PSHELL entry
 
-!       21)   USER1     11 words: (1st 7 read by call to subr ELEPO from subr BD_CUSER1, next 4 read by subr BD_CUSER1)
+!       19)   USER1     11 words: (1st 7 read by call to subr ELEPO from subr BD_CUSER1, next 4 read by subr BD_CUSER1)
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) Grid A
@@ -1062,7 +1060,7 @@
 !                                 7) Grid V
 !                                 8) - 11) Pin Flags (A, B, C, D)
 
-!       21)   USERIN
+!       20)   USERIN
 !                                 1) Elem ID
 !                                 2) Prop ID
 !                                 3) NG, number of actual grids that the element is connected to (not incl SPOINT's)
@@ -1195,17 +1193,15 @@
                                                                  'PENTA15 ',      & !         11
                                                                  'PLOTEL  ',      & !         12
                                                                  'QUAD4   ',      & !         13
-                                                                 'QUAD4K  ',      & !         14
-                                                                 'QUAD8   ',      & !         15
-                                                                 'ROD     ',      & !         16
-                                                                 'SHEAR   ',      & !         17
-                                                                 'TETRA4  ',      & !         18
-                                                                 'TETRA10 ',      & !         19
-                                                                 'TRIA3K  ',      & !         20
-                                                                 'TRIA3   ',      & !         21
-                                                                 'USER1   ',      & !         22
-                                                                 'USERIN  ',      & !         23
-                                                                 'TRIA6   '/)       !         24
+                                                                 'QUAD8   ',      & !         14
+                                                                 'ROD     ',      & !         15
+                                                                 'SHEAR   ',      & !         16
+                                                                 'TETRA4  ',      & !         17
+                                                                 'TETRA10 ',      & !         18
+                                                                 'TRIA3   ',      & !         19
+                                                                 'USER1   ',      & !         20
+                                                                 'USERIN  ',      & !         21
+                                                                 'TRIA6   '/)       !         22
 
                                                              ! Character name for output purposed in LINK9 WRTELi subr's
       CHARACTER(13*BYTE)              :: ELEM_ONAME(METYPE)  = (/'B A R        ', & !          1
@@ -1221,17 +1217,15 @@
                                                                  'P E N T A  15', & !         11
                                                                  'P L O T E L  ', & !         12
                                                                  'Q U A D 4    ', & !         13
-                                                                 'Q U A D 4 K  ', & !         14
-                                                                 'Q U A D 8    ', & !         15
-                                                                 'R O D        ', & !         16
-                                                                 'S H E A R    ', & !         17
-                                                                 'T E T R A  4 ', & !         18
-                                                                 'T E T R A  10', & !         19
-                                                                 'T R I A 3 K  ', & !         20
-                                                                 'T R I A 3    ', & !         21
-                                                                 'U S E R 1    ', & !         22
-                                                                 'U S E R I N  ', & !         23
-                                                                 'T R I A 6    '/)  !         24
+                                                                 'Q U A D 8    ', & !         14
+                                                                 'R O D        ', & !         15
+                                                                 'S H E A R    ', & !         16
+                                                                 'T E T R A  4 ', & !         17
+                                                                 'T E T R A  10', & !         18
+                                                                 'T R I A 3    ', & !         19
+                                                                 'U S E R 1    ', & !         20
+                                                                 'U S E R I N  ', & !         21
+                                                                 'T R I A 6    '/)  !         22
 
                                                              ! Array of number of grid points for the various element types
       INTEGER(LONG)                   :: NELGP(METYPE)       =  (/ 2,             & ! BAR      1
@@ -1247,17 +1241,15 @@
                                                                   15,             & ! PENTA15 11
                                                                    2,             & ! PLOTEL  12
                                                                    4,             & ! QUAD4   13
-                                                                   4,             & ! QUAD4K  14
-                                                                   8,             & ! QUAD8   15
-                                                                   2,             & ! ROD     16
-                                                                   4,             & ! SHEAR   17
-                                                                   4,             & ! TETRA4  18
-                                                                  10,             & ! TETRA10 19
-                                                                   3,             & ! TRIA3K  20
-                                                                   3,             & ! TRIA3   21
-                                                                   4,             & ! USER1   22
-                                                                   0,             & ! USERIN  23
-                                                                   6/)              ! TRIA6   24
+                                                                   8,             & ! QUAD8   14
+                                                                   2,             & ! ROD     15
+                                                                   4,             & ! SHEAR   16
+                                                                   4,             & ! TETRA4  17
+                                                                  10,             & ! TETRA10 18
+                                                                   3,             & ! TRIA3   19
+                                                                   4,             & ! USER1   20
+                                                                   0,             & ! USERIN  21
+                                                                   6/)              ! TRIA6   22
 
                                                              ! Array of number of stress recovery points for various elem types
       INTEGER(LONG)                   :: NUM_SEi(METYPE)     =  (/ 1,             & ! BAR      1
@@ -1273,17 +1265,15 @@
                                                                    7,             & ! PENTA15 11
                                                                    0,             & ! PLOTEL  12
                                                                    5,             & ! QUAD4   13
-                                                                   5,             & ! QUAD4K  14
-                                                                   5,             & ! QUAD8   15
-                                                                   1,             & ! ROD     16
-                                                                   1,             & ! SHEAR   17
-                                                                   5,             & ! TETRA4  18
-                                                                   5,             & !,TETRA10 19
-                                                                   1,             & ! TRIA3K  20
-                                                                   1,             & ! TRIA3   21
-                                                                   1,             & ! USER1   22
-                                                                   0,             & ! USERIN  23
-                                                                   4/)              ! TRIA6   24 (centroid + 3 corners)
+                                                                   5,             & ! QUAD8   14
+                                                                   1,             & ! ROD     15
+                                                                   1,             & ! SHEAR   16
+                                                                   5,             & ! TETRA4  17
+                                                                   5,             & !,TETRA10 18
+                                                                   1,             & ! TRIA3   19
+                                                                   1,             & ! USER1   20
+                                                                   0,             & ! USERIN  21
+                                                                   4/)              ! TRIA6   22 (centroid + 3 corners)
 
 ! **********************************************************************************************************************************
 ! Individual element data generated one element at a time (in subr EMG)

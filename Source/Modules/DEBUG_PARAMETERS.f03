@@ -68,7 +68,7 @@
 !        DEBUG  13  = 1 print GRID_SEQ and INV_GRID_SEQ table
 !        DEBUG  14  = 1 print matrices generated in the rigid element generation subr's
 !        DEBUG  15  = 1 print concentrated mass data in subrs CONM2_PROC_1 and CONM2_PROC_2
-!        DEBUG  16  = 1 use static equivalent instead of work equivalent pressure loads in subrs QPLT1, TPLT2
+!        DEBUG  16  = 1 use static equivalent instead of work equivalent pressure loads in subrs QMEM1, QPLT2, TPLT2
 
 !        DEBUG  17  > 0 print some diagnostic info in subr KGG_SINGULARITY_PROC for grids that have AUTOSPC'd components
 !                   > 1 do above for all grids (not just ones that have AUTOSPC's)
