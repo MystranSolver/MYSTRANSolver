@@ -58,7 +58,7 @@
                                          EQCHK_REF_GRID  , EQCHK_NORM      , EQCHK_OUTPUT    , EQCHK_TINY      ,                   &
                                          EPSIL           , EMP0_PAUSE      , ESP0_PAUSE      , F06_COL_START   ,                   &
                                          GRDPNT          , GRDPNT_IN       , GRIDSEQ         , HEXAXIS         , COUPMASS        ,                   &
-                                         IORQ1M          , IORQ1S          , IORQ1B          , IORQ2B          , IORQ2T          , &
+                                         IORQ1M          , IORQ1S          , IORQ2B          , IORQ2T          ,                   &
                                          ITMAX           , KLLRAT          , KOORAT          ,                   MATSPARS        , &
                                          MEMAFAC         , MIN4TRED        , MXALLOCA        , MAXRATIO        ,                   &
                                          MEFMCORD        , MEFMLOC         , MEFMGRID        ,                                     &
@@ -937,25 +937,6 @@
                   WRITE(F06,1146) PARNAM,IORQ1S,I4PARM
                ENDIF
                IORQ1S = I4PARM
-            ENDIF
-         ENDIF
-
-         CALL BD_IMBEDDED_BLANK   ( JCARD,0,3,0,0,0,0,0,0 )! Make sure that there are no imbedded blanks in field 3
-         CALL CARD_FLDS_NOT_BLANK ( JCARD,0,0,4,5,6,7,8,9 )! Issue warning if fields 4-9 not blank
-         CALL CRDERR ( CARD )                              ! CRDERR prints errors found when reading fields
-
-! IORQ1B defines the Gaussian integration order for bending stresses for Kirchoff (thin) isoparam quad plate elems in subr QPLT1
-
-      ELSE IF (JCARD(2)(1:8) == 'IORQ1B  ') THEN
-         PARNAM = 'IORQ1B  '
-         CALL I4FLD ( JCARD(3), JF(3), I4PARM )
-         IF (IERRFL(3) == 'N') THEN
-            IF (I4PARM /= IORQ1B) THEN
-               WRITE(ERR,1146) PARNAM,IORQ1B,I4PARM
-               IF (SUPINFO == 'N') THEN
-                  WRITE(F06,1146) PARNAM,IORQ1B,I4PARM
-               ENDIF
-               IORQ1B = I4PARM
             ENDIF
          ENDIF
 

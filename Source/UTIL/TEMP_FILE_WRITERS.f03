@@ -346,98 +346,73 @@
       EDAT_DESCR(10,13) = 'PSHELL or PCOMP '
       EDAT_DESCR(11,13) = 'Plate thick key '
 
-      EDAT_DESCR( 0,14) = 'QUAD4K          '
+      EDAT_DESCR( 0,14) = 'ROD             '
       EDAT_DESCR( 1,14) = 'Elem ID         '
       EDAT_DESCR( 2,14) = 'Prop ID         '
       EDAT_DESCR( 3,14) = 'Grid A          '
       EDAT_DESCR( 4,14) = 'Grid B          '
-      EDAT_DESCR( 5,14) = 'Grid C          '
-      EDAT_DESCR( 6,14) = 'Grid D          '
-      EDAT_DESCR( 7,14) = 'Mtrl angle key  '
-      EDAT_DESCR( 8,14) = 'Basic CID or not'
-      EDAT_DESCR( 9,14) = 'Plate offset key'
-      EDAT_DESCR(10,14) = 'PSHELL or PCOMP '
-      EDAT_DESCR(11,14) = 'Plate thick key '
 
-      EDAT_DESCR( 0,15) = 'ROD             '
+      EDAT_DESCR( 0,15) = 'SHEAR           '
       EDAT_DESCR( 1,15) = 'Elem ID         '
       EDAT_DESCR( 2,15) = 'Prop ID         '
       EDAT_DESCR( 3,15) = 'Grid A          '
       EDAT_DESCR( 4,15) = 'Grid B          '
+      EDAT_DESCR( 5,15) = 'Grid C          '
+      EDAT_DESCR( 6,15) = 'Grid D          '
 
-      EDAT_DESCR( 0,16) = 'SHEAR           '
+      EDAT_DESCR( 0,16) = 'TETRA4          '
       EDAT_DESCR( 1,16) = 'Elem ID         '
       EDAT_DESCR( 2,16) = 'Prop ID         '
-      EDAT_DESCR( 3,16) = 'Grid A          '
-      EDAT_DESCR( 4,16) = 'Grid B          '
-      EDAT_DESCR( 5,16) = 'Grid C          '
-      EDAT_DESCR( 6,16) = 'Grid D          '
+      EDAT_DESCR( 3,16) = 'Grid 1          '
+      EDAT_DESCR( 4,16) = 'Grid 2          '
+      EDAT_DESCR( 5,16) = 'Grid 3          '
+      EDAT_DESCR( 6,16) = 'Grid 4          '
 
-      EDAT_DESCR( 0,17) = 'TETRA4          '
+      EDAT_DESCR( 0,17) = 'TETRA10         '
       EDAT_DESCR( 1,17) = 'Elem ID         '
       EDAT_DESCR( 2,17) = 'Prop ID         '
-      EDAT_DESCR( 3,17) = 'Grid 1          '
-      EDAT_DESCR( 4,17) = 'Grid 2          '
-      EDAT_DESCR( 5,17) = 'Grid 3          '
-      EDAT_DESCR( 6,17) = 'Grid 4          '
+      EDAT_DESCR( 3,17) = 'Grid  1         '
+      EDAT_DESCR( 4,17) = 'Grid  2         '
+      EDAT_DESCR( 5,17) = 'Grid  3         '
+      EDAT_DESCR( 6,17) = 'Grid  4         '
+      EDAT_DESCR( 7,17) = 'Grid  5         '
+      EDAT_DESCR( 8,17) = 'Grid  6         '
+      EDAT_DESCR( 9,17) = 'Grid  7         '
+      EDAT_DESCR(10,17) = 'Grid  8         '
+      EDAT_DESCR(11,17) = 'Grid  9         '
+      EDAT_DESCR(12,17) = 'Grid 10         '
 
-      EDAT_DESCR( 0,18) = 'TETRA10         '
+      EDAT_DESCR( 0,18) = 'TRIA3           '
       EDAT_DESCR( 1,18) = 'Elem ID         '
       EDAT_DESCR( 2,18) = 'Prop ID         '
-      EDAT_DESCR( 3,18) = 'Grid  1         '
-      EDAT_DESCR( 4,18) = 'Grid  2         '
-      EDAT_DESCR( 5,18) = 'Grid  3         '
-      EDAT_DESCR( 6,18) = 'Grid  4         '
-      EDAT_DESCR( 7,18) = 'Grid  5         '
-      EDAT_DESCR( 8,18) = 'Grid  6         '
-      EDAT_DESCR( 9,18) = 'Grid  7         '
-      EDAT_DESCR(10,18) = 'Grid  8         '
-      EDAT_DESCR(11,18) = 'Grid  9         '
-      EDAT_DESCR(12,18) = 'Grid 10         '
+      EDAT_DESCR( 3,18) = 'Grid A          '
+      EDAT_DESCR( 4,18) = 'Grid B          '
+      EDAT_DESCR( 5,18) = 'Grid C          '
+      EDAT_DESCR( 6,18) = 'Mtrl angle key  '
+      EDAT_DESCR( 7,18) = 'Basic CID or not'
+      EDAT_DESCR( 8,18) = 'Plate offset key'
+      EDAT_DESCR( 9,18) = 'PSHELL or PCOMP '
+      EDAT_DESCR(10,18) = 'Plate thick key '
 
-      EDAT_DESCR( 0,19) = 'TRIA3           '
+      EDAT_DESCR( 0,19) = 'USER1           '
       EDAT_DESCR( 1,19) = 'Elem ID         '
       EDAT_DESCR( 2,19) = 'Prop ID         '
       EDAT_DESCR( 3,19) = 'Grid A          '
       EDAT_DESCR( 4,19) = 'Grid B          '
       EDAT_DESCR( 5,19) = 'Grid C          '
-      EDAT_DESCR( 6,19) = 'Mtrl angle key  '
-      EDAT_DESCR( 7,19) = 'Basic CID or not'
-      EDAT_DESCR( 8,19) = 'Plate offset key'
-      EDAT_DESCR( 9,19) = 'PSHELL or PCOMP '
-      EDAT_DESCR(10,19) = 'Plate thick key '
+      EDAT_DESCR( 6,19) = 'Grid D          '
+      EDAT_DESCR( 7,19) = 'Grid V          '
+      EDAT_DESCR( 8,19) = 'Pin Flag A      '
+      EDAT_DESCR( 9,19) = 'Pin Flag B      '
+      EDAT_DESCR(10,19) = 'Pin Flag C      '
+      EDAT_DESCR(11,19) = 'Pin Flag D      '
 
-      EDAT_DESCR( 0,20) = 'TRIA3K          '
+      EDAT_DESCR( 0,20) = 'USERIN          '
       EDAT_DESCR( 1,20) = 'Elem ID         '
       EDAT_DESCR( 2,20) = 'Prop ID         '
-      EDAT_DESCR( 3,20) = 'Grid A          '
-      EDAT_DESCR( 4,20) = 'Grid B          '
-      EDAT_DESCR( 5,20) = 'Grid C          '
-      EDAT_DESCR( 6,20) = 'Mtrl angle key  '
-      EDAT_DESCR( 7,20) = 'Basic CID or not'
-      EDAT_DESCR( 8,20) = 'Plate offset key'
-      EDAT_DESCR( 9,20) = 'PSHELL or PCOMP '
-      EDAT_DESCR(10,20) = 'Plate thick key '
-
-      EDAT_DESCR( 0,21) = 'USER1           '
-      EDAT_DESCR( 1,21) = 'Elem ID         '
-      EDAT_DESCR( 2,21) = 'Prop ID         '
-      EDAT_DESCR( 3,21) = 'Grid A          '
-      EDAT_DESCR( 4,21) = 'Grid B          '
-      EDAT_DESCR( 5,21) = 'Grid C          '
-      EDAT_DESCR( 6,21) = 'Grid D          '
-      EDAT_DESCR( 7,21) = 'Grid V          '
-      EDAT_DESCR( 8,21) = 'Pin Flag A      '
-      EDAT_DESCR( 9,21) = 'Pin Flag B      '
-      EDAT_DESCR(10,21) = 'Pin Flag C      '
-      EDAT_DESCR(11,21) = 'Pin Flag D      '
-
-      EDAT_DESCR( 0,22) = 'USERIN          '
-      EDAT_DESCR( 1,22) = 'Elem ID         '
-      EDAT_DESCR( 2,22) = 'Prop ID         '
-      EDAT_DESCR( 3,22) = 'NG              '
-      EDAT_DESCR( 4,22) = 'NS              '
-      EDAT_DESCR( 5,22) = 'CID0            '
+      EDAT_DESCR( 3,20) = 'NG              '
+      EDAT_DESCR( 4,20) = 'NS              '
+      EDAT_DESCR( 5,20) = 'CID0            '
 
 ! ----------------------------------------------------------------------------------------------------------------------------------
 ! Write EDAT table
@@ -464,13 +439,11 @@ do_1: DO K=1,NELE
          ELSE IF (ETYPE(K) == 'PENTA15 ') THEN   ;   MEDAT = MEDAT_CPENTA15
          ELSE IF (ETYPE(K) == 'PLOTEL  ') THEN   ;   MEDAT = MEDAT_PLOTEL
          ELSE IF (ETYPE(K) == 'QUAD4   ') THEN   ;   MEDAT = MEDAT_CQUAD
-         ELSE IF (ETYPE(K) == 'QUAD4K  ') THEN   ;   MEDAT = MEDAT_CQUAD
          ELSE IF (ETYPE(K) == 'ROD     ') THEN   ;   MEDAT = MEDAT_CROD
          ELSE IF (ETYPE(K) == 'SHEAR   ') THEN   ;   MEDAT = MEDAT_CSHEAR
          ELSE IF (ETYPE(K) == 'TETRA4  ') THEN   ;   MEDAT = MEDAT_CTETRA4
          ELSE IF (ETYPE(K) == 'TETRA10 ') THEN   ;   MEDAT = MEDAT_CTETRA10
          ELSE IF (ETYPE(K) == 'TRIA3   ') THEN   ;   MEDAT = MEDAT_CTRIA
-         ELSE IF (ETYPE(K) == 'TRIA3K  ') THEN   ;   MEDAT = MEDAT_CTRIA
          ELSE IF (ETYPE(K) == 'USER1   ') THEN   ;   MEDAT = MEDAT_CUSER1
          ELSE IF (ETYPE(K) == 'USERIN  ') THEN
             EPNTK = EPNT(K)
@@ -479,17 +452,17 @@ do_1: DO K=1,NELE
             MEDAT = MEDAT0_CUSERIN + 2*NG + NS + 1
             DO J=1,NG
                WRITE(ICHAR,'(I9)') J
-               EDAT_DESCR(J+5,22) =  'Grid   ' // ICHAR
+               EDAT_DESCR(J+5,20) =  'Grid   ' // ICHAR
             ENDDO
             DO J=1,NS
                WRITE(ICHAR,'(I9)') J
-               EDAT_DESCR(J+5+NG,22) = 'SPOINT ' // ICHAR
+               EDAT_DESCR(J+5+NG,20) = 'SPOINT ' // ICHAR
             ENDDO
             DO J=1,NG
                WRITE(ICHAR,'(I9)') J
-               EDAT_DESCR(J+5+NG+NS,22) = 'Comps  ' // ICHAR
+               EDAT_DESCR(J+5+NG+NS,20) = 'Comps  ' // ICHAR
             ENDDO
-            EDAT_DESCR(2*NG+NS+6,22) = '# boundary DOF  '
+            EDAT_DESCR(2*NG+NS+6,20) = '# boundary DOF  '
          ELSE
             WARN_ERR = WARN_ERR + 1
             WRITE(ERR,1001) ETYPE(K), SUBR_NAME

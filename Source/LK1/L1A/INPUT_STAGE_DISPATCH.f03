@@ -203,10 +203,10 @@ jdo:  DO J=1,NFIELD                                        ! Load element data i
                                          NMPCADD, NPCOMP, NRBAR, NRBE1, NRBE2, NRFORCE, NRSPLINE, NSLOAD, NSPOINT, NSPC, NSPC1,    &
                                          NSPCADD, NPBAR, NPBARL, NPLOAD, NSUB, NUM_MPCSIDS, NUM_PARTVEC_RECORDS, PROG_NAME,        &
                                          SOL_NAME, NCBAR, NCBEAM, NCBUSH, NCHEXA20, NCHEXA8, NCPENTA15, NCPENTA6, NCQUAD4,         &
-                                         NCQUAD4K, NCQUAD8, NCROD, NCSHEAR, NCTETRA10, NCTETRA4, NCTRIA3, NCTRIA3K, NCTRIA6, WARN_ERR
+                                         NCQUAD8, NCROD, NCSHEAR, NCTETRA10, NCTETRA4, NCTRIA3, NCTRIA6, WARN_ERR
       USE TIMDAT, ONLY                :  TSEC
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
-      USE PARAMS, ONLY                :  IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T, QUADAXIS, SUPINFO, SUPWARN
+      USE PARAMS, ONLY                :  IORQ1M, IORQ1S, IORQ2B, IORQ2T, QUADAXIS, SUPINFO, SUPWARN
       USE OUTPUT4_MATRICES, ONLY      :  NUM_PARTN_REQUESTS
       USE MODEL_STUF, ONLY            :  FORMOM_SIDS, GRAV_SIDS, IOR3D_MAX, LOAD_SIDS,                                             &
                                          MPCSET, MPC_SIDS, MPCSIDS, MPCADD_SIDS, PBAR, RPCOMP, PRESS_SIDS, RFORCE_SIDS,            &
@@ -505,7 +505,7 @@ bdf:  DO
                MELDOF = ELEM_NUM_DOFS
             ENDIF
 
-         ELSE IF (CARD(1:6) == 'CQUAD4'  ) THEN
+         ELSE IF((CARD(1:7) == 'CQUAD4 ' ) .OR. (CARD(1:7) == 'CQUAD4*' )) THEN
             NUM_QUADS = NUM_QUADS + 1
             CALL BD_CQUAD   ( CARD, LARGE_FLD_INP, ELEM_NUM_GRDS )
             ELEM_NUM_DOFS = 6*ELEM_NUM_GRDS
@@ -560,7 +560,7 @@ bdf:  DO
                MELDOF = ELEM_NUM_DOFS
             ENDIF
 
-         ELSE IF (CARD(1:6) == 'CTRIA3'  ) THEN
+         ELSE IF((CARD(1:7) == 'CTRIA3 ' ) .OR. (CARD(1:7) == 'CTRIA3*' )) THEN
             CALL BD_CTRIA   ( CARD, LARGE_FLD_INP, ELEM_NUM_GRDS )
             ELEM_NUM_DOFS = 6*ELEM_NUM_GRDS
             IF (MELGP < ELEM_NUM_GRDS) THEN
@@ -831,7 +831,7 @@ bdf:  DO
              ' ++',127X,'++',/,                                                                                                    &
    ' ++', 6X,' B U C K L I N G   &   D I F F E R E N   S O L   a r e   o n l y   c o d e d   f o r   e l e m e n t s:',18X,'++',/  &
              ' ++',127X,'++',/,                                                                                                    &
-             ' ++                                BAR,  HEXA,  PENTA,  TETRA,  TRIA3,  TRIA3K,  QUAD4,  QUAD4K       ' ,28X,'++',/  &
+             ' ++                                         BAR,  HEXA,  PENTA,  TETRA,  TRIA3,  QUAD4                ' ,28X,'++',/  &
              ' ++',127X,'++',/                                                                                                     &
    ' ++', 6X,'   A l l   o t h e r   e l e m s   i g n o r e d   i n   t h e  d i f f e r e n t i a l   s t i f f   c a l c s',    &
   10X,'++',/,' ++',127X,'++',/                                                                                                     &
@@ -888,8 +888,8 @@ bdf:  DO
 
       ! Set MOFFSET based on the element type that requires the most offset points
       IF ((NCBAR   > 0) .OR. (NCBEAM  > 0) .OR. (NCBUSH   > 0) .OR. (NCROD    > 0)) MOFFSET = 2
-      IF ((NCTRIA3 > 0) .OR. (NCTRIA3K > 0)) MOFFSET = 3
-      IF ((NCQUAD4 > 0) .OR. (NCQUAD4K > 0)) MOFFSET = 4
+      IF  (NCTRIA3 > 0) MOFFSET = 3
+      IF  (NCQUAD4 > 0) MOFFSET = 4
       IF  (NCTRIA6 > 0) MOFFSET = MAX(MOFFSET, 6)
       IF  (NCQUAD8 > 0) MOFFSET = 8
 
@@ -1285,7 +1285,7 @@ j_do2:            DO J=2,LMPCADDC
 
 ! **********************************************************************************************************************************
 
-      MAX_GAUSS_POINTS = MAX ( IORQ1M, IORQ1S, IORQ1B, IORQ2B, IORQ2T, IOR3D_MAX )
+      MAX_GAUSS_POINTS = MAX ( IORQ1M, IORQ1S, IORQ2B, IORQ2T, IOR3D_MAX )
 
 ! **********************************************************************************************************************************
 
@@ -1618,7 +1618,7 @@ j_do2:            DO J=2,LMPCADDC
             CALL BD_CPENTA0 ( CARD, LARGE_FLD_INP, DELTA_LEDAT )
             LEDAT = LEDAT + DELTA_LEDAT
 
-         ELSE IF (CARD(1:6) == 'CQUAD4'  ) THEN
+         ELSE IF((CARD(1:7) == 'CQUAD4 ' ) .OR. (CARD(1:7) == 'CQUAD4*' )) THEN
             LELE  = LELE + 1
             LEDAT = LEDAT + MEDAT_CQUAD
             CALL BD_CQUAD0 ( CARD, LARGE_FLD_INP )
@@ -1646,7 +1646,7 @@ j_do2:            DO J=2,LMPCADDC
             LEDAT = LEDAT + MEDAT_CTRIA6
             CALL BD_CTRIA60 ( CARD, LARGE_FLD_INP )
 
-         ELSE IF (CARD(1:6) == 'CTRIA3'  ) THEN
+         ELSE IF((CARD(1:7) == 'CTRIA3 ' ) .OR. (CARD(1:7) == 'CTRIA3*' )) THEN
             LELE  = LELE + 1
             LEDAT = LEDAT + MEDAT_CTRIA
             CALL BD_CTRIA0 ( CARD, LARGE_FLD_INP )

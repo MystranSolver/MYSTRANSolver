@@ -410,8 +410,8 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
             EMAT(MRMATLC+2,3) = SB
             CALL MATERIAL_PROPS_2D ( WRITE_WARN )
                                                            ! Ply mass, after MATERIAL_PROPS_2D has set RHO(1) for this ply
-            IF      ((TYPE == 'QDMEM   ') .OR. (TYPE == 'QUAD4K  ') .OR. (TYPE == 'QUAD4   ') .OR.                                 &
-                     (TYPE == 'TRMEM   ') .OR. (TYPE == 'TRIA3K  ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'TRIA6   ') .OR.  &
+            IF      ((TYPE == 'QDMEM   ') .OR. (TYPE == 'QUAD4   ') .OR.                                                           &
+                     (TYPE == 'TRMEM   ') .OR. (TYPE == 'TRIA3   ') .OR. (TYPE == 'TRIA6   ') .OR.                            &
                      (TYPE == 'QUAD8   ')) THEN
                MASS_PER_UNIT_AREA = MASS_PER_UNIT_AREA + (RHO(1)*TPLY)
             ELSE IF ((TYPE == 'QDPLT1  ') .OR. (TYPE == 'QDPLT2  ') .OR.                                                           &
@@ -2001,10 +2001,10 @@ ply_do:  DO K=1,NUM_PLIES_TO_PROC
          INTL_PID = EDAT(EPNTK+1)                          ! NOTE: Must keep (this subr not always called when INTL_PID is known)
 
          IF      ((TYPE == 'TRMEM   ') .OR. (TYPE == 'TRPLT1  ') .OR. (TYPE == 'TRPLT2  ') .OR.                                    &
-                  (TYPE == 'TRIA3K  ') .OR. (TYPE == 'TRIA3   ')) THEN
+                  (TYPE == 'TRIA3   ')) THEN
              I1 = DEDAT_T3_SHELL_KEY
          ELSE IF ((TYPE == 'QDMEM   ') .OR. (TYPE == 'QDPLT1  ') .OR. (TYPE == 'QDPLT2  ') .OR.                                    &
-                  (TYPE == 'QUAD4K  ') .OR. (TYPE == 'QUAD4   ')) THEN
+                  (TYPE == 'QUAD4   ')) THEN
              I1 = DEDAT_Q4_SHELL_KEY
          ELSE IF (TYPE == 'TRIA6   ') THEN
              I1 = DEDAT_T6_SHELL_KEY

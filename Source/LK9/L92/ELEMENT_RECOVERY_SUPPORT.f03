@@ -330,7 +330,7 @@
          STRESS2_MECH =        DUM32
          STRESS3_MECH = PHI_SQ*DUM33                       ! Need PHI_SQ on transv shear stress since this calc is from strains and
                                                            ! BE3, not SE3. If DEBUG(176) > 0 then stresses are calc'd from the SE3
-                                                           ! below and SE3 has PHI_SQ incorporated in subrs QPLT1, QPLT3, TPLT2.
+                                                           ! below and SE3 has PHI_SQ incorporated in subrs QPLT3, TPLT2.
 
 
          IF (SUBLOD(INT_SC_NUM,2) > 0) THEN
@@ -1057,7 +1057,6 @@
                                                            ! are the Gauss point coords
          IF ((QUAD4TYP == 'MIN4  ') .OR.                                                                                           &
              (QUAD4TYP == 'MITC4+') .OR.                                                                                           &
-             (TYPE(1:6) == 'QUAD4K') .OR.                                                                                          &
              (TYPE(1:5) == 'QUAD8')) THEN
             CALL ORDER_GAUSS ( IORD, SSS, HHH )
             XEP(1,1) =  SSS(1)      ;   XEP(1,2) =  SSS(1)      ;   XEP(1,3) = ZERO

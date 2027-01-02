@@ -27,7 +27,6 @@
    MODULE QUADRILATERAL_ELEMENT_DISPATCH
 
    USE QUAD_MEMBRANE_SHEAR, ONLY :  QMEM1, QSHEAR
-   USE DKQ, ONLY :  QPLT1
    USE MIN4, ONLY :  QPLT2
    USE MIN4T, ONLY :  QPLT3
 
@@ -56,7 +55,7 @@
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO, ONE, FOUR, TWELVE
       USE DEBUG_PARAMETERS, ONLY      :  DEBUG
-      USE PARAMS, ONLY                :  EPSIL, IORQ1B, IORQ1M, IORQ1S, IORQ2B, QUAD4TYP
+      USE PARAMS, ONLY                :  EPSIL, IORQ1M, IORQ1S, IORQ2B, QUAD4TYP
       USE MODEL_STUF, ONLY            :  EID, ELDOF, EMG_IFE, EMG_RFE, EMAT, ERR_SUB_NAM, EB, INTL_MID, KE,                        &
                                          MASS_PER_UNIT_AREA, NUM_EMG_FATAL_ERRS, ME, PCOMP_LAM, PCOMP_PROPS, SHELL_B, TYPE, XEL
       USE MODEL_STUF, ONLY            :  BENSUM, SHRSUM, PHI_SQ, PSI_HAT
@@ -237,25 +236,7 @@
             ENDIF
          ENDIF
 
-         IF (TYPE(1:6) == 'QUAD4K') THEN
-
-            IF (INTL_MID(2) /= 0) THEN
-
-               if ((pcomp_props == 'Y') .and. (pcomp_lam == 'NON')) then
-
-                  WRITE(ERR,*) ' *ERROR: Code not written for SHELL_B effect on KE yet for QUAD4K elements'
-                  WRITE(ERR,*) '         Or, if QUAD4, make sure that the element has nonzero transverse shear moduli, G1Z, G2Z'
-                  WRITE(F06,*) ' *ERROR :Code not written for SHELL_B effect on KE yet for QUAD4K elements'
-                  WRITE(F06,*) '         Or, if QUAD4, make sure that the element has nonzero transverse shear moduli, G1Z, G2Z'
-                  call outa_here ( 'Y' )
-
-               endif
-
-               CALL QPLT1 ( OPT, AREA, XSD, YSD )
-
-            ENDIF
-
-         ELSE IF (TYPE(1:6) == 'QUAD4 ') THEN
+         IF (TYPE(1:6) == 'QUAD4 ') THEN
             IF (INTL_MID(2) /= 0) THEN                     ! If MID2 = 0, do not calculate bending or transverse shear stiffness
 
                IF      (QUAD4TYP == 'MIN4  ') THEN
@@ -292,12 +273,6 @@
          IF ((PCOMP_PROPS == 'Y') .AND. (PCOMP_LAM == 'NON')) THEN
 
             IF      (TYPE(1:5) == 'QUAD4') THEN
-
-               if (type == 'QUAD4K  ') then
-                  WRITE(ERR,*) ' *ERROR: Code not written for SHELL_B effect on KE yet for QUAD4K elements'
-                  WRITE(F06,*) ' *ERROR :Code not written for SHELL_B effect on KE yet for QUAD4K elements'
-                  call outa_here ( 'Y' )
-               endif
 
                CALL ORDER_GAUSS ( IORD_PCOMP, SSS, HHH )
 
@@ -338,12 +313,6 @@
                ENDDO
 
             ELSE IF (TYPE(1:5) == 'TRIA3') THEN
-
-               if (type == 'TRIA3K  ') then
-                  WRITE(ERR,*) ' *ERROR: Code not written for SHELL_B effect on KE yet for TRIA3K elements'
-                  WRITE(F06,*) ' *ERROR :Code not written for SHELL_B effect on KE yet for TRIA3K elements'
-                  call outa_here ( 'Y' )
-               endif
 
                DO K=1,3
                   DO L=1,ELDOF

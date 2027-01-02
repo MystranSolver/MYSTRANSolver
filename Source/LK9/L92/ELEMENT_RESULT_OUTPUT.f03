@@ -729,7 +729,7 @@ elems_2: DO J = 1,NELE
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  WRT_BUG, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, ELOUT_ELFE_BIT, FATAL_ERR, IBIT, INT_SC_NUM, MBUG, MOGEL,                   &
-                                         WARN_ERR, NELE, NCQUAD4, NCQUAD4K, NCSHEAR, NCTRIA3, NCTRIA3K, SOL_NAME, MAX_STRESS_POINTS
+                                         WARN_ERR, NELE, NCQUAD4, NCSHEAR, NCTRIA3, SOL_NAME, MAX_STRESS_POINTS
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO, ONE, FOUR
       USE FEMAP_ARRAYS, ONLY          :  FEMAP_EL_NUMS, FEMAP_EL_VECS
@@ -1004,42 +1004,6 @@ elems_3: DO J = 1,NELE
       IF (WRITE_NEU .AND. (ANY_ELFE_OUTPUT > 0)) THEN
 
          NUM_FROWS= 0
-         CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCTRIA3K, 8, SUBR_NAME )
-         DO J=1,NELE                                       ! Write out TRIA3K engineering forces
-            EID   = EDAT(EPNT(J))
-            TYPE  = ETYPE(J)
-            IF (ETYPE(J)(1:6) == 'TRIA3K') THEN
-               NUM_FROWS= NUM_FROWS+ 1
-               OPT(4) = 'Y'
-               DO K=0,MBUG-1
-                  WRT_BUG(K) = 0
-               ENDDO
-               PLY_NUM = 0
-               CALL EMG ( J   , OPT, 'N', SUBR_NAME, 'N' ) ! 'N' in call to EMG means do not write to BUG file
-               OPT(4) = 'N'
-               FEMAP_EL_NUMS(NUM_FROWS,1) = EID
-               IF (NUM_EMG_FATAL_ERRS > 0) THEN
-                  IERROR = IERROR + 1
-                  CYCLE
-               ENDIF
-               CALL ELMDIS
-               CALL ELEM_STRE_STRN_ARRAYS ( 1 )
-               FEMAP_EL_VECS(NUM_FROWS,1) = FCONV(1)*STRESS(1)       ! X  Membrane Force
-               FEMAP_EL_VECS(NUM_FROWS,2) = FCONV(1)*STRESS(2)       ! Y  Membrane Force
-               FEMAP_EL_VECS(NUM_FROWS,3) = FCONV(1)*STRESS(3)       ! XY Membrane Force
-               FEMAP_EL_VECS(NUM_FROWS,4) = FCONV(2)*STRESS(4)       ! X  Moment
-               FEMAP_EL_VECS(NUM_FROWS,5) = FCONV(2)*STRESS(5)       ! Y  Moment
-               FEMAP_EL_VECS(NUM_FROWS,6) = FCONV(2)*STRESS(6)       ! XY Moment
-               FEMAP_EL_VECS(NUM_FROWS,7) = FCONV(3)*STRESS(7)       ! X  Transverse Shear
-               FEMAP_EL_VECS(NUM_FROWS,8) = FCONV(3)*STRESS(8)       ! Y  Transverse Shear
-            ENDIF
-         ENDDO
-         IF (NUM_FROWS > 0) THEN
-            CALL WRITE_FEMAP_ELFO_VECS ( 'TRIA3K  ', NUM_FROWS, FEMAP_SET_ID )
-         ENDIF
-         CALL DEALLOCATE_FEMAP_DATA
-
-         NUM_FROWS= 0
          CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCTRIA3, 8, SUBR_NAME )
          DO J=1,NELE                                       ! Write out TRIA3 engineering forces
             EID   = EDAT(EPNT(J))
@@ -1072,42 +1036,6 @@ elems_3: DO J = 1,NELE
          ENDDO
          IF (NUM_FROWS > 0) THEN
             CALL WRITE_FEMAP_ELFO_VECS ( 'TRIA3   ', NUM_FROWS, FEMAP_SET_ID )
-         ENDIF
-         CALL DEALLOCATE_FEMAP_DATA
-
-         NUM_FROWS= 0
-         CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCQUAD4K, 8, SUBR_NAME )
-         DO J=1,NELE                                       ! Write out QUAD4K engineering forces
-            EID   = EDAT(EPNT(J))
-            TYPE  = ETYPE(J)
-            IF (ETYPE(J)(1:6) == 'QUAD4K') THEN
-               NUM_FROWS= NUM_FROWS+ 1
-               OPT(4) = 'Y'
-               DO K=0,MBUG-1
-                  WRT_BUG(K) = 0
-               ENDDO
-               PLY_NUM = 0
-               CALL EMG ( J   , OPT, 'N', SUBR_NAME, 'N' ) ! 'N' in call to EMG means do not write to BUG file
-               OPT(4) = 'N'
-               FEMAP_EL_NUMS(NUM_FROWS,1) = EID
-               IF (NUM_EMG_FATAL_ERRS > 0) THEN
-                  IERROR = IERROR + 1
-                  CYCLE
-               ENDIF
-               CALL ELMDIS
-               CALL ELEM_STRE_STRN_ARRAYS ( 1 )
-               FEMAP_EL_VECS(NUM_FROWS,1) = FCONV(1)*STRESS(1)       ! X  Membrane Force
-               FEMAP_EL_VECS(NUM_FROWS,2) = FCONV(1)*STRESS(2)       ! Y  Membrane Force
-               FEMAP_EL_VECS(NUM_FROWS,3) = FCONV(1)*STRESS(3)       ! XY Membrane Force
-               FEMAP_EL_VECS(NUM_FROWS,4) = FCONV(2)*STRESS(4)       ! X  Moment
-               FEMAP_EL_VECS(NUM_FROWS,5) = FCONV(2)*STRESS(5)       ! Y  Moment
-               FEMAP_EL_VECS(NUM_FROWS,6) = FCONV(2)*STRESS(6)       ! XY Moment
-               FEMAP_EL_VECS(NUM_FROWS,7) = FCONV(3)*STRESS(7)       ! X  Transverse Shear
-               FEMAP_EL_VECS(NUM_FROWS,8) = FCONV(3)*STRESS(8)       ! Y  Transverse Shear
-            ENDIF
-         ENDDO
-         IF (NUM_FROWS > 0) THEN
-            CALL WRITE_FEMAP_ELFO_VECS ( 'QUAD4K  ', NUM_FROWS, FEMAP_SET_ID )
          ENDIF
          CALL DEALLOCATE_FEMAP_DATA
 
@@ -1446,7 +1374,7 @@ elems_1: DO J = 1,NELE
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, ELOUT_STRE_BIT, FATAL_ERR, IBIT, INT_SC_NUM,                                &
                                          MAX_STRESS_POINTS, MBUG, MOGEL,                                                           &
                                          NELE, NCBAR, NCBUSH, NCELAS1, NCELAS2, NCELAS3, NCELAS4, NCHEXA8, NCHEXA20, NCPENTA6,     &
-                                         NCPENTA15,NCTETRA4, NCTETRA10, NCQUAD4, NCQUAD4K, NCROD, NCSHEAR, NCTRIA3, NCTRIA3K,      &
+                                         NCPENTA15,NCTETRA4, NCTETRA10, NCQUAD4, NCROD, NCSHEAR, NCTRIA3,                          &
                                          SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO, ONE, FOUR
@@ -1970,37 +1898,6 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
          CALL DEALLOCATE_FEMAP_DATA
 
          NDUM = 0
-         NUM_FROWS= 0                                      ! Write out TRIA3K stresses
-         CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCTRIA3K, 22, SUBR_NAME )
-         DO J=1,NELE
-            CALL IS_ELEM_PCOMP_PROPS ( J )
-            IF (PCOMP_PROPS == 'N') THEN
-               EID   = EDAT(EPNT(J))
-               TYPE  = ETYPE(J)
-               IF (ETYPE(J)(1:6) == 'TRIA3K') THEN
-                  NUM_FROWS= NUM_FROWS+ 1
-                  DO K=0,MBUG-1
-                     WRT_BUG(K) = 0
-                  ENDDO
-                  PLY_NUM = 1                              ! 'N' in call to EMG means do not write to BUG file
-                  CALL EMG ( J   , OPT, 'N', SUBR_NAME, 'N' )
-                  FEMAP_EL_NUMS(NUM_FROWS,1) = EID
-                  IF (NUM_EMG_FATAL_ERRS > 0) THEN
-                     IERROR = IERROR + 1
-                     CYCLE
-                  ENDIF
-                  CALL ELMDIS
-                  CALL ELEM_STRE_STRN_ARRAYS ( 1 )
-                  CALL CALC_ELEM_STRESSES ( NCTRIA3K, NDUM, NUM_FROWS, 'N', 'Y' )
-               ENDIF
-            ENDIF
-         ENDDO
-         IF (NUM_FROWS > 0) THEN
-            CALL WRITE_FEMAP_STRE_VECS ( 'TRIA3K  ', 'N', NUM_FROWS, FEMAP_SET_ID )
-         ENDIF
-         CALL DEALLOCATE_FEMAP_DATA
-
-         NDUM = 0
          NUM_FROWS= 0                                      ! Write out TRIA3 stresses
          CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCTRIA3, 22, SUBR_NAME )
          DO J=1,NELE
@@ -2028,37 +1925,6 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
          ENDDO
          IF (NUM_FROWS > 0) THEN
             CALL WRITE_FEMAP_STRE_VECS ( 'TRIA3   ', 'N', NUM_FROWS, FEMAP_SET_ID )
-         ENDIF
-         CALL DEALLOCATE_FEMAP_DATA
-
-         NDUM = 0
-         NUM_FROWS= 0                                      ! Write out QUAD4K stresses
-         CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCQUAD4K, 22, SUBR_NAME )
-         DO J=1,NELE
-            CALL IS_ELEM_PCOMP_PROPS ( J )
-            IF (PCOMP_PROPS == 'N') THEN
-               EID   = EDAT(EPNT(J))
-               TYPE  = ETYPE(J)
-               IF (ETYPE(J)(1:6) == 'QUAD4K') THEN
-                  NUM_FROWS= NUM_FROWS+ 1
-                  DO K=0,MBUG-1
-                     WRT_BUG(K) = 0
-                  ENDDO
-                  PLY_NUM = 1                              ! 'N' in call to EMG means do not write to BUG file
-                  CALL EMG ( J   , OPT, 'N', SUBR_NAME, 'N' )
-                  FEMAP_EL_NUMS(NUM_FROWS,1) = EID
-                  IF (NUM_EMG_FATAL_ERRS > 0) THEN
-                     IERROR = IERROR + 1
-                     CYCLE
-                  ENDIF
-                  CALL ELMDIS
-                  CALL ELEM_STRE_STRN_ARRAYS ( 1 )
-                  CALL CALC_ELEM_STRESSES ( NCQUAD4K, NDUM, NUM_FROWS, 'N', 'Y' )
-               ENDIF
-            ENDIF
-         ENDDO
-         IF (NUM_FROWS > 0) THEN
-            CALL WRITE_FEMAP_STRE_VECS ( 'QUAD4K  ', 'N', NUM_FROWS, FEMAP_SET_ID )
          ENDIF
          CALL DEALLOCATE_FEMAP_DATA
 
@@ -2444,7 +2310,7 @@ do_stress_pts:    DO M=1,NUM_PTS(I)
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, ELOUT_STRN_BIT, FATAL_ERR, IBIT, INT_SC_NUM,                                &
                                          MAX_STRESS_POINTS, MBUG, MOGEL,                                                           &
                                          NELE, NCBAR, NCBUSH, NCELAS1, NCELAS2, NCELAS3, NCELAS4, NCHEXA8, NCHEXA20, NCPENTA6,     &
-                                         NCPENTA15,NCTETRA4, NCTETRA10, NCQUAD4, NCQUAD4K, NCROD, NCSHEAR, NCTRIA3, NCTRIA3K,      &
+                                         NCPENTA15,NCTETRA4, NCTETRA10, NCQUAD4, NCROD, NCSHEAR, NCTRIA3,                          &
                                          SOL_NAME
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO, TWO, FOUR
@@ -2784,37 +2650,6 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
          CALL DEALLOCATE_FEMAP_DATA
 
          NDUM = 0
-         NUM_FROWS= 0                                      ! Write out TRIA3K strains
-         CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCTRIA3K, 22, SUBR_NAME )
-         DO J=1,NELE
-            CALL IS_ELEM_PCOMP_PROPS ( J )
-            IF (PCOMP_PROPS == 'N') THEN
-               EID   = EDAT(EPNT(J))
-               TYPE  = ETYPE(J)
-               IF (ETYPE(J)(1:6) == 'TRIA3K') THEN
-                  NUM_FROWS= NUM_FROWS+ 1
-                  DO K=0,MBUG-1
-                     WRT_BUG(K) = 0
-                  ENDDO
-                  PLY_NUM = 1                              ! 'N' in call to EMG means do not write to BUG file
-                  CALL EMG ( J   , OPT, 'N', SUBR_NAME, 'N' )
-                  FEMAP_EL_NUMS(NUM_FROWS,1) = EID
-                  IF (NUM_EMG_FATAL_ERRS > 0) THEN
-                     IERROR = IERROR + 1
-                     CYCLE
-                  ENDIF
-                  CALL ELMDIS
-                  CALL ELEM_STRE_STRN_ARRAYS ( 1 )
-                  CALL CALC_ELEM_STRAINS ( NCTRIA3K, NDUM, NUM_FROWS, 'N', 'Y' )
-               ENDIF
-            ENDIF
-         ENDDO
-         IF (NUM_FROWS > 0) THEN
-            CALL WRITE_FEMAP_STRN_VECS ( 'TRIA3K  ', 'N', NUM_FROWS, FEMAP_SET_ID )
-         ENDIF
-         CALL DEALLOCATE_FEMAP_DATA
-
-         NDUM = 0
          NUM_FROWS= 0                                      ! Write out TRIA3 strains
          CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCTRIA3, 22, SUBR_NAME )
          DO J=1,NELE
@@ -2842,37 +2677,6 @@ do_strain_pts:    DO M=1,NUM_PTS(I)
          ENDDO
          IF (NUM_FROWS > 0) THEN
             CALL WRITE_FEMAP_STRN_VECS ( 'TRIA3   ', 'N', NUM_FROWS, FEMAP_SET_ID )
-         ENDIF
-         CALL DEALLOCATE_FEMAP_DATA
-
-         NDUM = 0
-         NUM_FROWS= 0                                      ! Write out QUAD4K strains
-         CALL ALLOCATE_FEMAP_DATA ( 'FEMAP ELEM ARRAYS', NCQUAD4K, 22, SUBR_NAME )
-         DO J=1,NELE
-            CALL IS_ELEM_PCOMP_PROPS ( J )
-            IF (PCOMP_PROPS == 'N') THEN
-               EID   = EDAT(EPNT(J))
-               TYPE  = ETYPE(J)
-               IF (ETYPE(J)(1:6) == 'QUAD4K') THEN
-                  NUM_FROWS= NUM_FROWS+ 1
-                  DO K=0,MBUG-1
-                     WRT_BUG(K) = 0
-                  ENDDO
-                  PLY_NUM = 1                              ! 'N' in call to EMG means do not write to BUG file
-                  CALL EMG ( J   , OPT, 'N', SUBR_NAME, 'N' )
-                  FEMAP_EL_NUMS(NUM_FROWS,1) = EID
-                  IF (NUM_EMG_FATAL_ERRS > 0) THEN
-                     IERROR = IERROR + 1
-                     CYCLE
-                  ENDIF
-                  CALL ELMDIS
-                  CALL ELEM_STRE_STRN_ARRAYS ( 1 )
-                  CALL CALC_ELEM_STRAINS ( NCQUAD4K, NDUM, NUM_FROWS, 'N', 'Y' )
-               ENDIF
-            ENDIF
-         ENDDO
-         IF (NUM_FROWS > 0) THEN
-            CALL WRITE_FEMAP_STRN_VECS ( 'QUAD4K  ', 'N', NUM_FROWS, FEMAP_SET_ID )
          ENDIF
          CALL DEALLOCATE_FEMAP_DATA
 

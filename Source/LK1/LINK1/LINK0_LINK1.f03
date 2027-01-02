@@ -1348,7 +1348,7 @@ res20:IF (RESTART == 'N') THEN
       SUBROUTINE WRITE_ELEM_SUMMARY
 
       USE SCONTR, ONLY                :  NCBAR, NCBEAM, NCELAS1, NCELAS2, NCELAS3, NCELAS4, NCHEXA8, NCHEXA20, NCPENTA6, NCPENTA15,&
-                                         NCQUAD4, NCQUAD4K, NCQUAD8, NCROD, NCTETRA4, NCTETRA10, NCTRIA3, NCTRIA3K, NCUSER1,       &
+                                         NCQUAD4, NCQUAD8, NCROD, NCTETRA4, NCTETRA10, NCTRIA3, NCUSER1,                           &
                                          NCUSERIN, NCTRIA6
 
       INTEGER(LONG)                   :: TOTAL = 0         ! Sum of number of elements written
@@ -1411,11 +1411,6 @@ res20:IF (RESTART == 'N') THEN
          WRITE(F06,7777) 'QUAD4  ', NCQUAD4
       ENDIF
 
-      IF (NCQUAD4K  > 0) THEN
-         TOTAL = TOTAL + NCQUAD4K
-         WRITE(F06,7777) 'QUAD4K ', NCQUAD4K
-      ENDIF
-
       IF (NCQUAD8   > 0) THEN
          TOTAL = TOTAL + NCQUAD8
          WRITE(F06,7777) 'QUAD8  ', NCQUAD8
@@ -1444,11 +1439,6 @@ res20:IF (RESTART == 'N') THEN
       IF (NCTRIA6   > 0) THEN
          TOTAL = TOTAL + NCTRIA6
          WRITE(F06,7777) 'TRIA6  ', NCTRIA6
-      ENDIF
-
-      IF (NCTRIA3K  > 0) THEN
-         TOTAL = TOTAL + NCTRIA3K
-         WRITE(F06,7777) 'TRIA3K ', NCTRIA3K
       ENDIF
 
       IF (NCUSER1   > 0) THEN

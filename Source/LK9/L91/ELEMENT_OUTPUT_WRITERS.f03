@@ -400,17 +400,6 @@ headr:IF (IHDR == 'Y') THEN
                                                    (ABS_ANS(J),J=1,3), FILL(1: 0)
          ENDIF
 
-      ELSE IF ((TYPE == 'TRIA3K  ') .OR. (TYPE == 'QUAD4K  ')) THEN
-         IF (WRITE_F06) THEN
-             DO I=1,NUM
-                WRITE(F06,1512) FILL(1: 0), EID_OUT_ARRAY(I,1),(OGEL(I,J),J=1,6)
-             ENDDO
-             CALL GET_MAX_MIN_ABS ( 1, 8 )
-             WRITE(F06,1513) FILL(1: 0), FILL(1: 0), (MAX_ANS(J),J=1,6), FILL(1: 0), (MIN_ANS(J),J=1,6), FILL(1: 0),  &
-                                                     (ABS_ANS(J),J=1,6), FILL(1: 0)
-         ENDIF
-         NUM_TERMS = 6
-
       ELSE IF ((TYPE == 'TRIA3   ') .OR. (TYPE == 'QUAD4   ') .OR. (TYPE == 'QUAD8   ') .OR. (TYPE == 'TRIA6   ')) THEN
         IF (WRITE_OP2)  THEN
           IF (TYPE == 'TRIA3   ') THEN
@@ -584,14 +573,6 @@ headr:IF (IHDR == 'Y') THEN
           ,'  Qy')
 
 !            WRITE(F06,1501) FILL(1: 0), FILL(1: 0), FILL(1: 0)
- 1512 FORMAT(1X,A,I8,15X,6(1ES14.6))
-
- 1513 FORMAT(16X,A,'          ------------- ------------- ------------- ------------- ------------- -------------',/,              &
-             16X,A,'MAX* :  ',6(ES14.6),/,                                                                                         &
-             16X,A,'MIN* :  ',6(ES14.6),//,                                                                                        &
-             16X,A,'ABS* :  ',6(ES14.6),/,                                                                                         &
-             16X,A,'*for output set')
-
  1523 FORMAT(16X,A,'          ------------- ------------- ------------- ------------- ------------- ------------- -------------',  &
                         ' -------------',/,                                                                                        &
              16X,A,'MAX* :  ',8(ES14.6),/,                                                                                         &

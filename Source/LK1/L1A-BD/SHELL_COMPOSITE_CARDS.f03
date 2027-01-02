@@ -45,7 +45,7 @@
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, IERRFL, FATAL_ERR, JCARD_LEN, JF, LMATANGLE, LPLATEOFF, LPLATETHICK,        &
-                                         MEDAT_CQUAD, NCQUAD4K, NCQUAD4, NEDAT, NELE, NMATANGLE, NPLATEOFF, NPLATETHICK
+                                         MEDAT_CQUAD, NCQUAD4, NEDAT, NELE, NMATANGLE, NPLATEOFF, NPLATETHICK
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE MODEL_STUF, ONLY            :  EDAT, ETYPE, MATANGLE, PLATEOFF, PLATETHICK
@@ -119,10 +119,7 @@
       CALL ELEPRO ( 'Y', JCARD_EDAT, 6, MEDAT_CQUAD, 'Y', 'Y', 'Y', 'Y', 'Y', 'Y', 'N', 'N' )
 
       NUM_GRD = 4
-      IF       (JCARD(1)(1:7) == 'CQUAD4K') THEN
-         NCQUAD4K = NCQUAD4K + 1
-         ETYPE(NELE) = 'QUAD4K  '
-      ELSE IF ((JCARD(1)(1:7) == 'CQUAD4 ') .OR. (JCARD(1)(1:7) == 'CQUAD4*')) THEN
+      IF ((JCARD(1)(1:7) == 'CQUAD4 ') .OR. (JCARD(1)(1:7) == 'CQUAD4*')) THEN
          NCQUAD4 = NCQUAD4 + 1
          ETYPE(NELE) = 'QUAD4   '
       ENDIF
@@ -696,7 +693,7 @@
       USE PENTIUM_II_KIND, ONLY       :  BYTE, LONG, DOUBLE
       USE IOUNT1, ONLY                :  WRT_ERR, ERR, F06
       USE SCONTR, ONLY                :  BLNK_SUB_NAM, IERRFL, FATAL_ERR, JCARD_LEN, JF, LMATANGLE, LPLATEOFF, LPLATETHICK,        &
-                                         MEDAT_CTRIA, NCTRIA3K, NCTRIA3, NEDAT, NELE, NMATANGLE, NPLATEOFF, NPLATETHICK
+                                         MEDAT_CTRIA, NCTRIA3, NEDAT, NELE, NMATANGLE, NPLATEOFF, NPLATETHICK
       USE TIMDAT, ONLY                :  TSEC
       USE CONSTANTS_1, ONLY           :  ZERO
       USE MODEL_STUF, ONLY            :  EDAT, ETYPE, MATANGLE, PLATEOFF, PLATETHICK
@@ -770,10 +767,7 @@
       CALL ELEPRO ( 'Y', JCARD_EDAT, 5, MEDAT_CTRIA, 'Y', 'Y', 'Y', 'Y', 'Y', 'N', 'N', 'N' )
 
       NUM_GRD = 3
-      IF       (JCARD(1)(1:7) == 'CTRIA3K') THEN
-         NCTRIA3K = NCTRIA3K + 1
-         ETYPE(NELE) = 'TRIA3K  '
-      ELSE IF ((JCARD(1)(1:7) == 'CTRIA3 ') .OR. (JCARD(1)(1:7) == 'CTRIA3*')) THEN
+      IF ((JCARD(1)(1:7) == 'CTRIA3 ') .OR. (JCARD(1)(1:7) == 'CTRIA3*')) THEN
          NCTRIA3 = NCTRIA3 + 1
          ETYPE(NELE) = 'TRIA3   '
       ENDIF

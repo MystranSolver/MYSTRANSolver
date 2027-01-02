@@ -102,12 +102,8 @@
          VEC_ID_OFFSET = 50100
       ELSE IF (ELEM_TYP == 'BAR     ') THEN
          VEC_ID_OFFSET = 50200
-      ELSE IF (ELEM_TYP == 'TRIA3K  ') THEN
-         VEC_ID_OFFSET = 50300
       ELSE IF (ELEM_TYP == 'TRIA3   ') THEN
          VEC_ID_OFFSET = 50400
-      ELSE IF (ELEM_TYP == 'QUAD4K  ') THEN
-         VEC_ID_OFFSET = 50500
       ELSE IF (ELEM_TYP == 'QUAD4   ') THEN
          VEC_ID_OFFSET = 50600
       ELSE IF (ELEM_TYP == 'SHEAR   ') THEN
@@ -289,8 +285,8 @@
 
 ! Process plate elements
 
-      ELSE IF ((ELEM_TYP == 'TRIA3K  ') .OR. (ELEM_TYP == 'TRIA3   ') .OR.                                                         &
-               (ELEM_TYP == 'QUAD4K  ') .OR. (ELEM_TYP == 'QUAD4   ') .OR. (ELEM_TYP == 'SHEAR   ')) THEN
+      ELSE IF ((ELEM_TYP == 'TRIA3   ') .OR.                                                                                       &
+               (ELEM_TYP == 'QUAD4   ') .OR. (ELEM_TYP == 'SHEAR   ')) THEN
 
          TITLE_E( 1) = 'X  Membrane Force'
          TITLE_E( 2) = 'Y  Membrane Force'
@@ -494,12 +490,8 @@
          VEC_ID_OFFSET = 60200
       ELSE IF (ELEM_TYP == 'BAR     ') THEN
          VEC_ID_OFFSET = 60300
-      ELSE IF (ELEM_TYP == 'TRIA3K  ') THEN
-         VEC_ID_OFFSET = 60400
       ELSE IF (ELEM_TYP == 'TRIA3   ') THEN
          VEC_ID_OFFSET = 60500
-      ELSE IF (ELEM_TYP == 'QUAD4K  ') THEN
-         VEC_ID_OFFSET = 60600
       ELSE IF (ELEM_TYP == 'QUAD4   ') THEN
          VEC_ID_OFFSET = 60700
       ELSE IF (ELEM_TYP == 'HEXA8   ') THEN
@@ -947,12 +939,8 @@
          ENDIF
       ENDDO
 
-      IF      (ELEM_TYP == 'TRIA3K  ') THEN
-         VEC_ID_OFFSET = 70400
-      ELSE IF (ELEM_TYP == 'TRIA3   ') THEN
+      IF      (ELEM_TYP == 'TRIA3   ') THEN
          VEC_ID_OFFSET = 70500
-      ELSE IF (ELEM_TYP == 'QUAD4K  ') THEN
-         VEC_ID_OFFSET = 70600
       ELSE IF (ELEM_TYP == 'QUAD4   ') THEN
          VEC_ID_OFFSET = 70700
       ELSE IF (ELEM_TYP == 'HEXA8   ') THEN
